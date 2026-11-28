@@ -117,3 +117,15 @@ All operational tables = 0 rows. `profiles = 6`. `mandi_locations = 1` (pre-exis
 - `dd74c30` — migration 019
 - `06e9f96` — migration 020
 - Latest — migrations 021 & 022 (this commit)
+
+## Step 4 v4 (Migration 023, Owner Verification Controls, Secrets Hygiene)
+
+- **Migration 023 (`023_buyer_profiles_owner_update_policy.sql`)**: Added `buyer_profiles_own_update` RLS policy allowing owners to update their own profile while keeping `verification_status` unchanged (dry-run `ROLLBACK` OK, then `COMMIT` OK).
+- **Harness validity**: Confirmed test connections run with `session_replication_role = 'origin'`; `'replica'` was only used on the seeding connection.
+- **Owner `verification_status` + normal field control**:
+  - `buyer_profiles`: `vs_upd=(False, P0001)`, `normal_upd=(True, 00000)` — **PASS**
+  - `transport_provider_profiles`: `vs_upd=(False, P0001)`, `normal_upd=(True, 00000)` — **PASS**
+  - `transport_vehicles`: `vs_upd=(False, P0001)`, `normal_upd=(True, 00000)` — **PASS**
+- **Express `/api` live HTTP tests**: **NOT RUN** (`localhost:3000` unavailable: `ConnectionError`).
+- **Secrets hygiene**: `.env` is NOT tracked (only `.env.example`). Tracked `service_role` matches are SQL/doc identifiers only; zero `sb_secret_`, `eyJ`, `postgresql://`, or `api_key=` in tracked files.
+- **Cleanup**: `public.profiles = 6`, `auth.users` with `@example.invalid = 0`.
