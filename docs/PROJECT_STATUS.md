@@ -29,3 +29,28 @@
   - `transport_pool_member_aggregates` view hit `500 (42P17: infinite recursion detected in policy for relation "transport_pool_members")`.
 
 
+
+## Step 4 Security Test Results (Migrations 018 & 019)
+
+**Migrations applied:**
+- `018_grants_recursion_fix_and_column_privacy.sql` — `internal` schema + `SECURITY DEFINER` helpers (`internal.is_pool_creator`, `internal.is_pool_member`), rewrote `transport_pools` / `transport_pool_members` policies to fix `42P17`, added least-privilege `GRANT`s for `016`/`017` tables.
+- `019_grant_014_tables_and_aggregate_view.sql` — added least-privilege `GRANT`s for `014` transport tables and `transport_pool_member_aggregates` view, with column-level `SELECT` on `transport_pool_members` excluding `pickup_location`.
+
+**JWT Test Suite Results (synthetic `test_*@example.invalid` users, all cleaned up):**
+- Check 1 (anon blocked on sensitive tables): **PASS** (HTTP 401 on all 6 tables)
+- Check 2 (Farmer A/B isolation): **PASS** (0 rows for B; own farm HTTP 200, 1 row)
+- Check 3a (Member cannot read other's `pickup_location` + aggregate view 200): **PASS** (base table HTTP 403; `transport_pool_member_aggregates` HTTP 200)
+- Check 3b (Member cannot read farmer_a phone): **PASS** (HTTP 200, exposed=False)
+- Check 4 (Transporter isolation): **FAIL** (0 farmer_farms; own vehicles HTTP 200, 0 rows — `014` RLS policy on `transport_vehicles` needs review)
+- Check 5 (Buyer blocked from `farmer_farms`): **PASS** (HTTP 200, 0 rows; own `buyer_requirements` HTTP 200, 1 row)
+- Check 6 (`verification_status` trigger): **FAIL** (farmer INSERT `VERIFIED` blocked HTTP 400; `psycopg2` positive control without `SET LOCAL ROLE service_role` returned False)
+- Check 7 (Logs admin-only): **PASS** (farmer 0 rows on `decision_logs`/`audit_logs`; admin HTTP 200 on both)
+- Check 8 (Mandi read/write): **PASS/INFO** (read HTTP 200; write blocked HTTP 400)
+- Check 9 (Capacity enforcement): **FAIL** (over-capacity blocked=True; valid_ok=False in `psycopg2` test)
+- Check 10 (Concurrent booking race): **FAIL** (both threads returned ERR in `psycopg2` test)
+- Check 11 (Duplicate active booking): **FAIL** (1st=False, 2nd_blocked=True in `psycopg2` test)
+- Check 12 (Booking confirmation prerequisites): **INFO** (enforced in `pools.routes.ts`, not DB trigger)
+
+**Post-cleanup verification:**
+- `public.profiles`: **6** rows
+- `auth.users` with `@example.invalid`: **0**
