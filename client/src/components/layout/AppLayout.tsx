@@ -2,6 +2,7 @@ import React from 'react';
 import { Sidebar } from './Sidebar.js';
 import { Header } from './Header.js';
 import { InstitutionalFooter } from './InstitutionalFooter.js';
+import { MobileBottomNav } from '../mobile/MobileBottomNav.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 
 import { FloatingKrishiBot, SpeakToAiControl } from '../../modules/basic-farmer-needs/krishibot/index.js';
@@ -17,8 +18,11 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
   if (isMobile) {
     return (
-      <div style={{ minHeight: '100vh', width: '100%', overflowX: 'hidden' }}>
-        {children}
+      <div style={{ minHeight: '100vh', width: '100%', overflowX: 'hidden', paddingBottom: '76px', background: 'var(--app-bg)' }}>
+        <main id="main-content" style={{ padding: '0.875rem' }}>
+          {children}
+        </main>
+        <MobileBottomNav type="basic" />
       </div>
     );
   }
