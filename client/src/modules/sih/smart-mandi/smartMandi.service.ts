@@ -39,6 +39,30 @@ export class SmartMandiService {
     throw new Error(res.error?.message || 'Unable to retrieve official mandi prices.');
   }
 
+  static async compareNetProfit(payload: {
+    commodity: string;
+    variety?: string;
+    grade?: string;
+    quantityValue: number;
+    quantityUnit: 'quintal' | 'kg';
+    individualQuote?: { quotedAmountInr: number; validUntil: string; status: 'ACCEPTED'; isUserEstimate?: boolean };
+    pooledQuote?: { quotedAmountInr: number; validUntil: string; status: 'ACCEPTED'; isUserEstimate?: boolean };
+    poolMembers?: Array<{ farmerId: string; quantityQuintals: number }>;
+    lossEstimate?: { lossFraction: number; source: string; timestamp: string };
+    costs?: {
+      loadingInr?: number;
+      unloadingInr?: number;
+      packagingInr?: number;
+      mandiFeePercent?: number;
+      commissionPercent?: number;
+      otherVerifiedCostsInr?: number;
+    };
+  }): Promise<any> {
+    const res = await ApiClient.post<any>('/smart-mandi/net-profit/compare', payload);
+    if (res.success && res.data) return res.data;
+    throw new Error(res.error?.message || 'Unable to compare net profit.');
+  }
+
   // ─────────────────────────────────────────────────────────
   // BUYER REQUIREMENT APIS
   // ─────────────────────────────────────────────────────────

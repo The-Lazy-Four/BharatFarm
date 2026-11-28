@@ -1,4 +1,5 @@
 import { config } from '../config/env.js';
+import { getSupabaseAdminClient } from '../config/supabase.js';
 import { HISTORICAL_MANDI_RECORDS } from '../data/historicalMandiRecords.js';
 
 const RESOURCE_ID = '9ef84268-d588-465a-a308-a864a43d0070';
@@ -199,5 +200,73 @@ export class MandiPriceService {
     return Number.isFinite(day) && Number.isFinite(month) && Number.isFinite(year)
       ? Date.UTC(year, month - 1, day)
       : 0;
+  }
+
+  private static toIsoDate(value: string): string | null {
+    const [day, month, year] = value.split('/').map(Number);
+    if (!Number.isFinite(day) || !Number.isFinite(month) || !Number.isFinite(year)) return null;
+    const mm = String(month).padStart(2, '0');
+    const dd = String(day).padStart(2, '0');
+    return `${year}-${mm}-${dd}`;
+  }
+
+  static async persistSnapshots(
+    records: MandiPriceRecord[],
+    fetchedAt: string
+  ): Promise<{ persistedCount: number; failedBatches: number; status: 'PERSISTED' | 'PARTIAL_FAILURE' | 'UNAVAILABLE' }> {
+    const supabase = getSupabaseAdminClient();
+    if (!supabase) {
+      return { persistedCount: 0, failedBatches: 0, status: 'UNAVAILABLE' };
+    }
+
+    const rows = records
+      .filter(r => !r.isHistorical && r.recordSource === 'LIVE_AGMARKNET')
+      .map(r => ({
+        state: r.state,
+        district: r.district,
+        market: r.market,
+        commodity: r.commodity,
+        variety: r.variety || '—',
+        grade: r.grade || '—',
+        unit: r.unit || 'INR/Quintal',
+        arrival_date: this.toIsoDate(r.arrivalDate),
+        min_price: r.minPrice,
+        max_price: r.maxPrice,
+        modal_price: r.modalPrice,
+        source: 'data.gov.in/9ef84268-d588-465a-a308-a864a43d0070',
+        is_historical: false,
+        is_stale: Boolean(r.isStale),
+        suspicious: Boolean(r.suspicious),
+        fetched_at: fetchedAt,
+        raw_record: r.rawRecord ?? null,
+      }));
+
+    if (rows.length === 0) {
+      return { persistedCount: 0, failedBatches: 0, status: 'PERSISTED' };
+    }
+
+    let persistedCount = 0;
+    let failedBatches = 0;
+    const BATCH_SIZE = 100;
+
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      const batch = rows.slice(i, i + BATCH_SIZE);
+      const { error } = await supabase
+        .from('mandi_price_snapshots')
+        .upsert(batch, {
+          onConflict: 'state,district,market,commodity,variety,grade,arrival_date,source',
+        });
+      if (error) {
+        failedBatches += 1;
+      } else {
+        persistedCount += batch.length;
+      }
+    }
+
+    return {
+      persistedCount,
+      failedBatches,
+      status: failedBatches > 0 ? 'PARTIAL_FAILURE' : 'PERSISTED',
+    };
   }
 }

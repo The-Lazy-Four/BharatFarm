@@ -4,6 +4,9 @@ import { logger } from '../utils/logger.js';
 import { SmartMandiMatchingService } from '../services/smartMandiMatching.service.js';
 import { SmartMandiAiService } from '../services/smartMandiAi.service.js';
 import { MandiPriceService } from '../services/mandiPrice.service.js';
+import { NetProfitService } from '../services/netProfit.service.js';
+import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
+import { getSupabaseAdminClient } from '../config/supabase.js';
 
 export class SmartMandiController {
   getLivePrices = async (req: Request, res: Response): Promise<void> => {
@@ -13,6 +16,111 @@ export class SmartMandiController {
     } catch (err: any) {
       logger.error('[SmartMandiController] live price fetch failed', { message: err?.message });
       ApiResponse.error(res, 'Unable to retrieve official mandi prices. Please try again.', 'MANDI_DATA_UNAVAILABLE', 503);
+    }
+  };
+
+  compareNetProfit = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const authenticatedUserId = req.user?.id;
+      if (!authenticatedUserId) {
+        ApiResponse.error(res, 'Authentication required', 'UNAUTHORIZED', 401);
+        return;
+      }
+
+      const {
+        commodity,
+        variety,
+        grade,
+        quantityValue,
+        quantityUnit = 'quintal',
+        individualQuote,
+        pooledQuote,
+        poolMembers,
+        lossEstimate,
+        costs,
+        buyerOrders
+      } = req.body ?? {};
+
+      if (!commodity || typeof commodity !== 'string' || !commodity.trim()) {
+        ApiResponse.error(res, 'commodity is required', 'VALIDATION_ERROR', 400);
+        return;
+      }
+      const qty = Number(quantityValue);
+      if (!Number.isFinite(qty) || qty <= 0) {
+        ApiResponse.error(res, 'quantityValue must be a positive number', 'VALIDATION_ERROR', 400);
+        return;
+      }
+      if (quantityUnit !== 'quintal' && quantityUnit !== 'kg') {
+        ApiResponse.error(res, 'quantityUnit must be "quintal" or "kg"', 'VALIDATION_ERROR', 400);
+        return;
+      }
+
+      const snapshot = await MandiPriceService.getWestBengalPrices(false);
+      const result = NetProfitService.compareMarkets({
+        farmerId: authenticatedUserId,
+        commodity: commodity.trim(),
+        variety,
+        grade,
+        quantityValue: qty,
+        quantityUnit,
+        mandiPrices: snapshot.records,
+        buyerOrders,
+        individualQuote,
+        pooledQuote,
+        poolMembers,
+        lossEstimate,
+        costs,
+      });
+
+      let auditStatus: 'PERSISTED' | 'NOT_PERSISTED' = 'NOT_PERSISTED';
+      let auditWarning: string | undefined;
+      const supabase = getSupabaseAdminClient();
+      if (supabase) {
+        const { error: logErr } = await supabase.from('decision_logs').insert({
+          farmer_user_id: authenticatedUserId,
+          input_snapshot: {
+            commodity: commodity.trim(),
+            variety: variety ?? null,
+            grade: grade ?? null,
+            quantityValue: qty,
+            quantityUnit,
+            costs: costs ?? null,
+            lossEstimate: lossEstimate ?? null,
+          },
+          eligible_markets: result.individualResults,
+          estimated_net_return_inr: result.recommendedMarket?.netReturnInr ?? null,
+          estimated_transport_cost_inr: result.recommendedMarket?.costBreakdown.transportShareInr ?? null,
+          data_freshness: {
+            apiStatus: snapshot.apiStatus,
+            fetchedAt: snapshot.fetchedAt,
+            latestArrivalDate: snapshot.latestArrivalDate,
+            isStale: snapshot.isStale,
+          },
+          optimizer_version: result.calculationVersion,
+          user_action: 'CALCULATED',
+        });
+        if (logErr) {
+          logger.error('[SmartMandiController] decision_logs insert failed', { message: logErr.message });
+          auditWarning = 'Calculation succeeded, but decision log could not be saved.';
+        } else {
+          auditStatus = 'PERSISTED';
+        }
+      } else {
+        auditWarning = 'Database persistence is not configured; calculation is provisional.';
+      }
+
+      ApiResponse.success(
+        res,
+        {
+          ...result,
+          auditStatus,
+          ...(auditWarning ? { auditWarning } : {}),
+        },
+        'Net profit comparison calculated'
+      );
+    } catch (err: any) {
+      logger.error('[SmartMandiController] compareNetProfit error:', { message: err?.message });
+      ApiResponse.error(res, err?.message || 'Unable to compare net profit', 'NET_PROFIT_ERROR', 400);
     }
   };
 
