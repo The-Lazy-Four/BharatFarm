@@ -54,3 +54,14 @@
 **Post-cleanup verification:**
 - `public.profiles`: **6** rows
 - `auth.users` with `@example.invalid`: **0**
+
+## Step 4 v2 Security Test Results (Migration 020)
+
+- **Migration 020 (`020_fix_capacity_trigger_column.sql`)**: Fixed `enforce_booking_vehicle_capacity()` to use `capacity_quintals * 100.0` instead of non-existent `payload_capacity_kg` (dry-run `ROLLBACK` OK, then `COMMIT` OK).
+- **2d (#9 Capacity enforcement)**: **PASS** (`over=P0001: Confirmed pool quantity (1000.000 kg) exceeds vehicle capacity (100.000 kg)`, `valid_within_capacity=True`).
+- **2e (#10 Concurrent booking race)**: **PASS** (`[('t1', 'COMMIT', '00000'), ('t2', 'REJECT', '23505')]`, `commits=1`).
+- **2f (#11 Duplicate active booking)**: **PASS** (`2nd=23505`, `1st inserted OK`).
+- **2g (#12 Confirmation prerequisites)**: **INFO** (enforced in `pools.routes.ts`, not DB trigger).
+- **2h (Privacy)**: **PASS** (`mb_pm=403, mb_prof=0, by_prof=0`, `owner_prof=1 (HTTP 200)`).
+- **Remaining**: `2a` (`transport_vehicles` `own_v=0` under `014` RLS), `2b` (`bp_upd=00000`, `svc(bp=False)`), `2c` (`42703` column name mismatch in test payload).
+- **Cleanup**: `public.profiles = 6`, `auth.users` with `@example.invalid = 0`.
