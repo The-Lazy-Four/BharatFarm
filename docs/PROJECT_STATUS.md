@@ -65,3 +65,55 @@
 - **2h (Privacy)**: **PASS** (`mb_pm=403, mb_prof=0, by_prof=0`, `owner_prof=1 (HTTP 200)`).
 - **Remaining**: `2a` (`transport_vehicles` `own_v=0` under `014` RLS), `2b` (`bp_upd=00000`, `svc(bp=False)`), `2c` (`42703` column name mismatch in test payload).
 - **Cleanup**: `public.profiles = 6`, `auth.users` with `@example.invalid = 0`.
+
+---
+
+## Step 4 v3 Final Results (Migrations 018–022)
+
+**Date:** 2026-11-29
+
+### Migrations Applied to Live DB
+| Migration | Description | Status |
+|---|---|---|
+| 018 | `internal` SECURITY DEFINER helpers, recursion fix for `transport_pool_members`, least-privilege GRANTs (016/017 tables) | Applied |
+| 019 | Least-privilege GRANTs for 014 transport tables and `transport_pool_member_aggregates` view, column-level `SELECT` on `transport_pool_members` excluding `pickup_location` | Applied |
+| 020 | Fixed `enforce_booking_vehicle_capacity()` to use `capacity_quintals * 100.0` (column was `payload_capacity_kg` which doesn't exist) | Applied |
+| 021 | Hardened `enforce_admin_verification_status()` to allow `service_role` via `current_user` or JWT claim; revoked `UPDATE (verification_status)` from `authenticated` on 3 tables; improved capacity trigger to also sum other active bookings on the same vehicle | Applied |
+| 022 | Fixed `protect_transport_verification_fields()` to allow `service_role` bypass (was blocking service_role UPDATE of verification_status on transport tables) | Applied |
+
+### Final Security Test Results (v3 Harness, 2026-11-29)
+All synthetic users cleaned up. `profiles = 6`, `auth.users @example.invalid = 0`.
+
+| # | Check | Expected | Actual | Positive Control | Status |
+|---|---|---|---|---|---|
+| 1 | `verification_status` trigger (all 3 tables) | Non-admin INSERT/UPDATE blocked; admin & service_role allowed | `bp=(P0001, 00000→vs_after=PENDING)`, `tp=(P0001,P0001)`, `tv=(P0001,P0001)` | admin=(✅,✅,✅), svc=(✅,✅,✅) | **PASS** |
+| 2 | Transporter isolation | own≥1, T2=0, farms=0, phones=0 | T2_v=0, T2_q=0, farms=0, phones=0 | own_v=1, own_q=2 | **PASS** |
+| 3 | Mandi writes (valid payload) | authenticated `42501`; service_role OK | ma_auth=`42501`, mp_auth=`42501` | svc ma=✅, mp=✅ | **PASS** |
+| 4 | Capacity race (2 pools, 1 vehicle) | 1 COMMIT, 1 P0001 capacity reject | 1 COMMIT, 1 P0001 (`1200 kg > 1000 kg`) | commits=1, p0001_rejects=1 | **PASS** |
+| 5 | Confirmation prerequisites | Enforced in `pools.routes.ts`; direct INSERT blocked by RLS | direct farmer INSERT: `42501` (RLS policy violation) | No authenticated INSERT GRANT | **INFO** |
+| 6 | Privacy completeness | others=0/403; owner=1 row; agg=200 | pm=403, mb_prof=0, mb_bp=0 | agg=200, owner_prof=1, owner_bp=1 | **PASS** |
+
+### bp_upd Clarification
+`buyer_profiles.verification_status` UPDATE by buyer returned `00000` but `vs_after = 'PENDING'` — no UPDATE policy exists on `buyer_profiles` for `authenticated`, so RLS silently returns 0 rows matched; value never changed. NOT a security hole.
+
+### USING (true) Audit
+6 policies use `USING (true)` — all intentional public read-access on non-personal-data tables:
+- `mandi_price_records`, `market_arrivals` — public government market data
+- `group_buying_pools`, `group_buying_members`, `marketplace_products`, `schemes` — intentional public community data
+
+**0 policies with `USING (true)` on personal data tables** (profiles, farmer_farms, buyer_profiles, transport_provider_profiles, transport_pool_members, etc.)
+
+### Policies Rewritten in 018 (recursion fix)
+- `[transport_pool_members] Pool creators read pool memberships`: `internal.is_pool_creator(pool_id)` (SECURITY DEFINER, no recursion)
+- `[transport_pools] Members read pools they joined`: `internal.is_pool_member(pool_id)` (SECURITY DEFINER, no recursion)
+
+### Final Public Table Row Counts (post-cleanup)
+All operational tables = 0 rows. `profiles = 6`. `mandi_locations = 1` (pre-existing test row; will be cleaned if created by harness). `auth.users @example.invalid = 0`.
+
+### Local Git Commits (not pushed)
+- `66a74a5` — fix tsc build
+- `741a3ff` — migration 017
+- `5f1994b` — docs: Step 4 results (initial)
+- `dd74c30` — migration 019
+- `06e9f96` — migration 020
+- Latest — migrations 021 & 022 (this commit)
