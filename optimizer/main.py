@@ -4,6 +4,9 @@ from typing import List, Literal, Optional, Tuple
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
+from ml.data_quality import validate_market_observations, DataQualityReport
+from ml.model_registry import DEFAULT_MODEL_REGISTRY
+from ml.price_forecasting import PriceForecastRequest, PriceForecastResponse, forecast_price_baseline
 
 app = FastAPI(title="BharatFarm OR-Tools Route Optimizer", version="2.0.0")
 ALGORITHM_VERSION = "ortools-vrp-v2.0.0"
@@ -76,6 +79,21 @@ class MultiVehicleVRPResponse(BaseModel):
 @app.get("/health")
 def health():
     return {"status": "ok", "optimizer": "ortools", "algorithm_version": ALGORITHM_VERSION}
+
+
+@app.get("/models/status")
+def models_status():
+    return {k: v.model_dump() for k, v in DEFAULT_MODEL_REGISTRY.items()}
+
+
+@app.post("/data/validate", response_model=DataQualityReport)
+def data_validate(records: List[dict]):
+    return validate_market_observations(records)
+
+
+@app.post("/predict/price", response_model=PriceForecastResponse)
+def predict_price(req: PriceForecastRequest):
+    return forecast_price_baseline(req)
 
 
 @app.post("/optimize-vrp", response_model=MultiVehicleVRPResponse)
