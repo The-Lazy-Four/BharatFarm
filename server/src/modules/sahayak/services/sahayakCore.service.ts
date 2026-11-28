@@ -158,7 +158,7 @@ export class SahayakCoreService {
 
     try {
       // Query active requirements from existing SmartMandiMatchingService
-      const requirements = SmartMandiMatchingService.getAllRequirements();
+      const requirements = await SmartMandiMatchingService.getAllRequirements();
       const matchedRequirement = requirements.find(
         r => r.crop.toLowerCase() === crop.toLowerCase() && r.status !== 'COMPLETED' && r.status !== 'CANCELLED'
       );

@@ -19,6 +19,15 @@ export class SmartMandiController {
     }
   };
 
+  syncLivePrices = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    if (!req.user || req.user.role !== 'admin') {
+      ApiResponse.error(res, 'Administrator role required to trigger mandi price sync', 'FORBIDDEN', 403);
+      return;
+    }
+    const result = await MandiPriceService.runScheduledSync();
+    ApiResponse.success(res, result, 'Mandi price sync executed');
+  };
+
   compareNetProfit = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const authenticatedUserId = req.user?.id;
@@ -154,7 +163,7 @@ export class SmartMandiController {
         return;
       }
 
-      const { requirement, pool, collectionPlan } = SmartMandiMatchingService.createRequirement({
+      const { requirement, pool, collectionPlan } = await SmartMandiMatchingService.createRequirement({
         buyerId,
         buyerName,
         buyerPhone,
@@ -214,8 +223,8 @@ export class SmartMandiController {
         ApiResponse.error(res, 'Requirement not found', 'NOT_FOUND', 404);
         return;
       }
-      const pool = SmartMandiMatchingService.getPoolForRequirement(id);
-      const collectionPlan = pool ? SmartMandiMatchingService.getCollectionPlan(pool.id) : null;
+      const pool = await SmartMandiMatchingService.getPoolForRequirement(id);
+      const collectionPlan = pool ? await SmartMandiMatchingService.getCollectionPlan(pool.id) : null;
       ApiResponse.success(res, { requirement, pool, collectionPlan });
     } catch (err: any) {
       ApiResponse.error(res, 'Failed to fetch requirement', err.message);
@@ -264,7 +273,7 @@ export class SmartMandiController {
         return;
       }
 
-      const { supply, matchedRequirements } = SmartMandiMatchingService.createSupply({
+      const { supply, matchedRequirements } = await SmartMandiMatchingService.createSupply({
         farmerId,
         farmerName,
         farmerPhone,
@@ -340,7 +349,7 @@ export class SmartMandiController {
         return;
       }
 
-      const { pool, success } = SmartMandiMatchingService.respondToAllocation(poolId, supplyId, action);
+      const { pool, success } = await SmartMandiMatchingService.respondToAllocation(poolId, supplyId, action);
       if (!success || !pool) {
         ApiResponse.error(res, 'Failed to process allocation response', 'SERVER_ERROR', 500);
         return;

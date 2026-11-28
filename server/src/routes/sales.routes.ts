@@ -96,12 +96,16 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
   if (estimatedPricePerKg && estimatedTransportCostInr) {
     try {
       const outcome = BookingLifecycleService.computeActualSaleOutcome({
-        estimatedGrossRevenueInr: Number(estimatedPricePerKg) * qtyKg,
+        estimatedQuantityKg: qtyKg,
+        actualQuantitySoldKg: qtyKg,
+        estimatedSellingPricePerKg: Number(estimatedPricePerKg),
+        actualSellingPricePerKg: Number(actualPricePerKg ?? estimatedPricePerKg),
         estimatedTransportCostInr: Number(estimatedTransportCostInr),
-        estimatedNetRevenueInr: (Number(estimatedPricePerKg) * qtyKg) - Number(estimatedTransportCostInr),
-        actualGrossRevenueInr: grossRevenue,
         actualTransportCostInr: transportCost,
-        actualNetRevenueInr: netRevenue
+        loadingUnloadingInr: 0,
+        marketFeesInr: 0,
+        packagingCostInr: 0,
+        estimatedNetReturnInr: (Number(estimatedPricePerKg) * qtyKg) - Number(estimatedTransportCostInr)
       });
 
       await db.from('decision_logs').insert({

@@ -269,4 +269,61 @@ export class MandiPriceService {
       status: failedBatches > 0 ? 'PARTIAL_FAILURE' : 'PERSISTED',
     };
   }
+
+  private static isSyncRunning = false;
+
+  static async runScheduledSync(): Promise<{
+    status: 'SKIPPED_LOCKED' | 'SUCCESS' | 'PARTIAL_FAILURE' | 'FAILED';
+    startedAt: string;
+    completedAt: string;
+    fetchedCount: number;
+    persistedCount: number;
+    failedBatches: number;
+    error?: string;
+  }> {
+    const startedAt = new Date().toISOString();
+    if (this.isSyncRunning) {
+      return {
+        status: 'SKIPPED_LOCKED',
+        startedAt,
+        completedAt: new Date().toISOString(),
+        fetchedCount: 0,
+        persistedCount: 0,
+        failedBatches: 0,
+      };
+    }
+
+    this.isSyncRunning = true;
+    try {
+      const snapshot = await this.getWestBengalPrices(true);
+      const persist = await this.persistSnapshots(snapshot.records, snapshot.fetchedAt);
+      const completedAt = new Date().toISOString();
+      const status =
+        persist.status === 'PERSISTED'
+          ? 'SUCCESS'
+          : persist.status === 'PARTIAL_FAILURE'
+            ? 'PARTIAL_FAILURE'
+            : 'FAILED';
+      return {
+        status,
+        startedAt,
+        completedAt,
+        fetchedCount: snapshot.records.length,
+        persistedCount: persist.persistedCount,
+        failedBatches: persist.failedBatches,
+      };
+    } catch (err: any) {
+      return {
+        status: 'FAILED',
+        startedAt,
+        completedAt: new Date().toISOString(),
+        fetchedCount: 0,
+        persistedCount: 0,
+        failedBatches: 0,
+        error: err?.message || 'Scheduled sync failed',
+      };
+    } finally {
+      this.isSyncRunning = false;
+    }
+  }
 }

@@ -555,7 +555,7 @@ export class WhatsAppStateMachineService {
       // 3. AGGREGATION
       case 'AGGREGATION': {
         const crop = farmer?.crop || 'Tomato';
-        const requirements = SmartMandiMatchingService.getAllRequirements();
+        const requirements = await SmartMandiMatchingService.getAllRequirements();
         const matched = requirements.find(r => r.crop.toLowerCase() === crop.toLowerCase());
 
         return ResponseFormatterService.buildAggregationResult({

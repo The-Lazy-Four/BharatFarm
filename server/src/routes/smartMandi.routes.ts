@@ -7,6 +7,7 @@ const router = Router();
 const controller = new SmartMandiController();
 
 router.get('/prices', asyncHandler(controller.getLivePrices));
+router.post('/prices/sync', authenticateToken, asyncHandler(controller.syncLivePrices));
 router.post('/net-profit/compare', authenticateToken, asyncHandler(controller.compareNetProfit));
 
 // Buyer Requirement routes
