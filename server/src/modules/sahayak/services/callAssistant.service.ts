@@ -90,7 +90,7 @@ export class CallAssistantService {
             return await this.handleClimateRiskFlow(session, undefined, speech);
           case 'AGGREGATION':
             session.currentStep = 'AGGREGATION_FLOW';
-            return this.handleAggregationFlow(session, undefined, speech);
+            return await this.handleAggregationFlow(session, undefined, speech);
           case 'CROP_INSURANCE':
             session.currentStep = 'CROP_INSURANCE_FLOW';
             return this.handleCropInsuranceFlow(session, undefined, speech);
@@ -322,7 +322,7 @@ export class CallAssistantService {
 
       case 'AGGREGATION':
         session.currentStep = 'AGGREGATION_FLOW';
-        return this.handleAggregationFlow(session);
+        return await this.handleAggregationFlow(session);
 
       case 'CROP_INSURANCE':
         session.currentStep = 'CROP_INSURANCE_FLOW';
@@ -468,13 +468,13 @@ export class CallAssistantService {
   // ─────────────────────────────────────────────────────────────
   // 5. OPTION 3: AGGREGATION & GROUP SELLING (Calls SmartMandi pools)
   // ─────────────────────────────────────────────────────────────
-  private static handleAggregationFlow(
+  private static async handleAggregationFlow(
     session: CallSessionState,
     _dtmf?: string,
     _speech?: string
-  ): CallEventResponse {
+  ): Promise<CallEventResponse> {
     const crop = session.crop || 'Potato';
-    const requirements = SmartMandiMatchingService.getAllRequirements();
+    const requirements = await SmartMandiMatchingService.getAllRequirements();
     const targetPool = requirements.find(r => r.crop.toLowerCase() === crop.toLowerCase());
 
     let spoken = '';

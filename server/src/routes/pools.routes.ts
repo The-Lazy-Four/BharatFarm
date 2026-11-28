@@ -73,8 +73,8 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
   const capacity = vehicleCapacityKg ? Number(vehicleCapacityKg) : 5000;
   const groups = FarmerGroupingService.formBulkGroups(farmerListings as any, {
     maxVehicleCapacityKg: capacity,
-    maxRadiusKm: 50,
-    minGroupSizeKg: 200
+    maxPickupRadiusKm: 50,
+    minViableQuantityKg: 200
   });
 
   if (groups.length === 0) {
@@ -88,7 +88,7 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
     .from('transport_pools')
     .insert({
       organizer_user_id: userId,
-      crop_name: group.crop,
+      crop_name: group.commodity,
       destination_mandi: destinationMandi.trim(),
       destination_lat: destinationLat ? Number(destinationLat) : null,
       destination_lon: destinationLon ? Number(destinationLon) : null,
@@ -128,10 +128,10 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
   return ApiResponse.success(res, {
     pool,
     groupSummary: {
-      crop: group.crop,
+      crop: group.commodity,
       totalQuantityKg: group.totalQuantityKg,
       memberCount: group.members.length,
-      compatibilityScore: group.compatibilityScore
+      meetsMinimumViable: group.meetsMinimumViable
     }
   }, 'Transport pool created successfully', 201);
 }));
@@ -378,14 +378,13 @@ router.post('/:poolId/book', asyncHandler(async (req: AuthenticatedRequest, res:
   if (routePlan.status === 'OPTIMISED' && pickupStops.length > 0) {
     try {
       costAllocation = CostAllocationService.allocateGroupCost({
-        totalTransportCostInr: Number(q.total_fare_inr),
-        stops: pickupStops.map((s: any) => ({
-          id: s.id,
-          label: s.label,
+        transporterQuotationInr: Number(q.total_fare_inr),
+        loadingUnloadingInr: 0,
+        farmers: pickupStops.map((s: any) => ({
+          farmerUserId: s.id,
           quantityKg: s.quantityKg,
           detourKm: 0
-        })),
-        totalDistanceKm: routePlan.totalDistanceKm ?? 0
+        }))
       });
     } catch (costErr: any) {
       logger.warn('[pools.routes] Cost allocation failed', { message: costErr?.message });

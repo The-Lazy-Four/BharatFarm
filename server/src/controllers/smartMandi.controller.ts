@@ -46,7 +46,7 @@ export class SmartMandiController {
         return;
       }
 
-      const { requirement, pool, collectionPlan } = SmartMandiMatchingService.createRequirement({
+      const { requirement, pool, collectionPlan } = await SmartMandiMatchingService.createRequirement({
         buyerId,
         buyerName,
         buyerPhone,
@@ -88,7 +88,7 @@ export class SmartMandiController {
   getAllRequirements = async (req: Request, res: Response): Promise<void> => {
     try {
       const { buyerId } = req.query;
-      const requirements = SmartMandiMatchingService.getAllRequirements(buyerId as string);
+      const requirements = await SmartMandiMatchingService.getAllRequirements(buyerId as string);
       ApiResponse.success(res, requirements);
     } catch (err: any) {
       ApiResponse.error(res, 'Failed to fetch requirements', err.message);
@@ -101,13 +101,13 @@ export class SmartMandiController {
   getRequirementById = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
-      const requirement = SmartMandiMatchingService.getRequirement(id);
+      const requirement = await SmartMandiMatchingService.getRequirement(id);
       if (!requirement) {
         ApiResponse.error(res, 'Requirement not found', 'NOT_FOUND', 404);
         return;
       }
-      const pool = SmartMandiMatchingService.getPoolForRequirement(id);
-      const collectionPlan = pool ? SmartMandiMatchingService.getCollectionPlan(pool.id) : null;
+      const pool = await SmartMandiMatchingService.getPoolForRequirement(id);
+      const collectionPlan = pool ? await SmartMandiMatchingService.getCollectionPlan(pool.id) : null;
       ApiResponse.success(res, { requirement, pool, collectionPlan });
     } catch (err: any) {
       ApiResponse.error(res, 'Failed to fetch requirement', err.message);
@@ -156,7 +156,7 @@ export class SmartMandiController {
         return;
       }
 
-      const { supply, matchedRequirements } = SmartMandiMatchingService.createSupply({
+      const { supply, matchedRequirements } = await SmartMandiMatchingService.createSupply({
         farmerId,
         farmerName,
         farmerPhone,
@@ -193,7 +193,7 @@ export class SmartMandiController {
   getAllSupplies = async (req: Request, res: Response): Promise<void> => {
     try {
       const { farmerId } = req.query;
-      const supplies = SmartMandiMatchingService.getAllSupplies(farmerId as string);
+      const supplies = await SmartMandiMatchingService.getAllSupplies(farmerId as string);
       ApiResponse.success(res, supplies);
     } catch (err: any) {
       ApiResponse.error(res, 'Failed to fetch supplies', err.message);
@@ -206,12 +206,12 @@ export class SmartMandiController {
   getSupplyPool = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
-      const pool = SmartMandiMatchingService.getPool(id);
+      const pool = await SmartMandiMatchingService.getPool(id);
       if (!pool) {
         ApiResponse.error(res, 'Supply pool not found', 'NOT_FOUND', 404);
         return;
       }
-      const collectionPlan = SmartMandiMatchingService.getCollectionPlan(id);
+      const collectionPlan = await SmartMandiMatchingService.getCollectionPlan(id);
       ApiResponse.success(res, { pool, collectionPlan });
     } catch (err: any) {
       ApiResponse.error(res, 'Failed to fetch supply pool', err.message);
@@ -232,7 +232,7 @@ export class SmartMandiController {
         return;
       }
 
-      const { pool, success } = SmartMandiMatchingService.respondToAllocation(poolId, supplyId, action);
+      const { pool, success } = await SmartMandiMatchingService.respondToAllocation(poolId, supplyId, action);
       if (!success || !pool) {
         ApiResponse.error(res, 'Failed to process allocation response', 'SERVER_ERROR', 500);
         return;
