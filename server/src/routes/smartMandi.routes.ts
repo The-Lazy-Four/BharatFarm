@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import { SmartMandiController } from '../controllers/smartMandi.controller.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { authenticateToken } from '../middleware/auth.middleware.js';
 
 const router = Router();
 const controller = new SmartMandiController();
 
 router.get('/prices', asyncHandler(controller.getLivePrices));
+router.post('/prices/sync', authenticateToken, asyncHandler(controller.syncLivePrices));
+router.post('/net-profit/compare', authenticateToken, asyncHandler(controller.compareNetProfit));
 
 // Buyer Requirement routes
 router.post('/requirements', asyncHandler(controller.createRequirement));

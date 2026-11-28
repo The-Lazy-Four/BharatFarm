@@ -99,7 +99,11 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
         estimatedQuantityKg: qtyKg,
         actualQuantitySoldKg: qtyKg,
         estimatedSellingPricePerKg: Number(estimatedPricePerKg),
+<<<<<<< HEAD
         actualSellingPricePerKg: pricePerKg,
+=======
+        actualSellingPricePerKg: Number(actualPricePerKg ?? estimatedPricePerKg),
+>>>>>>> e75cdd48e9256652b6c80fd92e7de93e266c0b98
         estimatedTransportCostInr: Number(estimatedTransportCostInr),
         actualTransportCostInr: transportCost,
         loadingUnloadingInr: 0,

@@ -73,8 +73,12 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
   const capacity = vehicleCapacityKg ? Number(vehicleCapacityKg) : 5000;
   const groups = FarmerGroupingService.formBulkGroups(farmerListings as any, {
     maxVehicleCapacityKg: capacity,
+<<<<<<< HEAD
     maxPickupRadiusKm: 50,
     minViableQuantityKg: 200
+=======
+    maxPickupRadiusKm: 50
+>>>>>>> e75cdd48e9256652b6c80fd92e7de93e266c0b98
   });
 
   if (groups.length === 0) {
@@ -131,7 +135,11 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
       crop: group.commodity,
       totalQuantityKg: group.totalQuantityKg,
       memberCount: group.members.length,
+<<<<<<< HEAD
       meetsMinimumViable: group.meetsMinimumViable
+=======
+      compatibilityScore: group.members.length > 1 ? 90 : 100
+>>>>>>> e75cdd48e9256652b6c80fd92e7de93e266c0b98
     }
   }, 'Transport pool created successfully', 201);
 }));
