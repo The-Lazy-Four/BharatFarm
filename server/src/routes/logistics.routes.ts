@@ -83,3 +83,15 @@ router.post(
 );
 
 export default router;
+
+import { OptimizerClientService } from '../services/logistics/optimizerClient.service.js';
+
+router.get('/optimizer-health', asyncHandler(async (_req, res) => {
+  const health = await OptimizerClientService.checkHealth();
+  res.json({ success: true, data: health });
+}));
+
+router.post('/optimize-vrp', authenticateToken, asyncHandler(async (req, res) => {
+  const result = await OptimizerClientService.optimizeMultiVehicleVRP(req.body);
+  res.json({ success: true, data: result });
+}));

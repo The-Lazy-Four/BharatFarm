@@ -61,6 +61,19 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
 
   const qtyKg = Number(actualQuantityKg);
   const pricePerKg = Number(actualPricePerKg);
+  if (
+    actualPricePerKg === '' ||
+    typeof actualPricePerKg === 'boolean' ||
+    !Number.isFinite(pricePerKg) ||
+    pricePerKg <= 0 ||
+    pricePerKg > 100000
+  ) {
+    return ApiResponse.error(
+      res,
+      'actualPricePerKg must be a finite number > 0 and <= 100000',
+      'BAD_REQUEST', 400
+    );
+  }
   const transportCost = Number(actualTransportCostInr);
   const grossRevenue = qtyKg * pricePerKg;
   const netRevenue = grossRevenue - transportCost;
@@ -99,11 +112,7 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
         estimatedQuantityKg: qtyKg,
         actualQuantitySoldKg: qtyKg,
         estimatedSellingPricePerKg: Number(estimatedPricePerKg),
-<<<<<<< HEAD
         actualSellingPricePerKg: pricePerKg,
-=======
-        actualSellingPricePerKg: Number(actualPricePerKg ?? estimatedPricePerKg),
->>>>>>> e75cdd48e9256652b6c80fd92e7de93e266c0b98
         estimatedTransportCostInr: Number(estimatedTransportCostInr),
         actualTransportCostInr: transportCost,
         loadingUnloadingInr: 0,
