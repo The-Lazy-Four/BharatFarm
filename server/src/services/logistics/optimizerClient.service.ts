@@ -107,4 +107,58 @@ export class OptimizerClientService {
       reason: lastError,
     };
   }
+
+  static async getModelStatus(): Promise<Record<string, unknown>> {
+    try {
+      const res = await fetch(`${OPTIMIZER_BASE_URL}/models/status`, {
+        signal: AbortSignal.timeout(3_000),
+      });
+      if (!res.ok) {
+        return { status: 'UNAVAILABLE', error: `HTTP ${res.status}` };
+      }
+      return (await res.json()) as Record<string, unknown>;
+    } catch (err: any) {
+      return { status: 'UNAVAILABLE', error: err?.message || 'Python AI service unreachable' };
+    }
+  }
+
+  static async predictPrice(payload: {
+    commodity: string;
+    market: string;
+    historical_modal_prices: number[];
+    horizon_days?: number;
+  }): Promise<{
+    status: string;
+    commodity: string;
+    market: string;
+    baseline_naive_inr?: number | null;
+    moving_avg_3d_inr?: number | null;
+    model_version?: string;
+    reason?: string;
+  }> {
+    try {
+      const res = await fetch(`${OPTIMIZER_BASE_URL}/predict/price`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!res.ok) {
+        return {
+          status: 'UNAVAILABLE',
+          commodity: payload.commodity,
+          market: payload.market,
+          reason: `Python AI service returned HTTP ${res.status}`,
+        };
+      }
+      return (await res.json()) as any;
+    } catch (err: any) {
+      return {
+        status: 'UNAVAILABLE',
+        commodity: payload.commodity,
+        market: payload.market,
+        reason: err?.message || 'Python AI service unreachable',
+      };
+    }
+  }
 }

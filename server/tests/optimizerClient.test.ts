@@ -75,4 +75,17 @@ describe('OptimizerClientService (Node-to-Python VRP)', () => {
     expect(res.warnings[0]).toContain('UNOPTIMIZED');
     expect(res.reason).toContain('ECONNREFUSED');
   });
+
+  it('returns UNAVAILABLE gracefully for predictPrice when Python AI service is offline', async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error('ECONNREFUSED'));
+
+    const res = await OptimizerClientService.predictPrice({
+      commodity: 'Potato',
+      market: 'Haldia',
+      historical_modal_prices: [1900, 2000, 2100],
+    });
+
+    expect(res.status).toBe('UNAVAILABLE');
+    expect(res.reason).toContain('ECONNREFUSED');
+  });
 });
