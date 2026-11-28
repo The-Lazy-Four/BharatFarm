@@ -7,6 +7,7 @@ import { MandiPriceService } from '../services/mandiPrice.service.js';
 import { NetProfitService } from '../services/netProfit.service.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { getSupabaseAdminClient } from '../config/supabase.js';
+import { OptimizerClientService } from '../services/logistics/optimizerClient.service.js';
 
 export class SmartMandiController {
   getLivePrices = async (req: Request, res: Response): Promise<void> => {
@@ -26,6 +27,26 @@ export class SmartMandiController {
     }
     const result = await MandiPriceService.runScheduledSync();
     ApiResponse.success(res, result, 'Mandi price sync executed');
+  };
+
+  getModelStatus = async (_req: Request, res: Response): Promise<void> => {
+    const status = await OptimizerClientService.getModelStatus();
+    ApiResponse.success(res, status, 'Model readiness status retrieved');
+  };
+
+  predictPrice = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    const { commodity, market, historical_modal_prices, horizon_days } = req.body ?? {};
+    if (!commodity || !market || !Array.isArray(historical_modal_prices)) {
+      ApiResponse.error(res, 'commodity, market, and historical_modal_prices[] are required', 'VALIDATION_ERROR', 400);
+      return;
+    }
+    const prediction = await OptimizerClientService.predictPrice({
+      commodity: String(commodity),
+      market: String(market),
+      historical_modal_prices: historical_modal_prices.map(Number),
+      horizon_days: horizon_days ? Number(horizon_days) : 1,
+    });
+    ApiResponse.success(res, prediction, 'Price prediction evaluated');
   };
 
   compareNetProfit = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
