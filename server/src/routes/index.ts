@@ -9,6 +9,11 @@ import foodSecurityRoutes from './foodSecurity.routes.js';
 import smartMandiRoutes from './smartMandi.routes.js';
 import insuranceRoutes from './insurance.routes.js';
 import weatherRoutes from './weather.routes.js';
+import logisticsRoutes from './logistics.routes.js';
+import farmerRoutes from './farmer.routes.js';
+import transporterRoutes from './transporter.routes.js';
+import poolsRoutes from './pools.routes.js';
+import salesRoutes from './sales.routes.js';
 import { whatsappRoutes, callRoutes } from '../modules/sahayak/index.js';
 
 const aggregateRouter = Router();
@@ -23,6 +28,11 @@ aggregateRouter.use('/weather', weatherRoutes);
 aggregateRouter.use('/food-security', foodSecurityRoutes);
 aggregateRouter.use('/smart-mandi', smartMandiRoutes);
 aggregateRouter.use('/insurance', insuranceRoutes);
+aggregateRouter.use('/logistics', logisticsRoutes);
+aggregateRouter.use('/farmer', farmerRoutes);
+aggregateRouter.use('/transporter', transporterRoutes);
+aggregateRouter.use('/pools', poolsRoutes);
+aggregateRouter.use('/sales', salesRoutes);
 aggregateRouter.use('/sahayak/whatsapp', whatsappRoutes);
 aggregateRouter.use('/sahayak/call', callRoutes);
 

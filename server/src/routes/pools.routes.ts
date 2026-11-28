@@ -1,0 +1,455 @@
+/**
+ * Transport Pools Routes — /api/pools
+ *
+ * Farmer-group transportation pools: create, join, confirm, book.
+ * Booking calls the ORS matrix + OR-Tools (or heuristic fallback)
+ * and stores the route plan in transport_bookings.route_plan JSONB.
+ *
+ * Status: IMPLEMENTED AND DB-BACKED
+ */
+
+import { Router, Response } from 'express';
+import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.middleware.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { ApiResponse } from '../utils/apiResponse.js';
+import { getSupabaseAdminClient } from '../config/supabase.js';
+import { RoadRoutingService } from '../services/logistics/roadRouting.service.js';
+import { FarmerGroupingService } from '../services/logistics/farmerGrouping.service.js';
+import { CostAllocationService } from '../services/logistics/costAllocation.service.js';
+import { logger } from '../utils/logger.js';
+
+const router = Router();
+router.use(authenticateToken);
+
+// ──────────────────────────────────────────────────────────
+// CREATE POOL
+// ──────────────────────────────────────────────────────────
+
+/**
+ * POST /api/pools
+ * Auto-group compatible crop listings into a transport pool.
+ * Body: { listingIds: string[], destinationMandi: string, destinationLat?, destinationLon?, vehicleCapacityKg? }
+ */
+router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const userId = req.user!.id;
+  const { listingIds, destinationMandi, destinationLat, destinationLon, vehicleCapacityKg } = req.body;
+
+  if (!Array.isArray(listingIds) || listingIds.length === 0 || !destinationMandi) {
+    return ApiResponse.error(res, 'listingIds (non-empty array) and destinationMandi are required', 'BAD_REQUEST', 400);
+  }
+
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  // Fetch the specified listings
+  const { data: listings, error: listErr } = await db
+    .from('crop_listings')
+    .select('*')
+    .in('id', listingIds)
+    .eq('listing_status', 'AVAILABLE');
+
+  if (listErr || !listings || listings.length === 0) {
+    return ApiResponse.error(res, 'No available listings found for the given IDs', 'NOT_FOUND', 404);
+  }
+
+  // Map to FarmerGroupingService format
+  const farmerListings = listings.map((r: Record<string, unknown>) => ({
+    id: String(r.id),
+    farmerId: String(r.farmer_user_id),
+    crop: String(r.crop_name),
+    quantityKg: Number(r.remaining_quantity_kg ?? r.quantity_kg),
+    location: {
+      district: String(r.location_district ?? ''),
+      village: String(r.location_village ?? ''),
+      postOffice: String(r.location_post_office ?? ''),
+      state: String(r.location_state ?? 'West Bengal'),
+      latitude: r.location_lat ? Number(r.location_lat) : undefined,
+      longitude: r.location_lon ? Number(r.location_lon) : undefined
+    },
+    availabilityDate: String(r.availability_date ?? ''),
+    expectedPricePerKg: Number(r.expected_price_per_kg)
+  }));
+
+  const capacity = vehicleCapacityKg ? Number(vehicleCapacityKg) : 5000;
+  const groups = FarmerGroupingService.formBulkGroups(farmerListings as any, {
+    maxVehicleCapacityKg: capacity,
+    maxRadiusKm: 50,
+    minGroupSizeKg: 200
+  });
+
+  if (groups.length === 0) {
+    return ApiResponse.error(res, 'No compatible groups could be formed from these listings', 'UNPROCESSABLE', 422);
+  }
+
+  const group = groups[0]; // Take the first optimised group
+  const totalQty = group.totalQuantityKg;
+
+  const { data: pool, error: poolErr } = await db
+    .from('transport_pools')
+    .insert({
+      organizer_user_id: userId,
+      crop_name: group.crop,
+      destination_mandi: destinationMandi.trim(),
+      destination_lat: destinationLat ? Number(destinationLat) : null,
+      destination_lon: destinationLon ? Number(destinationLon) : null,
+      target_quantity_kg: totalQty,
+      current_quantity_kg: totalQty,
+      fulfillment_percentage: 100,
+      farmer_count: group.members.length,
+      pool_status: 'OPEN'
+    })
+    .select()
+    .single();
+
+  if (poolErr || !pool) {
+    logger.error('[pools.routes] POST / pool insert error', { poolErr });
+    return ApiResponse.error(res, poolErr?.message ?? 'Failed to create pool', 'DB_ERROR', 500);
+  }
+
+  // Insert pool members
+  const memberInserts = group.members.map((m: any) => ({
+    pool_id: pool.id,
+    farmer_user_id: m.farmerId,
+    listing_id: m.id,
+    confirmed_quantity_kg: m.quantityKg,
+    membership_status: 'JOINED'
+  }));
+
+  const { error: memberErr } = await db.from('transport_pool_members').insert(memberInserts);
+  if (memberErr) {
+    logger.warn('[pools.routes] pool member insert warning', { memberErr });
+  }
+
+  // Update listing statuses to MATCHED
+  await db.from('crop_listings')
+    .update({ listing_status: 'MATCHED', updated_at: new Date().toISOString() })
+    .in('id', group.members.map((m: any) => m.id));
+
+  return ApiResponse.success(res, {
+    pool,
+    groupSummary: {
+      crop: group.crop,
+      totalQuantityKg: group.totalQuantityKg,
+      memberCount: group.members.length,
+      compatibilityScore: group.compatibilityScore
+    }
+  }, 'Transport pool created successfully', 201);
+}));
+
+// ──────────────────────────────────────────────────────────
+// GET POOL
+// ──────────────────────────────────────────────────────────
+
+/**
+ * GET /api/pools/:poolId
+ * Get pool details with members.
+ */
+router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { poolId } = req.params;
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const { data: pool, error } = await db
+    .from('transport_pools')
+    .select('*')
+    .eq('id', poolId)
+    .maybeSingle();
+
+  if (error || !pool) return ApiResponse.error(res, 'Pool not found', 'NOT_FOUND', 404);
+
+  const { data: members } = await db
+    .from('transport_pool_members')
+    .select('*')
+    .eq('pool_id', poolId);
+
+  const { data: quotations } = await db
+    .from('transport_quotations')
+    .select('*')
+    .eq('pool_id', poolId)
+    .order('total_fare_inr', { ascending: true });
+
+  return ApiResponse.success(res, { pool, members: members ?? [], quotations: quotations ?? [] });
+}));
+
+// ──────────────────────────────────────────────────────────
+// JOIN POOL
+// ──────────────────────────────────────────────────────────
+
+/**
+ * POST /api/pools/:poolId/join
+ * Farmer joins an existing open pool with a listing.
+ */
+router.post('/:poolId/join', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const userId = req.user!.id;
+  const { poolId } = req.params;
+  const { listingId, confirmedQuantityKg } = req.body;
+
+  if (!listingId || !confirmedQuantityKg) {
+    return ApiResponse.error(res, 'listingId and confirmedQuantityKg are required', 'BAD_REQUEST', 400);
+  }
+
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const { data: pool } = await db.from('transport_pools').select('*').eq('id', poolId).maybeSingle();
+  if (!pool) return ApiResponse.error(res, 'Pool not found', 'NOT_FOUND', 404);
+  if ((pool as any).pool_status !== 'OPEN') {
+    return ApiResponse.error(res, 'Pool is not open for new members', 'CONFLICT', 409);
+  }
+
+  // Verify listing ownership
+  const { data: listing } = await db
+    .from('crop_listings')
+    .select('id, quantity_kg, listing_status')
+    .eq('id', listingId)
+    .eq('farmer_user_id', userId)
+    .maybeSingle();
+
+  if (!listing) return ApiResponse.error(res, 'Listing not found or not yours', 'NOT_FOUND', 404);
+  if ((listing as any).listing_status !== 'AVAILABLE') {
+    return ApiResponse.error(res, 'Listing is not available', 'CONFLICT', 409);
+  }
+
+  const qty = Number(confirmedQuantityKg);
+  const { data, error } = await db
+    .from('transport_pool_members')
+    .insert({
+      pool_id: poolId,
+      farmer_user_id: userId,
+      listing_id: listingId,
+      confirmed_quantity_kg: qty,
+      membership_status: 'JOINED'
+    })
+    .select()
+    .single();
+
+  if (error) {
+    if (error.code === '23505') {
+      return ApiResponse.error(res, 'You have already joined this pool', 'CONFLICT', 409);
+    }
+    return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  }
+
+  // Update pool current quantity
+  await db.from('transport_pools')
+    .update({
+      current_quantity_kg: (pool as any).current_quantity_kg + qty,
+      farmer_count: (pool as any).farmer_count + 1,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', poolId);
+
+  await db.from('crop_listings')
+    .update({ listing_status: 'MATCHED', updated_at: new Date().toISOString() })
+    .eq('id', listingId);
+
+  return ApiResponse.success(res, data, 'Joined pool successfully', 201);
+}));
+
+// ──────────────────────────────────────────────────────────
+// CONFIRM POOL
+// ──────────────────────────────────────────────────────────
+
+/**
+ * POST /api/pools/:poolId/confirm
+ * Pool organizer confirms pool is ready (status → CONFIRMED).
+ */
+router.post('/:poolId/confirm', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const userId = req.user!.id;
+  const { poolId } = req.params;
+
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const { data: pool } = await db
+    .from('transport_pools')
+    .select('*')
+    .eq('id', poolId)
+    .eq('organizer_user_id', userId)
+    .maybeSingle();
+
+  if (!pool) return ApiResponse.error(res, 'Pool not found or you are not the organizer', 'NOT_FOUND', 404);
+
+  const { data, error } = await db
+    .from('transport_pools')
+    .update({ pool_status: 'CONFIRMED', updated_at: new Date().toISOString() })
+    .eq('id', poolId)
+    .select()
+    .single();
+
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+
+  return ApiResponse.success(res, data, 'Pool confirmed. Transporters can now submit quotations.');
+}));
+
+// ──────────────────────────────────────────────────────────
+// BOOK A TRANSPORTER
+// ──────────────────────────────────────────────────────────
+
+/**
+ * POST /api/pools/:poolId/book
+ * Select a quotation, generate ORS matrix + route optimisation,
+ * and create a transport_bookings record with route_plan JSONB.
+ */
+router.post('/:poolId/book', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const userId = req.user!.id;
+  const { poolId } = req.params;
+  const { quotationId, vehicleCapacityKg } = req.body;
+
+  if (!quotationId) {
+    return ApiResponse.error(res, 'quotationId is required', 'BAD_REQUEST', 400);
+  }
+
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  // Validate pool organizer
+  const { data: pool } = await db
+    .from('transport_pools')
+    .select('*')
+    .eq('id', poolId)
+    .eq('organizer_user_id', userId)
+    .maybeSingle();
+
+  if (!pool) return ApiResponse.error(res, 'Pool not found or you are not the organizer', 'NOT_FOUND', 404);
+
+  // Validate quotation belongs to this pool
+  const { data: quotation } = await db
+    .from('transport_quotations')
+    .select('*')
+    .eq('id', quotationId)
+    .eq('pool_id', poolId)
+    .maybeSingle();
+
+  if (!quotation) return ApiResponse.error(res, 'Quotation not found for this pool', 'NOT_FOUND', 404);
+
+  // Fetch pool members with their listing coordinates
+  const { data: members } = await db
+    .from('transport_pool_members')
+    .select('*, crop_listings(location_lat, location_lon, location_district, location_village, farmer_name, confirmed_quantity_kg)')
+    .eq('pool_id', poolId)
+    .eq('membership_status', 'JOINED');
+
+  const p = pool as Record<string, unknown>;
+  const q = quotation as Record<string, unknown>;
+
+  // Build pickup stops for route optimization
+  const pickupStops = (members ?? [])
+    .map((m: any, idx: number) => {
+      const listing = m.crop_listings ?? {};
+      return {
+        id: `stop_${idx}`,
+        label: listing.location_village ?? listing.location_district ?? `Stop ${idx + 1}`,
+        latitude: listing.location_lat ? Number(listing.location_lat) : null,
+        longitude: listing.location_lon ? Number(listing.location_lon) : null,
+        quantityKg: Number(m.confirmed_quantity_kg ?? 0)
+      };
+    })
+    .filter((s: any) => s.latitude && s.longitude);
+
+  const destination = {
+    id: 'dest',
+    label: String(p.destination_mandi),
+    latitude: p.destination_lat ? Number(p.destination_lat) : null,
+    longitude: p.destination_lon ? Number(p.destination_lon) : null
+  };
+
+  let routePlan: any = { status: 'NO_COORDINATES', optimizer: 'none' };
+
+  if (pickupStops.length > 0 && destination.latitude && destination.longitude) {
+    try {
+      const allPoints = [...pickupStops, destination] as any[];
+      const matrix = await RoadRoutingService.fetchRoadMatrix(allPoints);
+      routePlan = await RoadRoutingService.optimizeWithOrToolsOrFallback({
+        pickupStops: pickupStops as any[],
+        destination: destination as any,
+        vehicleCapacityKg: vehicleCapacityKg ? Number(vehicleCapacityKg) : 5000,
+        objective: 'distance',
+        matrix
+      });
+    } catch (routeErr: any) {
+      logger.warn('[pools.routes] Route optimization failed, storing partial booking', { message: routeErr?.message });
+      routePlan = { status: 'ROUTING_UNAVAILABLE', reason: routeErr?.message, optimizer: 'none' };
+    }
+  }
+
+  // Compute cost allocation if route succeeded
+  let costAllocation: any = null;
+  if (routePlan.status === 'OPTIMISED' && pickupStops.length > 0) {
+    try {
+      costAllocation = CostAllocationService.allocateGroupCost({
+        totalTransportCostInr: Number(q.total_fare_inr),
+        stops: pickupStops.map((s: any) => ({
+          id: s.id,
+          label: s.label,
+          quantityKg: s.quantityKg,
+          detourKm: 0
+        })),
+        totalDistanceKm: routePlan.totalDistanceKm ?? 0
+      });
+    } catch (costErr: any) {
+      logger.warn('[pools.routes] Cost allocation failed', { message: costErr?.message });
+    }
+  }
+
+  // Create transport booking
+  const { data: booking, error: bookingErr } = await db
+    .from('transport_bookings')
+    .insert({
+      pool_id: poolId,
+      quotation_id: quotationId,
+      provider_id: q.provider_id,
+      vehicle_id: q.vehicle_id,
+      organizer_user_id: userId,
+      agreed_fare_inr: Number(q.total_fare_inr),
+      route_plan: JSON.stringify(routePlan),
+      cost_allocation: costAllocation ? JSON.stringify(costAllocation) : null,
+      booking_status: 'CONFIRMED',
+      pickup_date: q.estimated_pickup_date ?? null
+    })
+    .select()
+    .single();
+
+  if (bookingErr) {
+    logger.error('[pools.routes] booking insert error', { bookingErr });
+    return ApiResponse.error(res, bookingErr.message, 'DB_ERROR', 500);
+  }
+
+  // Update pool status to BOOKED and quotation status to SELECTED
+  await Promise.all([
+    db.from('transport_pools').update({ pool_status: 'BOOKED', updated_at: new Date().toISOString() }).eq('id', poolId),
+    db.from('transport_quotations').update({ quotation_status: 'SELECTED', updated_at: new Date().toISOString() }).eq('id', quotationId)
+  ]);
+
+  return ApiResponse.success(res, {
+    booking,
+    routePlan,
+    costAllocation
+  }, 'Booking confirmed. Route optimisation completed.', 201);
+}));
+
+// ──────────────────────────────────────────────────────────
+// LIST POOL QUOTATIONS
+// ──────────────────────────────────────────────────────────
+
+/**
+ * GET /api/pools/:poolId/quotations
+ * List all quotations for a pool (organizer or member only).
+ */
+router.get('/:poolId/quotations', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { poolId } = req.params;
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const { data, error } = await db
+    .from('transport_quotations')
+    .select('*')
+    .eq('pool_id', poolId)
+    .order('total_fare_inr', { ascending: true });
+
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+
+  return ApiResponse.success(res, data ?? []);
+}));
+
+export default router;

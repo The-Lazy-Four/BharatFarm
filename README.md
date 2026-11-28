@@ -210,3 +210,28 @@ All server API responses are formatted using a standardized JSON envelope (`ApiR
 ## 📄 License
 
 This project is open-source and available under the [MIT License](LICENSE).
+
+
+## Route Optimizer (Python FastAPI + Google OR-Tools)
+
+The `optimizer/` directory contains a standalone FastAPI microservice using Google OR-Tools (`ortools.constraint_solver`) for capacity- and time-window-constrained multi-stop route optimization.
+
+### Environment Variables
+- `ROUTING_PROVIDER`: `ors` (default) or `osrm`
+- `ORS_API_KEY`: OpenRouteService / HeiGIT API key (server-side only)
+- `ORS_BASE_URL`: `https://api.heigit.org/openrouteservice`
+- `OPTIMIZER_BASE_URL`: URL of the OR-Tools service (e.g. `http://localhost:8001`). If unset or unreachable, the Node backend falls back to `heuristic-fallback`.
+
+### Run Locally
+```bash
+cd optimizer
+pip install -r requirements.txt
+uvicorn main:app --host 0.0.0.0 --port 8001
+```
+
+### Run in Docker
+```bash
+cd optimizer
+docker build -t bharatfarm-optimizer .
+docker run -p 8001:8001 bharatfarm-optimizer
+```

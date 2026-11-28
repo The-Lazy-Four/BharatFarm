@@ -24,6 +24,12 @@ export const config = {
   geminiModel: process.env.GEMINI_MODEL || 'google/gemini-2.5-flash',
   weatherApiKey: process.env.WEATHER_API_KEY || '',
   dataGovInApiKey: process.env.DATA_GOV_IN_API_KEY || '',
+  routingProvider: (process.env.ROUTING_PROVIDER || 'ors') as 'ors' | 'osrm',
+  orsApiKey: process.env.ORS_API_KEY || '',
+  orsBaseUrl: process.env.ORS_BASE_URL || 'https://api.heigit.org/openrouteservice',
+  osrmBaseUrl: process.env.OSRM_BASE_URL || 'https://router.project-osrm.org',
+  osrmTimeoutMs: parseInt(process.env.OSRM_TIMEOUT_MS || '10000', 10),
+  optimizerBaseUrl: process.env.OPTIMIZER_BASE_URL || '',
   useMockData: process.env.USE_MOCK_DATA === 'true',
   jwt: {
     secret: process.env.JWT_SECRET || 'bharatfarm_jwt_secret_key_2026_super_secure',
