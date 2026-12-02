@@ -278,6 +278,21 @@ def optimize(req: OptimizeRequest) -> OptimizeResponse:
     cb_idx = routing.RegisterTransitCallback(cost_cb)
     routing.SetArcCostEvaluatorOfAllVehicles(cb_idx)
 
+    if req.time_windows_min and len(req.time_windows_min) == n:
+        def time_cb(from_idx: int, to_idx: int) -> int:
+            i = manager.IndexToNode(from_idx)
+            j = manager.IndexToNode(to_idx)
+            t = req.durations_min[i][j]
+            svc = req.service_times_min[i] if req.service_times_min and i < len(req.service_times_min) else 0
+            return int(round((t if t is not None else 10**6) + svc))
+
+        time_cb_idx = routing.RegisterTransitCallback(time_cb)
+        routing.AddDimension(time_cb_idx, 60, 10000, False, "Time")
+        time_dim = routing.GetDimensionOrDie("Time")
+        for node_i, (tw_start, tw_end) in enumerate(req.time_windows_min):
+            idx = manager.NodeToIndex(node_i)
+            time_dim.CumulVar(idx).SetRange(int(tw_start), int(tw_end))
+
     search_params = pywrapcp.DefaultRoutingSearchParameters()
     search_params.first_solution_strategy = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
     search_params.time_limit.seconds = 5
@@ -293,10 +308,9 @@ def optimize(req: OptimizeRequest) -> OptimizeResponse:
         node = manager.IndexToNode(idx)
         ordered.append(node)
         nxt_idx = solution.Value(routing.NextVar(idx))
-        if not routing.IsEnd(nxt_idx):
-            nxt = manager.IndexToNode(nxt_idx)
-            dist += req.distances_km[node][nxt] or 0.0
-            dur += req.durations_min[node][nxt] or 0.0
+        nxt = manager.IndexToNode(nxt_idx)
+        dist += req.distances_km[node][nxt] or 0.0
+        dur += req.durations_min[node][nxt] or 0.0
         idx = nxt_idx
     ordered.append(manager.IndexToNode(idx))
     return OptimizeResponse(
