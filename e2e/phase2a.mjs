@@ -5,7 +5,7 @@ import path from 'node:path';
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ANON_KEY = process.env.SUPABASE_ANON_KEY;
-const API_URL = process.env.API_URL || 'http://localhost:5000';
+const API_URL = process.env.BACKEND_URL || 'http://localhost:5000';
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 const ARTIFACTS_DIR = process.env.ARTIFACTS_DIR || 'e2e-artifacts';
 
