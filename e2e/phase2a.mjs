@@ -28,7 +28,26 @@ async function createTestUser(email, password, fullName) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(`Failed to create user ${email}: ${JSON.stringify(data)}`);
-  return data.user || data;
+  const user = data.user || data;
+  const profRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles`, {
+    method: 'POST',
+    headers: {
+      apikey: SERVICE_KEY,
+      Authorization: `Bearer ${SERVICE_KEY}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates',
+    },
+    body: JSON.stringify({
+      id: user.id,
+      email,
+      full_name: fullName,
+      role: 'farmer',
+    }),
+  });
+  if (!profRes.ok) {
+    throw new Error(`Failed to create profile for ${email}: ${await profRes.text()}`);
+  }
+  return user;
 }
 
 async function signInUser(email, password) {
