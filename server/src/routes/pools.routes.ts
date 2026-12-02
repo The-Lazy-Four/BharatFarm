@@ -16,6 +16,7 @@ import { getSupabaseAdminClient } from '../config/supabase.js';
 import { RoadRoutingService } from '../services/logistics/roadRouting.service.js';
 import { FarmerGroupingService } from '../services/logistics/farmerGrouping.service.js';
 import { CostAllocationService } from '../services/logistics/costAllocation.service.js';
+import { PoolCompatibilityService } from '../services/logistics/poolCompatibility.service.js';
 import { logger } from '../utils/logger.js';
 
 const router = Router();

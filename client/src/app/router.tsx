@@ -36,6 +36,8 @@ import {
 
 import { FarmerProfilePage } from './pages/FarmerProfilePage.js';
 import { DemoPage } from './pages/DemoPage.js';
+import { FarmerListingsPage } from '../modules/farmer-pooling/pages/FarmerListingsPage.js';
+import { SharedPoolsPage } from '../modules/farmer-pooling/pages/SharedPoolsPage.js';
 
 /**
  * ProtectedRoute component — Redirects unauthenticated users to /login
@@ -218,6 +220,23 @@ export const AppRouter: React.FC = () => {
         element={
           <ProtectedRoute>
             <FarmerRegistrationPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/farmer/listings"
+        element={
+          <ProtectedRoute>
+            <FarmerListingsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/farmer/pools"
+        element={
+          <ProtectedRoute>
+            <SharedPoolsPage />
           </ProtectedRoute>
         }
       />
