@@ -209,7 +209,7 @@ describe('Sahayak WhatsApp Access Layer', () => {
       expect(res.data.state).toBe('MAIN_MENU');
       expect(res.data.farmer.isLinked).toBe(true);
       expect(res.data.farmer.farmerName).toContain('Demo Farmer');
-      expect(res.data.reply).toContain('सफलतापूर्वक कनेक्ट हो गया है');
+      expect(res.data.reply).toContain('अकाउंट कनेक्ट हो गया!');
 
       // 5. Farmer selects Price Risk / Before You Sow
       res = await callDemo({ phone, action: 'SRV_PRICE_RISK' });

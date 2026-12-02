@@ -45,7 +45,7 @@ describe('BharatFarm Sahayak AI Voice Call & IVR Assistant', () => {
       expect(res.currentStep).toBe('MAIN_MENU');
       expect(res.displayPrompt).toContain('BharatFarm Sahayak');
       expect(res.optionsMenu).toBeDefined();
-      expect(res.optionsMenu?.length).toBe(6);
+      expect(res.optionsMenu?.length).toBe(7);
     });
 
     it('2. English language selection (Key 2)', async () => {

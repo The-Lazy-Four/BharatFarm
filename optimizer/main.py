@@ -1,7 +1,9 @@
+import hmac
+import os
 import time
 import uuid
 from typing import List, Literal, Optional, Tuple
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel, Field
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from ml.data_quality import validate_market_observations, DataQualityReport
@@ -10,6 +12,17 @@ from ml.price_forecasting import PriceForecastRequest, PriceForecastResponse, fo
 
 app = FastAPI(title="BharatFarm OR-Tools Route Optimizer", version="2.0.0")
 ALGORITHM_VERSION = "ortools-vrp-v2.0.0"
+
+
+def verify_internal_token(x_internal_token: Optional[str] = Header(default=None)):
+    expected = os.environ.get("OPTIMIZER_INTERNAL_TOKEN", "")
+    if not expected:
+        return
+    if not x_internal_token or not hmac.compare_digest(x_internal_token, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing internal service token",
+        )
 
 
 class OptimizeRequest(BaseModel):
@@ -81,22 +94,22 @@ def health():
     return {"status": "ok", "optimizer": "ortools", "algorithm_version": ALGORITHM_VERSION}
 
 
-@app.get("/models/status")
+@app.get("/models/status", dependencies=[Depends(verify_internal_token)])
 def models_status():
     return {k: v.model_dump() for k, v in DEFAULT_MODEL_REGISTRY.items()}
 
 
-@app.post("/data/validate", response_model=DataQualityReport)
+@app.post("/data/validate", response_model=DataQualityReport, dependencies=[Depends(verify_internal_token)])
 def data_validate(records: List[dict]):
     return validate_market_observations(records)
 
 
-@app.post("/predict/price", response_model=PriceForecastResponse)
+@app.post("/predict/price", response_model=PriceForecastResponse, dependencies=[Depends(verify_internal_token)])
 def predict_price(req: PriceForecastRequest):
     return forecast_price_baseline(req)
 
 
-@app.post("/optimize-vrp", response_model=MultiVehicleVRPResponse)
+@app.post("/optimize-vrp", response_model=MultiVehicleVRPResponse, dependencies=[Depends(verify_internal_token)])
 def optimize_vrp(req: MultiVehicleVRPRequest) -> MultiVehicleVRPResponse:
     t0 = time.perf_counter()
     request_id = req.request_id or str(uuid.uuid4())
@@ -232,7 +245,7 @@ def optimize_vrp(req: MultiVehicleVRPRequest) -> MultiVehicleVRPResponse:
     )
 
 
-@app.post("/optimize", response_model=OptimizeResponse)
+@app.post("/optimize", response_model=OptimizeResponse, dependencies=[Depends(verify_internal_token)])
 def optimize(req: OptimizeRequest) -> OptimizeResponse:
     n = len(req.distances_km)
     if n < 2 or len(req.durations_min) != n or len(req.demands_kg) != n:

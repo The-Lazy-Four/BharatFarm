@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 
-const OPTIMIZER_BASE_URL = process.env.OPTIMIZER_URL || 'http://localhost:8000';
+const OPTIMIZER_BASE_URL = process.env.OPTIMIZER_BASE_URL || process.env.OPTIMIZER_URL || 'http://localhost:8000';
+const OPTIMIZER_INTERNAL_TOKEN = process.env.OPTIMIZER_INTERNAL_TOKEN || '';
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 export interface VehicleSpec {

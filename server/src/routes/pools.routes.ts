@@ -378,7 +378,7 @@ router.post('/:poolId/book', asyncHandler(async (req: AuthenticatedRequest, res:
 
   // Compute cost allocation if route succeeded
   let costAllocation: any = null;
-  if (routePlan.status === 'OPTIMISED' && pickupStops.length > 0) {
+  if (routePlan.status === 'OPTIMIZED' && pickupStops.length > 0) {
     try {
       costAllocation = CostAllocationService.allocateGroupCost({
         transporterQuotationInr: Number(q.total_fare_inr),

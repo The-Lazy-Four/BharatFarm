@@ -63,7 +63,7 @@ export class OpenMeteoWeatherProvider implements WeatherDataProvider {
 
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,surface_pressure,wind_speed_10m,uv_index&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max&timezone=auto`;
 
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) {
       throw new Error(`OpenMeteo API returned status ${res.status}`);
     }
@@ -130,8 +130,8 @@ export class OpenMeteoWeatherProvider implements WeatherDataProvider {
       }
     }
 
-    const rainProbCurrent = daily[0]?.rainProb || 70;
-    const precipCurrent = daily[0]?.precipitation || 42;
+    const rainProbCurrent = daily[0]?.rainProb ?? 0;
+    const precipCurrent = daily[0]?.precipitation ?? 0;
 
     return {
       location: resolvedName,
