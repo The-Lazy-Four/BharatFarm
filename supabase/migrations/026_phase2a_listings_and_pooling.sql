@@ -3,6 +3,9 @@
 
 -- 1. Extend crop_listings with Phase 2A fields
 ALTER TABLE public.crop_listings
+  ALTER COLUMN farm_id DROP NOT NULL;
+
+ALTER TABLE public.crop_listings
   ADD COLUMN IF NOT EXISTS crop_category TEXT NOT NULL DEFAULT 'Vegetables',
   ADD COLUMN IF NOT EXISTS quantity_unit TEXT NOT NULL DEFAULT 'kg' CHECK (quantity_unit IN ('kg', 'quintal', 'tonne')),
   ADD COLUMN IF NOT EXISTS original_quantity NUMERIC(12, 3),

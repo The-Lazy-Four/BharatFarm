@@ -131,27 +131,34 @@ router.post('/listings', asyncHandler(async (req: AuthenticatedRequest, res: Res
     }
   }
 
-  const profile = req.user!;
+  const now = new Date();
+  const availStart = availabilityDate ? new Date(availabilityDate) : now;
+  const availEnd = new Date(availStart.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const qtyKg = Number(quantityKg);
+
   const { data, error } = await db
     .from('crop_listings')
     .insert({
       farmer_user_id: userId,
       farm_id: farmId ?? null,
-      farmer_name: profile.fullName ?? '',
-      farmer_phone: profile.phone ?? '',
-      crop_name: cropName.trim(),
-      quantity_kg: Number(quantityKg),
-      remaining_quantity_kg: Number(quantityKg),
-      expected_price_per_kg: Number(expectedPricePerKg),
-      location_district: district.trim(),
-      location_state: state.trim(),
-      location_village: village?.trim() ?? district.trim(),
-      location_post_office: village?.trim() ?? district.trim(),
-      location_lat: latitude ? Number(latitude) : null,
-      location_lon: longitude ? Number(longitude) : null,
-      availability_date: availabilityDate ?? new Date().toISOString().split('T')[0],
-      notes: notes ?? null,
-      listing_status: 'AVAILABLE'
+      commodity: cropName.trim(),
+      variety: req.body.variety?.trim() || 'Standard',
+      grade: req.body.grade?.trim() || 'FAQ',
+      available_quantity_kg: qtyKg,
+      remaining_quantity_kg: qtyKg,
+      quantity_unit: req.body.quantityUnit || 'kg',
+      original_quantity: qtyKg,
+      harvest_date: req.body.harvestDate || availStart.toISOString().split('T')[0],
+      expected_availability_date: availStart.toISOString().split('T')[0],
+      pickup_window_start: availStart.toISOString(),
+      pickup_window_end: availEnd.toISOString(),
+      pickup_location: req.body.pickupLocation || `${district.trim()}, ${state.trim()}`,
+      latitude: latitude ? Number(latitude) : null,
+      longitude: longitude ? Number(longitude) : null,
+      preferred_mandi: req.body.preferredMandi || null,
+      farmgate_offer_per_kg: Number(expectedPricePerKg),
+      listing_notes: notes ?? null,
+      status: 'ACTIVE',
     })
     .select()
     .single();
