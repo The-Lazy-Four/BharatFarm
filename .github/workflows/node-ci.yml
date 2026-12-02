@@ -2,9 +2,9 @@ name: Node Monorepo CI
 
 on:
   push:
-    branches: [ main, phase-1-foundation-verification ]
+    branches: [ main, phase-1-foundation-verification, phase-2a-farmer-pooling ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, phase-1-foundation-verification, phase-2a-farmer-pooling ]
 
 jobs:
   build-and-test:

@@ -13,6 +13,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { getSupabaseAdminClient } from '../config/supabase.js';
 import { logger } from '../utils/logger.js';
+import { CropListingService, QuantityUnit } from '../services/logistics/cropListing.service.js';
 
 const router = Router();
 router.use(authenticateToken);
@@ -264,6 +265,47 @@ router.delete('/listings/:id', asyncHandler(async (req: AuthenticatedRequest, re
   }
 
   return ApiResponse.success(res, { id, status: 'CANCELLED' }, 'Listing cancelled successfully');
+}));
+
+/**
+ * POST /api/farmer/listings/:id/cancel
+ * Cancel a crop listing owned by the authenticated farmer.
+ */
+router.post('/listings/:id/cancel', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const userId = req.user!.id;
+  const { id } = req.params;
+
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const { data: existing, error: fetchErr } = await db
+    .from('crop_listings')
+    .select('listing_id, status')
+    .eq('listing_id', id)
+    .eq('farmer_user_id', userId)
+    .maybeSingle();
+
+  if (fetchErr || !existing) {
+    return ApiResponse.error(res, 'Listing not found or not owned by you', 'NOT_FOUND', 404);
+  }
+
+  if (!CropListingService.canTransition(existing.status as any, 'CANCELLED')) {
+    return ApiResponse.error(res, `Cannot cancel listing in status ${existing.status}`, 'INVALID_TRANSITION', 400);
+  }
+
+  const { data, error } = await db
+    .from('crop_listings')
+    .update({ status: 'CANCELLED', updated_at: new Date().toISOString() })
+    .eq('listing_id', id)
+    .eq('farmer_user_id', userId)
+    .select()
+    .single();
+
+  if (error) {
+    return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  }
+
+  return ApiResponse.success(res, data, 'Listing cancelled successfully');
 }));
 
 export default router;
