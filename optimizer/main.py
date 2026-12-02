@@ -1,7 +1,9 @@
+import hmac
+import os
 import time
 import uuid
 from typing import List, Literal, Optional, Tuple
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel, Field
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from ml.data_quality import validate_market_observations, DataQualityReport
@@ -10,6 +12,17 @@ from ml.price_forecasting import PriceForecastRequest, PriceForecastResponse, fo
 
 app = FastAPI(title="BharatFarm OR-Tools Route Optimizer", version="2.0.0")
 ALGORITHM_VERSION = "ortools-vrp-v2.0.0"
+
+
+def verify_internal_token(x_internal_token: Optional[str] = Header(default=None)):
+    expected = os.environ.get("OPTIMIZER_INTERNAL_TOKEN", "")
+    if not expected:
+        return
+    if not x_internal_token or not hmac.compare_digest(x_internal_token, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing internal service token",
+        )
 
 
 class OptimizeRequest(BaseModel):
@@ -81,22 +94,22 @@ def health():
     return {"status": "ok", "optimizer": "ortools", "algorithm_version": ALGORITHM_VERSION}
 
 
-@app.get("/models/status")
+@app.get("/models/status", dependencies=[Depends(verify_internal_token)])
 def models_status():
     return {k: v.model_dump() for k, v in DEFAULT_MODEL_REGISTRY.items()}
 
 
-@app.post("/data/validate", response_model=DataQualityReport)
+@app.post("/data/validate", response_model=DataQualityReport, dependencies=[Depends(verify_internal_token)])
 def data_validate(records: List[dict]):
     return validate_market_observations(records)
 
 
-@app.post("/predict/price", response_model=PriceForecastResponse)
+@app.post("/predict/price", response_model=PriceForecastResponse, dependencies=[Depends(verify_internal_token)])
 def predict_price(req: PriceForecastRequest):
     return forecast_price_baseline(req)
 
 
-@app.post("/optimize-vrp", response_model=MultiVehicleVRPResponse)
+@app.post("/optimize-vrp", response_model=MultiVehicleVRPResponse, dependencies=[Depends(verify_internal_token)])
 def optimize_vrp(req: MultiVehicleVRPRequest) -> MultiVehicleVRPResponse:
     t0 = time.perf_counter()
     request_id = req.request_id or str(uuid.uuid4())
@@ -232,7 +245,7 @@ def optimize_vrp(req: MultiVehicleVRPRequest) -> MultiVehicleVRPResponse:
     )
 
 
-@app.post("/optimize", response_model=OptimizeResponse)
+@app.post("/optimize", response_model=OptimizeResponse, dependencies=[Depends(verify_internal_token)])
 def optimize(req: OptimizeRequest) -> OptimizeResponse:
     n = len(req.distances_km)
     if n < 2 or len(req.durations_min) != n or len(req.demands_kg) != n:
@@ -265,6 +278,26 @@ def optimize(req: OptimizeRequest) -> OptimizeResponse:
     cb_idx = routing.RegisterTransitCallback(cost_cb)
     routing.SetArcCostEvaluatorOfAllVehicles(cb_idx)
 
+    if req.time_windows_min and len(req.time_windows_min) == n:
+        def time_cb(from_idx: int, to_idx: int) -> int:
+            i = manager.IndexToNode(from_idx)
+            j = manager.IndexToNode(to_idx)
+            t = req.durations_min[i][j]
+            svc = req.service_times_min[i] if req.service_times_min and i < len(req.service_times_min) else 0
+            return int(round((t if t is not None else 10**6) + svc))
+
+        time_cb_idx = routing.RegisterTransitCallback(time_cb)
+        routing.AddDimension(time_cb_idx, 60, 10000, False, "Time")
+        time_dim = routing.GetDimensionOrDie("Time")
+        for node_i, (tw_start, tw_end) in enumerate(req.time_windows_min):
+            if node_i == 0:
+                idx = routing.Start(0)
+            elif node_i == n - 1:
+                idx = routing.End(0)
+            else:
+                idx = manager.NodeToIndex(node_i)
+            time_dim.CumulVar(idx).SetRange(int(tw_start), int(tw_end))
+
     search_params = pywrapcp.DefaultRoutingSearchParameters()
     search_params.first_solution_strategy = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
     search_params.time_limit.seconds = 5
@@ -280,10 +313,9 @@ def optimize(req: OptimizeRequest) -> OptimizeResponse:
         node = manager.IndexToNode(idx)
         ordered.append(node)
         nxt_idx = solution.Value(routing.NextVar(idx))
-        if not routing.IsEnd(nxt_idx):
-            nxt = manager.IndexToNode(nxt_idx)
-            dist += req.distances_km[node][nxt] or 0.0
-            dur += req.durations_min[node][nxt] or 0.0
+        nxt = manager.IndexToNode(nxt_idx)
+        dist += req.distances_km[node][nxt] or 0.0
+        dur += req.durations_min[node][nxt] or 0.0
         idx = nxt_idx
     ordered.append(manager.IndexToNode(idx))
     return OptimizeResponse(

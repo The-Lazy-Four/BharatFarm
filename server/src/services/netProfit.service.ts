@@ -253,6 +253,28 @@ export class NetProfitService {
     return Number.isFinite(validUntilMs) && validUntilMs > nowMs;
   }
 
+  private static assertNonNegativeFinite(value: number, label: string): number {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      throw new Error(`${label} must be a finite non-negative number.`);
+    }
+    return value;
+  }
+
+  static normalizePriceToQuintal(price: number, unit: string): number {
+    this.assertNonNegativeFinite(price, 'price');
+    const normalized = unit.trim().toUpperCase();
+    if (normalized === 'INR/QUINTAL' || normalized === 'RS/QUINTAL') {
+      return price;
+    }
+    if (normalized === 'INR/KG' || normalized === 'RS/KG') {
+      return new Decimal(price).mul(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
+    }
+    if (normalized === 'INR/MT' || normalized === 'RS/MT' || normalized === 'INR/TONNE') {
+      return new Decimal(price).div(10).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
+    }
+    throw new Error(`Unsupported price unit: ${unit}`);
+  }
+
   private static calculateBreakdown(params: {
     market: string;
     district: string;
@@ -269,16 +291,19 @@ export class NetProfitService {
     costs?: VerifiedCostsInput;
   }): MarketFinancialBreakdown {
     const missingInputs: string[] = [];
-    const qHarvested = new Decimal(params.harvestedQuintals);
+    const qHarvested = new Decimal(this.assertNonNegativeFinite(params.harvestedQuintals, 'harvestedQuintals'));
+    const expectedPrice = this.assertNonNegativeFinite(params.expectedPricePerQuintalInr, 'expectedPricePerQuintalInr');
 
     let lossFraction = new Decimal(0);
     let lossStatus: 'EXPLICIT_ESTIMATE' | 'UNAVAILABLE' = 'UNAVAILABLE';
-    if (
-      params.lossEstimate &&
-      Number.isFinite(params.lossEstimate.lossFraction) &&
-      params.lossEstimate.lossFraction >= 0 &&
-      params.lossEstimate.lossFraction < 1
-    ) {
+    if (params.lossEstimate !== undefined && params.lossEstimate !== null) {
+      if (
+        !Number.isFinite(params.lossEstimate.lossFraction) ||
+        params.lossEstimate.lossFraction < 0 ||
+        params.lossEstimate.lossFraction >= 1
+      ) {
+        throw new Error('lossFraction must be a finite number in [0, 1).');
+      }
       lossFraction = new Decimal(params.lossEstimate.lossFraction);
       lossStatus = 'EXPLICIT_ESTIMATE';
     } else {
@@ -287,25 +312,36 @@ export class NetProfitService {
 
     const qSaleable = qHarvested.mul(new Decimal(1).minus(lossFraction));
     const qLoss = qHarvested.minus(qSaleable);
-    const price = new Decimal(params.expectedPricePerQuintalInr);
+    const price = new Decimal(expectedPrice);
     const grossRevenue = qSaleable.mul(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
     if (params.transportShareInr === null) {
       missingInputs.push('accepted_transport_quote');
+    } else {
+      this.assertNonNegativeFinite(params.transportShareInr, 'transportShareInr');
     }
 
     const transportDec = new Decimal(params.transportShareInr ?? 0);
-    const loadingDec = new Decimal(params.costs?.loadingInr ?? 0);
-    const unloadingDec = new Decimal(params.costs?.unloadingInr ?? 0);
-    const packagingDec = new Decimal(params.costs?.packagingInr ?? 0);
-    const otherDec = new Decimal(params.costs?.otherVerifiedCostsInr ?? 0);
+    const loadingDec = new Decimal(this.assertNonNegativeFinite(params.costs?.loadingInr ?? 0, 'loadingInr'));
+    const unloadingDec = new Decimal(this.assertNonNegativeFinite(params.costs?.unloadingInr ?? 0, 'unloadingInr'));
+    const packagingDec = new Decimal(this.assertNonNegativeFinite(params.costs?.packagingInr ?? 0, 'packagingInr'));
+    const otherDec = new Decimal(this.assertNonNegativeFinite(params.costs?.otherVerifiedCostsInr ?? 0, 'otherVerifiedCostsInr'));
 
-    const mandiFeesDec = new Decimal(params.costs?.mandiFeeFixedInr ?? 0)
-      .plus(grossRevenue.mul(new Decimal(params.costs?.mandiFeePercent ?? 0).div(100)))
+    const mandiFeeFixedDec = new Decimal(this.assertNonNegativeFinite(params.costs?.mandiFeeFixedInr ?? 0, 'mandiFeeFixedInr'));
+    const mandiFeePct = new Decimal(this.assertNonNegativeFinite(params.costs?.mandiFeePercent ?? 0, 'mandiFeePercent'));
+    const commissionFixedDec = new Decimal(this.assertNonNegativeFinite(params.costs?.commissionFixedInr ?? 0, 'commissionFixedInr'));
+    const commissionPct = new Decimal(this.assertNonNegativeFinite(params.costs?.commissionPercent ?? 0, 'commissionPercent'));
+    const combinedPctRate = mandiFeePct.plus(commissionPct).div(100);
+    if (combinedPctRate.gte(1)) {
+      throw new Error('Combined percentage fees (mandiFeePercent + commissionPercent) must be < 100%.');
+    }
+
+    const mandiFeesDec = mandiFeeFixedDec
+      .plus(grossRevenue.mul(mandiFeePct.div(100)))
       .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
-    const commissionDec = new Decimal(params.costs?.commissionFixedInr ?? 0)
-      .plus(grossRevenue.mul(new Decimal(params.costs?.commissionPercent ?? 0).div(100)))
+    const commissionDec = commissionFixedDec
+      .plus(grossRevenue.mul(commissionPct.div(100)))
       .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
     const totalCost = transportDec
@@ -318,12 +354,21 @@ export class NetProfitService {
       .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
     const netReturn = grossRevenue.minus(totalCost).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-    const netPerHarvested = netReturn.div(qHarvested).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+    const netPerHarvested = qHarvested.gt(0)
+      ? netReturn.div(qHarvested).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      : new Decimal(0);
     const netPerSaleable = qSaleable.gt(0)
       ? netReturn.div(qSaleable).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
       : new Decimal(0);
+    const fixedCosts = transportDec
+      .plus(loadingDec)
+      .plus(unloadingDec)
+      .plus(packagingDec)
+      .plus(mandiFeeFixedDec)
+      .plus(commissionFixedDec)
+      .plus(otherDec);
     const breakEven = qSaleable.gt(0)
-      ? totalCost.div(qSaleable).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      ? fixedCosts.div(qSaleable.mul(new Decimal(1).minus(combinedPctRate))).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
       : new Decimal(0);
 
     return {
@@ -370,6 +415,9 @@ export class NetProfitService {
     }
 
     const nowMs = request.nowIso ? Date.parse(request.nowIso) : Date.now();
+    if (!Number.isFinite(nowMs)) {
+      throw new Error('Invalid nowIso timestamp.');
+    }
     const harvestedQuintals = request.quantityUnit === 'kg'
       ? this.kgToQuintals(request.quantityValue)
       : Number(new Decimal(request.quantityValue).toFixed(4));
@@ -455,13 +503,25 @@ export class NetProfitService {
         continue;
       }
 
+      let normalizedModalPrice: number;
+      try {
+        normalizedModalPrice = this.normalizePriceToQuintal(rec.modalPrice, rec.unit || 'INR/Quintal');
+      } catch {
+        excludedMarkets.push({
+          market: rec.market,
+          district: rec.district,
+          reason: `Unsupported price unit: ${rec.unit}`,
+        });
+        continue;
+      }
+
       eligiblePriceSources.push({
         market: rec.market,
         district: rec.district,
         state: rec.state,
         priceSource: 'LIVE_AGMARKNET_MODAL',
         arrivalDate: rec.arrivalDate,
-        expectedPricePerQuintalInr: rec.modalPrice,
+        expectedPricePerQuintalInr: normalizedModalPrice,
         observedMinPriceInr: rec.minPrice,
         observedMaxPriceInr: rec.maxPrice,
       });
@@ -500,8 +560,8 @@ export class NetProfitService {
       }))
       .sort((a, b) => b.netReturnInr - a.netReturnInr);
 
-    const topInd = individualResults[0] ?? null;
-    const topPool = pooledResults[0] ?? null;
+    const topInd = individualResults.find(r => r.costBreakdown.transportShareInr !== null) ?? individualResults[0] ?? null;
+    const topPool = pooledResults.find(r => r.costBreakdown.transportShareInr !== null) ?? pooledResults[0] ?? null;
     let poolingBenefitInr: number | null = null;
     let poolingBenefitStatus: 'CALCULATED' | 'UNAVAILABLE_MISSING_INPUTS' = 'UNAVAILABLE_MISSING_INPUTS';
 
@@ -515,9 +575,14 @@ export class NetProfitService {
       poolingBenefitStatus = 'CALCULATED';
     }
 
-    const recommendedMarket = topPool && poolingBenefitInr !== null && poolingBenefitInr > 0
-      ? topPool
-      : topInd;
+    let recommendedMarket: MarketFinancialBreakdown | null = null;
+    if (topPool && topPool.costBreakdown.transportShareInr !== null && (poolingBenefitInr === null || poolingBenefitInr > 0)) {
+      recommendedMarket = topPool;
+    } else if (topInd && topInd.costBreakdown.transportShareInr !== null) {
+      recommendedMarket = topInd;
+    } else {
+      recommendedMarket = topPool ?? topInd;
+    }
 
     const explanation = recommendedMarket
       ? `Recommended ${recommendedMarket.market} (${recommendedMarket.district}) with expected net return of ₹${recommendedMarket.netReturnInr.toFixed(2)} (${recommendedMarket.completenessStatus}).`

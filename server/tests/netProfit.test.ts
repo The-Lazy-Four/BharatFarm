@@ -54,7 +54,7 @@ describe('NetProfitService — Mathematical Correctness & Financial Invariants',
     expect(m.costBreakdown.totalCostInr).toBe(2580); // 1500 + 200 + 150 + 250 + 380 + 100
     expect(m.netReturnInr).toBe(16420); // 19000 - 2580
     expect(m.netReturnPerHarvestedQuintalInr).toBe(1642);
-    expect(m.breakEvenPricePerQuintalInr).toBe(271.58); // 2580 / 9.5
+    expect(m.breakEvenPricePerQuintalInr).toBe(236.31); // FixedCosts / (9.5 * (1 - r))
     expect(m.completenessStatus).toBe('COMPLETE');
   });
 

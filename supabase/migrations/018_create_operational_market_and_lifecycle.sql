@@ -214,6 +214,13 @@ CREATE TABLE IF NOT EXISTS public.decision_logs (
   decision_timestamp TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.sale_records
+  ADD COLUMN IF NOT EXISTS farmer_user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+ALTER TABLE public.decision_logs
+  ADD COLUMN IF NOT EXISTS decision_type TEXT,
+  ADD COLUMN IF NOT EXISTS decision_timestamp TIMESTAMPTZ NOT NULL DEFAULT now();
+
 CREATE INDEX IF NOT EXISTS idx_decision_logs_type_time ON public.decision_logs(decision_type, decision_timestamp DESC);
 
 -- ============================================================================
