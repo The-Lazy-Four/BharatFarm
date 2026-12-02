@@ -37,7 +37,10 @@ const startServer = async () => {
       process.exit(1);
     });
   } catch (error) {
-    logger.error('Failed to start server:', error);
+    logger.error(
+      'Failed to start server:',
+      error instanceof Error ? { message: error.message, stack: error.stack } : error
+    );
     process.exit(1);
   }
 };
