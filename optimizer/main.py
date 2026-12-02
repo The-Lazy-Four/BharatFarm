@@ -290,7 +290,12 @@ def optimize(req: OptimizeRequest) -> OptimizeResponse:
         routing.AddDimension(time_cb_idx, 60, 10000, False, "Time")
         time_dim = routing.GetDimensionOrDie("Time")
         for node_i, (tw_start, tw_end) in enumerate(req.time_windows_min):
-            idx = manager.NodeToIndex(node_i)
+            if node_i == 0:
+                idx = routing.Start(0)
+            elif node_i == n - 1:
+                idx = routing.End(0)
+            else:
+                idx = manager.NodeToIndex(node_i)
             time_dim.CumulVar(idx).SetRange(int(tw_start), int(tw_end))
 
     search_params = pywrapcp.DefaultRoutingSearchParameters()
