@@ -5,6 +5,7 @@ import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { FarmerPoolingService, TransportPoolDetailDto } from '../farmerPooling.service.js';
 import { usePoolRealtime } from '../hooks/usePoolRealtime.js';
+import { JoinPoolSheet } from '../components/JoinPoolSheet.js';
 
 const TIMELINE_STEPS = [
   { key: 'created', label: 'Created' },
@@ -22,6 +23,7 @@ export const TransportPoolDetailPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [showJoinSheet, setShowJoinSheet] = useState(false);
 
   const loadDetail = useCallback(async () => {
     if (!id) return;
@@ -242,12 +244,23 @@ export const TransportPoolDetailPage: React.FC = () => {
             className="bf-mobile-btn-primary"
             disabled={actionDisabled || !isJoinable}
             style={{ width: '100%', opacity: isJoinable ? 1 : 0.65 }}
-            onClick={() => navigate(`/farmer-pooling/pools/${encodeURIComponent(id)}?join=1`)}
+            onClick={() => setShowJoinSheet(true)}
           >
             {actionLabel}
           </button>
         </div>
       </div>
+
+      {showJoinSheet && (
+        <JoinPoolSheet
+          poolId={id}
+          commodity={p.commodity || p.crop_name || ''}
+          remainingKg={remainingKg}
+          estPerKg={estPerKg}
+          onClose={() => setShowJoinSheet(false)}
+          onConfirmed={() => void loadDetail()}
+        />
+      )}
 
       <MobileBottomNav />
     </div>
