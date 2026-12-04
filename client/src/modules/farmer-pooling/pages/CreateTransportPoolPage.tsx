@@ -5,6 +5,7 @@ import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives
 import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { CropListingDto, FarmerPoolingService } from '../farmerPooling.service.js';
+import { MandiAutocomplete, MandiOption } from '../components/MandiAutocomplete.js';
 
 const STEPS = ['Route', 'Crop & Load', 'Vehicle', 'Review'];
 
@@ -13,7 +14,7 @@ export const CreateTransportPoolPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const initialMandi = searchParams.get('mandi') || '';
   const [step, setStep] = useState(0);
-  const [destination, setDestination] = useState(initialMandi);
+  const [selectedMandi, setSelectedMandi] = useState<MandiOption | null>(null);
   const [listings, setListings] = useState<CropListingDto[]>([]);
   const [listingIds, setListingIds] = useState<string[]>([]);
   const [vehicleCapacity, setVehicleCapacity] = useState('5000');
@@ -34,10 +35,19 @@ export const CreateTransportPoolPage: React.FC = () => {
   }, [step, listings.length]);
 
   const submit = async () => {
+    if (!selectedMandi) {
+      setError('Please select a valid destination mandi from the dropdown.');
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
-      const result = await FarmerPoolingService.createPool(listingIds, destination.trim(), Number(vehicleCapacity));
+      const result = await FarmerPoolingService.createPool(
+        listingIds,
+        selectedMandi.market,
+        Number(vehicleCapacity),
+        selectedMandi.id
+      );
       setCreatedPoolId(result.pool.pool_id || result.pool.id || '');
     } catch (err: any) {
       setError(err?.message || 'The pool could not be created.');
@@ -73,10 +83,14 @@ export const CreateTransportPoolPage: React.FC = () => {
       {error && <div role="alert" className="bf-mobile-card" style={{ color: '#A33D35' }}>{error}</div>}
 
       {step === 0 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 14 }}>
-        <div><MapPin color="#246B48" /><h2 style={{ margin: '5px 0', color: '#153C2B' }}>Where are you going?</h2><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>Choose the mandi your crop listing is headed to.</p></div>
-        <label style={{ fontWeight: 700, fontSize: 14 }}>Destination mandi<input autoComplete="off" value={destination} onChange={(event) => setDestination(event.target.value)} placeholder="e.g. Bankura Mandi" style={{ display: 'block', marginTop: 6, width: '100%', height: 48, padding: '0 12px', borderRadius: 12, border: '1px solid #DCE3D9', fontSize: 16, boxSizing: 'border-box' }} /></label>
+        <div><MapPin color="#246B48" /><h2 style={{ margin: '5px 0', color: '#153C2B' }}>Where are you going?</h2><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>Choose an official mandi your crop listing is headed to.</p></div>
+        <MandiAutocomplete
+          initialMandiName={initialMandi}
+          selectedMandi={selectedMandi}
+          onSelect={setSelectedMandi}
+        />
         <div style={{ padding: 12, background: '#F7EDD8', borderRadius: 12, color: '#7A4C12', fontSize: 13, lineHeight: 1.4 }}>Pickup points come from your saved crop listings. Add a listing first if it is not available in the next step.</div>
-        <button type="button" className="bf-mobile-btn-primary" disabled={!destination.trim()} onClick={() => setStep(1)}>Choose crop listings <ArrowRight size={17} /></button>
+        <button type="button" className="bf-mobile-btn-primary" disabled={!selectedMandi} onClick={() => setStep(1)}>Choose crop listings <ArrowRight size={17} /></button>
       </section>}
 
       {step === 1 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 12 }}>
@@ -114,7 +128,7 @@ export const CreateTransportPoolPage: React.FC = () => {
 
       {step === 3 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 12 }}>
         <h2 style={{ margin: 0, color: '#153C2B' }}>Review your pool</h2>
-        <div><small style={{ color: '#59685F' }}>DESTINATION</small><div style={{ fontWeight: 700 }}>{destination}</div></div>
+        <div><small style={{ color: '#59685F' }}>DESTINATION</small><div style={{ fontWeight: 700 }}>{selectedMandi ? `${selectedMandi.market}${selectedMandi.district ? ` (${selectedMandi.district})` : ''}` : ''}</div></div>
         <div><small style={{ color: '#59685F' }}>CROP LISTINGS</small><div style={{ fontWeight: 700 }}>{selected.map((item) => item.commodity || item.crop_name || 'Crop').join(', ')}</div></div>
         <div><small style={{ color: '#59685F' }}>LOAD / VEHICLE CAPACITY</small><div style={{ fontWeight: 700 }}>{availableKg.toLocaleString()} / {capacityKg.toLocaleString()} kg</div></div>
         <p style={{ margin: 0, fontSize: 13, color: '#59685F', lineHeight: 1.4 }}>Pool details and a unique ID will be returned by the server. No transporter or price is selected until verified quotations arrive.</p>

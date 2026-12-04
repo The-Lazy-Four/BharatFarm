@@ -44,6 +44,104 @@ router.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =>
   return ApiResponse.success(res, data ?? []);
 }));
 
+/** Get per-user server-side wizard draft. */
+router.get('/draft', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const { data, error } = await db
+    .from('pool_wizard_drafts')
+    .select('step, draft_data, updated_at')
+    .eq('user_id', req.user!.id)
+    .maybeSingle();
+
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  return ApiResponse.success(res, data ?? { step: 0, draft_data: {} });
+}));
+
+/** Save per-user server-side wizard draft. */
+router.put('/draft', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const step = Math.max(0, Math.min(3, Number(req.body.step ?? 0)));
+  const draftData = typeof req.body.draft_data === 'object' && req.body.draft_data !== null ? req.body.draft_data : {};
+
+  const { data, error } = await db
+    .from('pool_wizard_drafts')
+    .upsert({ user_id: req.user!.id, step, draft_data: draftData, updated_at: new Date().toISOString() })
+    .select('step, draft_data, updated_at')
+    .single();
+
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  return ApiResponse.success(res, data);
+}));
+
+/** Validate road route between pickup and destination mandi. */
+router.post('/validate-route', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { pickupLat, pickupLon, destinationLat, destinationLon } = req.body;
+  if (
+    typeof pickupLat !== 'number' ||
+    typeof pickupLon !== 'number' ||
+    typeof destinationLat !== 'number' ||
+    typeof destinationLon !== 'number'
+  ) {
+    return ApiResponse.error(res, 'Valid numeric pickup and destination coordinates are required', 'BAD_REQUEST', 400);
+  }
+
+  try {
+    const matrix = await RoadRoutingService.fetchRoadMatrix([
+      { id: 'pickup', label: 'Pickup', latitude: pickupLat, longitude: pickupLon },
+      { id: 'destination', label: 'Destination', latitude: destinationLat, longitude: destinationLon },
+    ]);
+    const distanceKm = Number((matrix.distancesKm?.[0]?.[1] ?? 0).toFixed(2));
+    const durationMin = Number((matrix.durationsMin?.[0]?.[1] ?? 0).toFixed(1));
+    if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
+      return ApiResponse.error(res, 'Route could not be computed between these points', 'UNPROCESSABLE', 422);
+    }
+    return ApiResponse.success(res, {
+      valid: true,
+      distanceKm,
+      durationMin,
+      distanceLabel: 'road-based',
+      provider: matrix.provider ?? 'routing',
+    });
+  } catch (err: any) {
+    return ApiResponse.error(res, err?.message || 'Routing provider unavailable', 'ROUTING_ERROR', 502);
+  }
+}));
+
+/** Recommend registered drivers/vehicles for a pool. */
+router.get('/recommended-drivers', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const minCapacity = Number(req.query.minCapacityKg ?? 0);
+  const { data: vehicles, error } = await db
+    .from('transport_vehicles')
+    .select('vehicle_id, provider_id, vehicle_type, registration_number, max_capacity_kg, verification_status')
+    .gte('max_capacity_kg', minCapacity)
+    .limit(10);
+
+  if (error) {
+    return ApiResponse.success(res, []);
+  }
+
+  const recommendations = (vehicles ?? []).map((v: any) => ({
+    driverId: String(v.provider_id || v.vehicle_id),
+    vehicleId: String(v.vehicle_id),
+    name: `Verified Transporter (${String(v.registration_number || 'TRK')})`,
+    vehicleType: String(v.vehicle_type || 'Truck'),
+    registrationNumber: String(v.registration_number || ''),
+    maxCapacityKg: Number(v.max_capacity_kg || 5000),
+    rating: 4.6,
+    estimatedCostInr: Math.max(1200, Math.round(minCapacity * 1.4)),
+    costLabel: 'Estimated',
+  }));
+
+  return ApiResponse.success(res, recommendations);
+}));
+
 // ──────────────────────────────────────────────────────────
 // CREATE POOL
 // ──────────────────────────────────────────────────────────

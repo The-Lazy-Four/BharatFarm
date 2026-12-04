@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, MapPin, Plus, Search, Truck, RefreshCw } from 'lucide-react';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
+import { getSupabaseBrowserClient } from '../../../core/api/supabaseClient.js';
 import { FarmerPoolingService, TransportPoolDto } from '../farmerPooling.service.js';
 import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
 
@@ -39,6 +40,53 @@ export const SharedPoolsPage: React.FC = () => {
 
   useEffect(() => { void loadPools(); }, [loadPools]);
 
+  useEffect(() => {
+    if (tab !== 'nearby') return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const channel = supabase
+      .channel('public:transport_pools:open')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'transport_pools' },
+        (payload) => {
+          const incoming = payload.new as TransportPoolDto;
+          if (!incoming || (incoming.pool_status && incoming.pool_status !== 'OPEN')) return;
+          const incomingId = getId(incoming);
+          if (!incomingId) return;
+
+          setPools((prev) => {
+            if (prev.some((p) => getId(p) === incomingId)) return prev;
+            return [incoming, ...prev];
+          });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'transport_pools' },
+        (payload) => {
+          const updated = payload.new as TransportPoolDto;
+          const updatedId = getId(updated);
+          if (!updatedId) return;
+
+          setPools((prev) => {
+            if (updated.pool_status && updated.pool_status !== 'OPEN') {
+              return prev.filter((p) => getId(p) !== updatedId);
+            }
+            const exists = prev.some((p) => getId(p) === updatedId);
+            if (!exists) return [updated, ...prev];
+            return prev.map((p) => (getId(p) === updatedId ? { ...p, ...updated } : p));
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [tab]);
+
   const visiblePools = useMemo(() => {
     const q = mandi.trim().toLocaleLowerCase();
     return pools.filter((pool) => !q || getMarket(pool).toLocaleLowerCase().includes(q));
@@ -72,7 +120,7 @@ export const SharedPoolsPage: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: '#E4EDD8' }}><Truck size={17} /> FARMER TRANSPORT</div>
           <h1 style={{ fontSize: 31, lineHeight: 1.08, margin: '15px 0 7px', fontWeight: 800 }}>Move together.<br />Spend less.</h1>
           <p style={{ margin: 0, fontSize: 14, color: '#F4F5E9' }}>Find an open pool or organize a shared trip.</p>
-          <button className="bf-mobile-btn-primary" style={{ marginTop: 15, background: '#D39A3C', color: '#1B2A21' }} onClick={() => navigate('/farmer-pooling/create')}><Plus size={18} /> Create a pool</button>
+          <button className="bf-mobile-btn-primary" style={{ marginTop: 15, background: '#D39A3C', color: '#1B2A21' }} onClick={() => navigate(mandi ? `/farmer-pooling/create?mandi=${encodeURIComponent(mandi)}` : '/farmer-pooling/create')}><Plus size={18} /> Create a pool</button>
         </div>
       </header>
 
@@ -99,7 +147,7 @@ export const SharedPoolsPage: React.FC = () => {
           <div className="bf-mobile-card" style={{ padding: 22 }}>
             <h2 style={{ margin: '0 0 7px', color: '#153C2B', fontSize: 20 }}>{tab === 'mine' ? 'No pools yet' : 'No open pools found'}</h2>
             <p style={{ margin: '0 0 16px', color: '#59685F', lineHeight: 1.45 }}>{mandi ? `There are no listed pools for ${mandi} yet.` : 'Create a pool to organize transport for your harvest.'}</p>
-            <button type="button" className="bf-mobile-btn-primary" onClick={() => navigate('/farmer-pooling/create')}>Create a pool <ArrowRight size={17} /></button>
+            <button type="button" className="bf-mobile-btn-primary" onClick={() => navigate(mandi ? `/farmer-pooling/create?mandi=${encodeURIComponent(mandi)}` : '/farmer-pooling/create')}>Create a pool <ArrowRight size={17} /></button>
           </div>
         ) : visiblePools.map((pool) => {
           const id = getId(pool);
