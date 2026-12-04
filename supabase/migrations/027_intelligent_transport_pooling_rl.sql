@@ -57,7 +57,7 @@ CREATE POLICY "Drivers read own or verified drivers"
 -- 3. Pool quantity reservations (atomic temporary hold before payment capture)
 CREATE TABLE IF NOT EXISTS public.pool_quantity_reservations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  pool_id UUID NOT NULL REFERENCES public.transport_pools(id) ON DELETE CASCADE,
+  pool_id UUID NOT NULL REFERENCES public.transport_pools(pool_id) ON DELETE CASCADE,
   farmer_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   quantity_kg NUMERIC(12,2) NOT NULL CHECK (quantity_kg > 0),
   total_amount_paise BIGINT NOT NULL CHECK (total_amount_paise >= 0),
@@ -86,7 +86,7 @@ CREATE POLICY "Farmers read own reservations"
 CREATE TABLE IF NOT EXISTS public.payment_orders (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   reservation_id UUID NOT NULL REFERENCES public.pool_quantity_reservations(id) ON DELETE RESTRICT,
-  pool_id UUID NOT NULL REFERENCES public.transport_pools(id) ON DELETE RESTRICT,
+  pool_id UUID NOT NULL REFERENCES public.transport_pools(pool_id) ON DELETE RESTRICT,
   farmer_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   provider TEXT NOT NULL DEFAULT 'razorpay_test',
   provider_order_id TEXT NOT NULL,
@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS public.notifications (
   type TEXT NOT NULL,
   title TEXT NOT NULL,
   body TEXT NOT NULL,
-  pool_id UUID REFERENCES public.transport_pools(id) ON DELETE SET NULL,
+  pool_id UUID REFERENCES public.transport_pools(pool_id) ON DELETE SET NULL,
   pool_code TEXT,
   deep_link TEXT,
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
