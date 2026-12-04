@@ -48,6 +48,7 @@ export interface TransportPoolDetailDto {
 export const FarmerPoolingService = {
   async getMyListings(): Promise<CropListingDto[]> {
     const res = await ApiClient.get<CropListingDto[]>('/farmer/listings');
+    if (!res.success) throw new Error(res.error?.message || 'Could not load crop listings.');
     return res.data ?? [];
   },
 
@@ -66,7 +67,8 @@ export const FarmerPoolingService = {
     state: string;
   }): Promise<CropListingDto> {
     const res = await ApiClient.post<CropListingDto>('/farmer/listings', payload);
-    return res.data!;
+    if (!res.success || !res.data) throw new Error(res.error?.message || 'Could not create crop listing.');
+    return res.data;
   },
 
   async cancelListing(listingId: string): Promise<CropListingDto> {

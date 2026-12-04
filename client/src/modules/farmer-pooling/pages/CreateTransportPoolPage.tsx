@@ -28,7 +28,15 @@ export const CreateTransportPoolPage: React.FC = () => {
     let active = true;
     setLoadingListings(true);
     FarmerPoolingService.getMyListings()
-      .then((data) => { if (active) setListings(data.filter((item) => (item.status || item.listing_status || 'AVAILABLE') === 'AVAILABLE')); })
+      .then((data) => {
+        if (!active) return;
+        const eligible = data.filter((item) => {
+          const st = (item.status || item.listing_status || '').toUpperCase();
+          const rem = Number(item.remaining_quantity_kg ?? item.available_quantity_kg ?? item.quantity_kg ?? 0);
+          return (st === 'ACTIVE' || st === 'AVAILABLE' || st === 'PARTIALLY_ALLOCATED') && rem > 0;
+        });
+        setListings(eligible);
+      })
       .catch((err: any) => { if (active) setError(err?.message || 'Could not load available crop listings.'); })
       .finally(() => { if (active) setLoadingListings(false); });
     return () => { active = false; };
