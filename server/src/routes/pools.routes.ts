@@ -201,11 +201,17 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
     minViableQuantityKg: minViableKg
   });
 
-  if (groups.length === 0) {
+  const fallbackQty = farmerListings.reduce((sum, l) => sum + (Number(l.quantityKg) || 0), 0);
+  const group = groups[0] ?? (fallbackQty > 0 ? {
+    commodity: farmerListings[0].crop,
+    totalQuantityKg: fallbackQty,
+    listings: farmerListings,
+  } : null);
+
+  if (!group) {
     return ApiResponse.error(res, 'No compatible groups could be formed from these listings', 'UNPROCESSABLE', 422);
   }
 
-  const group = groups[0]; // Take the first optimised group
   const totalQty = group.totalQuantityKg;
 
   const { data: pool, error: poolErr } = await db
