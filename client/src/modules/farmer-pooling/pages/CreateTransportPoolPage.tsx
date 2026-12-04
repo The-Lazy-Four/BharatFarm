@@ -13,7 +13,8 @@ export const CreateTransportPoolPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialMandi = searchParams.get('mandi') || '';
-  const [step, setStep] = useState(0);
+  const initialStep = Math.max(0, Math.min(3, Number(searchParams.get('step') || 0)));
+  const [step, setStep] = useState(initialStep);
   const [selectedMandi, setSelectedMandi] = useState<MandiOption | null>(null);
   const [listings, setListings] = useState<CropListingDto[]>([]);
   const [listingIds, setListingIds] = useState<string[]>([]);
@@ -103,7 +104,7 @@ export const CreateTransportPoolPage: React.FC = () => {
 
       {step === 1 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 12 }}>
         <div><Package color="#246B48" /><h2 style={{ margin: '5px 0', color: '#153C2B' }}>Add your harvest</h2><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>Select available listings to build this pool.</p></div>
-        {loadingListings ? <p>Loading your listings…</p> : listings.length === 0 ? <div style={{ padding: 14, background: '#F0EEE5', borderRadius: 12 }}><p style={{ marginTop: 0 }}>No available crop listings were found.</p><button type="button" className="bf-mobile-btn-secondary" onClick={() => navigate('/farmer/listings')}>Create a crop listing</button></div> : listings.map((item) => {
+        {loadingListings ? <p>Loading your listings…</p> : listings.length === 0 ? <div style={{ padding: 14, background: '#F0EEE5', borderRadius: 12 }}><p style={{ marginTop: 0 }}>No available crop listings were found.</p><button type="button" className="bf-mobile-btn-secondary" onClick={() => navigate(`/farmer/listings?returnTo=create-pool&mandi=${encodeURIComponent(selectedMandi?.market || '')}&district=${encodeURIComponent(selectedMandi?.district || '')}&state=${encodeURIComponent(selectedMandi?.state || '')}`)}>Create a crop listing</button></div> : listings.map((item) => {
           const id = item.listing_id || item.id || '';
           const active = listingIds.includes(id);
           return <label key={id} style={{ display: 'flex', gap: 11, alignItems: 'center', padding: 12, borderRadius: 13, border: `1px solid ${active ? '#246B48' : '#DCE3D9'}`, background: active ? '#E7EFE4' : '#FFFDF8' }}><input type="checkbox" checked={active} onChange={(event) => {

@@ -1,14 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FarmerPoolingService, CropListingDto, QuantityUnit } from '../farmerPooling.service';
 
 export const FarmerListingsPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = searchParams.get('returnTo') || '';
+  const paramMandi = searchParams.get('mandi') || '';
+  const paramDistrict = searchParams.get('district') || '';
+  const paramState = searchParams.get('state') || '';
+
   const [listings, setListings] = useState<CropListingDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(returnTo === 'create-pool');
 
   const [cropName, setCropName] = useState('Tomato');
   const [variety, setVariety] = useState('Hybrid');
@@ -18,10 +24,10 @@ export const FarmerListingsPage: React.FC = () => {
   const [harvestDate, setHarvestDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [availabilityDate, setAvailabilityDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [pickupLocation, setPickupLocation] = useState('');
-  const [preferredMandi, setPreferredMandi] = useState('Haldia APMC');
+  const [preferredMandi, setPreferredMandi] = useState(paramMandi || 'Haldia APMC');
   const [expectedPrice, setExpectedPrice] = useState('24');
-  const [district, setDistrict] = useState('Purba Medinipur');
-  const [stateName, setStateName] = useState('West Bengal');
+  const [district, setDistrict] = useState(paramDistrict || 'Purba Medinipur');
+  const [stateName, setStateName] = useState(paramState || 'West Bengal');
   const [needsFarm, setNeedsFarm] = useState(false);
   const [farmName, setFarmName] = useState('My Farm');
   const [savingFarm, setSavingFarm] = useState(false);
@@ -71,6 +77,9 @@ export const FarmerListingsPage: React.FC = () => {
       setSuccess('Crop listing created successfully.');
       setShowForm(false);
       await loadListings();
+      if (returnTo === 'create-pool') {
+        navigate(`/farmer-pooling/create?mandi=${encodeURIComponent(preferredMandi)}&step=1`);
+      }
     } catch (err: any) {
       const msg = err?.message || 'Failed to create listing.';
       setError(msg);
@@ -117,41 +126,32 @@ export const FarmerListingsPage: React.FC = () => {
             <input value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} placeholder="Village" className="rounded-lg border border-amber-300 px-3 py-2 text-sm bg-white" />
             <input value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="District" className="rounded-lg border border-amber-300 px-3 py-2 text-sm bg-white" />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={savingFarm}
-              onClick={async () => {
-                setSavingFarm(true);
-                setError(null);
-                try {
-                  await FarmerPoolingService.registerFarm({
-                    farmName: farmName.trim() || 'My Farm',
-                    village: pickupLocation.trim() || district,
-                    district,
-                    state: stateName,
-                    totalAreaAcres: 1,
-                  });
-                  setNeedsFarm(false);
-                  setSuccess('Farm registered! Now click Save Listing again.');
-                } catch (e: any) {
-                  setError(e?.message || 'Failed to register farm.');
-                } finally {
-                  setSavingFarm(false);
-                }
-              }}
-              className="px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-medium hover:bg-amber-700"
-            >
-              {savingFarm ? 'Registering…' : 'Register Farm'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/profile')}
-              className="px-4 py-2 rounded-lg border border-amber-300 bg-white text-amber-900 text-sm font-medium hover:bg-amber-100"
-            >
-              Go to Profile Setup
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={savingFarm}
+            onClick={async () => {
+              setSavingFarm(true);
+              setError(null);
+              try {
+                await FarmerPoolingService.registerFarm({
+                  farmName: farmName.trim() || 'My Farm',
+                  village: pickupLocation.trim() || district,
+                  district,
+                  state: stateName,
+                  totalAreaAcres: 1,
+                });
+                setNeedsFarm(false);
+                setSuccess('Farm registered! Now click Save Listing again.');
+              } catch (e: any) {
+                setError(e?.message || 'Failed to register farm.');
+              } finally {
+                setSavingFarm(false);
+              }
+            }}
+            className="px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-medium hover:bg-amber-700"
+          >
+            {savingFarm ? 'Registering…' : 'Register Farm'}
+          </button>
         </div>
       )}
       {success && <div className="p-3 rounded-lg bg-emerald-50 text-emerald-700 text-sm border border-emerald-200">{success}</div>}
