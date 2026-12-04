@@ -153,8 +153,8 @@ router.post('/listings', asyncHandler(async (req: AuthenticatedRequest, res: Res
           village: (req.body.pickupLocation || village || district).trim(),
           district: district.trim(),
           state: state.trim(),
-          latitude: latitude ? Number(latitude) : null,
-          longitude: longitude ? Number(longitude) : null,
+          latitude: latitude ? Number(latitude) : 22.9868,
+          longitude: longitude ? Number(longitude) : 87.8550,
           total_area_acres: 1,
         })
         .select('farm_id')
