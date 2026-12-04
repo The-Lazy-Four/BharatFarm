@@ -33,10 +33,10 @@ router.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =>
     const { data: memberships } = await db.from('transport_pool_members').select('pool_id').eq('farmer_user_id', userId);
     const ids = [...new Set((memberships ?? []).map((m: any) => String(m.pool_id)))];
     query = ids.length
-      ? query.or(`organizer_user_id.eq.${userId},id.in.(${ids.join(',')})`)
-      : query.eq('organizer_user_id', userId);
+      ? query.or(`creator_user_id.eq.${userId},pool_id.in.(${ids.join(',')})`)
+      : query.eq('creator_user_id', userId);
   } else {
-    query = query.eq('pool_status', 'OPEN');
+    query = query.in('status', ['OPEN', 'open_for_joining', 'awaiting_driver', 'confirmed']);
   }
 
   const { data, error } = await query;
@@ -306,7 +306,7 @@ router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Respo
   const { data: pool, error } = await db
     .from('transport_pools')
     .select('*')
-    .eq('id', poolId)
+    .eq('pool_id', poolId)
     .maybeSingle();
 
   if (error || !pool) return ApiResponse.error(res, 'Pool not found', 'NOT_FOUND', 404);
@@ -401,7 +401,7 @@ router.post('/:poolId/join', asyncHandler(async (req: AuthenticatedRequest, res:
       farmer_count: (pool as any).farmer_count + 1,
       updated_at: new Date().toISOString()
     })
-    .eq('id', poolId);
+    .eq('pool_id', poolId);
 
   await db.from('crop_listings')
     .update({ listing_status: 'MATCHED', updated_at: new Date().toISOString() })
@@ -428,7 +428,7 @@ router.post('/:poolId/confirm', asyncHandler(async (req: AuthenticatedRequest, r
   const { data: pool } = await db
     .from('transport_pools')
     .select('*')
-    .eq('id', poolId)
+    .eq('pool_id', poolId)
     .eq('organizer_user_id', userId)
     .maybeSingle();
 
@@ -437,7 +437,7 @@ router.post('/:poolId/confirm', asyncHandler(async (req: AuthenticatedRequest, r
   const { data, error } = await db
     .from('transport_pools')
     .update({ pool_status: 'CONFIRMED', updated_at: new Date().toISOString() })
-    .eq('id', poolId)
+    .eq('pool_id', poolId)
     .select()
     .single();
 
@@ -471,7 +471,7 @@ router.post('/:poolId/book', asyncHandler(async (req: AuthenticatedRequest, res:
   const { data: pool } = await db
     .from('transport_pools')
     .select('*')
-    .eq('id', poolId)
+    .eq('pool_id', poolId)
     .eq('organizer_user_id', userId)
     .maybeSingle();
 
