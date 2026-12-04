@@ -30,7 +30,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_transport_pools_pool_code_unique
 -- 2. Driver profiles
 CREATE TABLE IF NOT EXISTS public.driver_profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  transporter_id UUID NOT NULL REFERENCES public.transporter_profiles(id) ON DELETE CASCADE,
+  transporter_id UUID NOT NULL,
   user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
   full_name TEXT NOT NULL,
   phone TEXT,
@@ -47,14 +47,10 @@ CREATE TABLE IF NOT EXISTS public.driver_profiles (
 ALTER TABLE public.driver_profiles ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Drivers read own or transporter reads own drivers" ON public.driver_profiles;
-CREATE POLICY "Drivers read own or transporter reads own drivers"
+CREATE POLICY "Drivers read own or verified drivers"
   ON public.driver_profiles FOR SELECT TO authenticated
   USING (
     auth.uid() = user_id
-    OR EXISTS (
-      SELECT 1 FROM public.transporter_profiles tp
-      WHERE tp.id = driver_profiles.transporter_id AND tp.user_id = auth.uid()
-    )
     OR verification_status = 'VERIFIED'
   );
 

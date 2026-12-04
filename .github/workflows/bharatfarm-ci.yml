@@ -19,7 +19,7 @@ jobs:
       - run: npm run build --workspace=shared
       - run: npm run build --workspace=server
       - run: npm run build --workspace=client
-      - run: npx --workspace=server vitest run tests/transportPooling.test.ts
+      - run: npm run test --workspace=server
 
   python-ml-rl-test:
     runs-on: ubuntu-latest
