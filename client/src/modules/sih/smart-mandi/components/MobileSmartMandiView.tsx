@@ -306,10 +306,10 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  letterSpacing: '0.05em',
  textTransform: 'uppercase'
  }}>
- SIH Core Innovation
+ Group Buying & Selling
  </div>
  <div style={{ fontSize: '0.92rem', fontWeight: 900, color: '#FFFFFF', marginTop: '0.1rem' }}>
- Aggregation Optimizer
+ Collective Market Pool
  </div>
  <div style={{ fontSize: '0.7rem', color: '#D1FAE5', marginTop: '0.1rem', lineHeight: 1.2 }}>
  Multi-farmer group buying &amp; collective selling pool
@@ -337,7 +337,7 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  whiteSpace: 'nowrap'
  }}
  >
- <span> 1-Click Demo</span>
+ <span> Quick Fill</span>
  </button>
 
  <button

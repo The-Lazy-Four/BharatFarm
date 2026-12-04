@@ -1,5 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  Bell,
+  MapPin,
+  Store,
+  Truck,
+  CloudSun,
+  Sprout,
+  ChevronRight,
+  User,
+  Droplets,
+  X,
+  TrendingUp,
+  ShieldCheck,
+  MessageSquare,
+  Users,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
 import { usePWA } from '../../context/PWAContext.js';
@@ -7,1167 +23,592 @@ import { MobileBottomNav } from './MobileBottomNav.js';
 import { PriceRiskService } from '../../modules/sih/price-risk/priceRisk.service.js';
 import { ClimateRiskService } from '../../modules/sih/climate-risk/climateRisk.service.js';
 
-interface NotificationItem {
- id: string;
- title: string;
- message: string;
- time: string;
- type: 'climate' | 'mandi' | 'aggregation' | 'system';
- route: string;
-}
-
-const INITIAL_NOTIFS: NotificationItem[] = [
- {
- id: 'n1',
- title: 'BharatFarm Climate Alert ️',
- message: 'Heavy rainfall is expected in Haldia tomorrow. Review harvest plan.',
- time: '10m ago',
- type: 'climate',
- route: '/sih/climate-risk'
- },
- {
- id: 'n2',
- title: 'BharatFarm Mandi Alert ',
- message: 'Kolkata mandi currently offers a higher estimated net return for Paddy (+₹140/quintal).',
- time: '1h ago',
- type: 'mandi',
- route: '/sih/smart-mandi'
- },
- {
- id: 'n3',
- title: 'BharatFarm Aggregation Update ',
- message: 'Your Haldia group-selling pool has reached 80% of its target quota.',
- time: '3h ago',
- type: 'aggregation',
- route: '/sih/smart-mandi?tab=sell'
- }
-];
-
 export const MobileModuleHomePage: React.FC = () => {
- const navigate = useNavigate();
- const { user } = useAuth();
- const { language, setLanguage, t } = useLanguage();
- const { subscribeToNotifications, pushSubscription } = usePWA();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
+  const tr = (key: string, fallback: string) => {
+    const val = t(key);
+    return !val || val === key ? fallback : val;
+  };
+  const { subscribeToNotifications, pushSubscription } = usePWA();
 
- const [showNotifDrawer, setShowNotifDrawer] = useState(false);
- const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFS);
+  const [showNotifDrawer, setShowNotifDrawer] = useState(false);
+  const [notifStatus, setNotifStatus] = useState<string | null>(null);
 
- // Weather state from real service
- const [weatherLoading, setWeatherLoading] = useState(true);
- const [weatherTemp, setWeatherTemp] = useState<number>(28);
- const [weatherCondition, setWeatherCondition] = useState<string>('Partly Sunny');
- const [rainProbability, setRainProbability] = useState<number>(15);
+  const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherTemp, setWeatherTemp] = useState<number | null>(null);
+  const [weatherCondition, setWeatherCondition] = useState<string>('');
+  const [rainProbability, setRainProbability] = useState<number | null>(null);
 
- const reg = PriceRiskService.getFieldRegistration(user?.id || 'demo_farmer') || {
- fieldName: 'North Paddy Field',
- crop: 'Paddy',
- landSizeAcres: 0.4,
- district: 'Haldia',
- state: 'West Bengal',
- latitude: 22.0667,
- longitude: 88.0667
- };
+  const reg = PriceRiskService.getFieldRegistration(user?.id || 'farmer') || {
+    fieldName: '',
+    crop: 'Paddy',
+    landSizeAcres: 0,
+    district: 'Purulia',
+    state: 'West Bengal',
+    latitude: 23.3322,
+    longitude: 86.3616,
+  };
 
- const farmerName = user?.fullName || 'Farmer';
+  const farmerName = user?.fullName?.trim();
+  const locationLabel = [reg.district, reg.state].filter(Boolean).join(', ') || 'Select location';
 
- // Fetch real weather using ClimateRiskService
- useEffect(() => {
- let isMounted = true;
- const loadWeather = async () => {
- try {
- const full = await ClimateRiskService.fetchFullAssessment(
- `${reg.district}, ${reg.state}`,
- reg.crop || 'Paddy',
- 'Flowering',
- reg.latitude,
- reg.longitude
- );
- if (isMounted && full?.weather) {
- setWeatherTemp(Math.round(full.weather.temperatureCelsius ?? 28));
- setWeatherCondition(full.weather.condition || 'Partly Cloudy');
- setRainProbability(full.weather.rainfallProbability ?? 20);
- }
- } catch (err) {
- console.warn('Could not fetch live weather, using fallback:', err);
- } finally {
- if (isMounted) setWeatherLoading(false);
- }
- };
+  useEffect(() => {
+    let isMounted = true;
+    const loadWeather = async () => {
+      try {
+        const full = await ClimateRiskService.fetchFullAssessment(
+          locationLabel,
+          reg.crop || 'Paddy',
+          'Flowering',
+          reg.latitude,
+          reg.longitude
+        );
+        if (isMounted && full?.weather) {
+          setWeatherTemp(Math.round(full.weather.temperatureCelsius ?? 28));
+          setWeatherCondition(full.weather.condition || 'Clear');
+          setRainProbability(full.weather.rainfallProbability ?? 0);
+        }
+      } catch {
+        // Keep weather null if unavailable; do not fabricate data
+      } finally {
+        if (isMounted) setWeatherLoading(false);
+      }
+    };
+    loadWeather();
+    return () => {
+      isMounted = false;
+    };
+  }, [locationLabel, reg.crop, reg.latitude, reg.longitude]);
 
- loadWeather();
- return () => {
- isMounted = false;
- };
- }, [reg.district, reg.state, reg.crop, reg.latitude, reg.longitude]);
+  const handleEnableNotifications = async () => {
+    try {
+      await subscribeToNotifications();
+      setNotifStatus('Notifications enabled for your farm alerts.');
+    } catch {
+      setNotifStatus('Could not enable notifications on this device.');
+    }
+  };
 
- return (
- <div style={{
- minHeight: '100vh',
- width: '100vw',
- maxWidth: '100%',
- background: 'var(--app-bg)',
- paddingBottom: '84px',
- fontFamily: 'var(--font-family)',
- boxSizing: 'border-box',
- overflowX: 'hidden',
- color: 'var(--text-primary)'
- }}>
- {/* 1. TOP INSTITUTIONAL STRIP */}
- <div
- style={{
- background: '#0D233D',
- color: '#FFFFFF',
- padding: '0.25rem 0.85rem',
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'space-between',
- fontSize: '0.68rem',
- borderBottom: '1px solid rgba(255,255,255,0.1)'
- }}
- >
- <span style={{ fontWeight: 600, color: '#E2E8F0' }}>National Agricultural Portal</span>
- <span style={{ color: '#E99A32', fontWeight: 700 }}>GIGW Accessible</span>
- </div>
+  const primaryActions = [
+    {
+      title: tr('mobileHome.liveMandi', 'Live Mandi Prices'),
+      subtitle: tr('mobileHome.liveMandiSub', 'Official market rates & trends'),
+      Icon: Store,
+      to: '/sih/smart-mandi',
+      bg: '#EEF5D9',
+      iconColor: '#286B4B',
+      image: '/assets/images/unsplash/mandi-produce.jpg',
+      alt: 'Fresh agricultural produce at market',
+    },
+    {
+      title: tr('mobileHome.groupTransport', 'Group Transport'),
+      subtitle: tr('mobileHome.groupTransportSub', 'Share trucks & cut freight cost'),
+      Icon: Truck,
+      to: '/farmer-pooling/pools',
+      bg: '#FFF3D6',
+      iconColor: '#9E6314',
+      image: '/assets/images/unsplash/transport-truck.jpg',
+      alt: 'Agricultural transport truck',
+    },
+    {
+      title: 'Before You Sow',
+      subtitle: 'Crop price risk & sowing advice',
+      Icon: TrendingUp,
+      to: '/sih/price-risk',
+      bg: '#EAF2FA',
+      iconColor: '#2F5D8C',
+    },
+    {
+      title: 'Climate Risk',
+      subtitle: '48h & 7-day weather alerts',
+      Icon: CloudSun,
+      to: '/sih/climate-risk',
+      bg: '#E9F0E7',
+      iconColor: '#15372F',
+    },
+  ];
 
- {/* 2. COMPACT GOVERNMENT HEADER */}
- <header style={{
- padding: '0.65rem 1rem',
- background: '#FFFFFF',
- display: 'flex',
- justifyContent: 'space-between',
- alignItems: 'center',
- position: 'sticky',
- top: 0,
- zIndex: 50,
- borderBottom: '2px solid #E99A32',
- boxShadow: 'var(--shadow-sm)'
- }}>
- {/* Brand */}
- <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
- <img
- src="/logo.png"
- alt="BharatFarm Emblem"
- style={{ width: '32px', height: '32px', objectFit: 'contain' }}
- />
- <div>
- <div style={{
- fontSize: '1.15rem',
- fontWeight: 900,
- color: '#12345A',
- letterSpacing: '-0.02em',
- lineHeight: 1.1
- }}>
- Bharat<span style={{ color: '#168447' }}>Farm</span>
- </div>
- <div style={{
- fontSize: '0.62rem',
- color: '#64748B',
- fontWeight: 600,
- letterSpacing: '0.01em',
- lineHeight: 1
- }}>
- Smart Tools. Stronger Farmers.
- </div>
- </div>
- </div>
+  const farmAndSupportActions = [
+    {
+      title: 'Field Mapping',
+      subtitle: 'GPS & satellite plot registration',
+      Icon: Sprout,
+      to: '/sih/field-mapping',
+      bg: '#E9F0E7',
+      iconColor: '#286B4B',
+    },
+    {
+      title: 'Crop Insurance',
+      subtitle: 'Risk cover & claim status',
+      Icon: ShieldCheck,
+      to: '/sih/crop-insurance',
+      bg: '#EAF2FA',
+      iconColor: '#2F5D8C',
+    },
+    {
+      title: 'Group Selling',
+      subtitle: 'Pool harvest with nearby farmers',
+      Icon: Users,
+      to: '/sih/smart-mandi?tab=sell',
+      bg: '#EEF5D9',
+      iconColor: '#286B4B',
+    },
+    {
+      title: 'Sahayak Help',
+      subtitle: 'AI assistant & helpline',
+      Icon: MessageSquare,
+      to: '/sih/sahayak',
+      bg: '#FFF3D6',
+      iconColor: '#9E6314',
+    },
+  ];
 
- {/* Right header controls: Language + Notification + Profile */}
- <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
- {/* Language selector pill */}
- <div style={{ position: 'relative' }}>
- <select
- value={language}
- onChange={(e) => setLanguage(e.target.value)}
- title={t('common.languageSelect')}
- style={{
- appearance: 'none',
- WebkitAppearance: 'none',
- background: '#F1F5F9',
- color: '#12345A',
- border: '1px solid #DCE2E8',
- borderRadius: '4px',
- padding: '0.25rem 1.3rem 0.25rem 0.6rem',
- fontSize: '0.72rem',
- fontWeight: 700,
- cursor: 'pointer',
- outline: 'none',
- height: '30px'
- }}
- >
- <option value="en">EN</option>
- <option value="hi">हिन्दी</option>
- <option value="bn">বাংলা</option>
- </select>
- <span
- className="material-symbols-outlined"
- style={{
- position: 'absolute',
- right: '4px',
- top: '50%',
- transform: 'translateY(-50%)',
- fontSize: '14px',
- color: '#64748B',
- pointerEvents: 'none'
- }}
- >
- keyboard_arrow_down
- </span>
- </div>
+  return (
+    <div className="bf-mobile-shell" style={{ paddingBottom: '88px' }}>
+      {/* Compact Header */}
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '14px 16px 10px',
+          backgroundColor: 'var(--bf-cream-50, #F7F6F0)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <img
+            src="/icons/icon-96.png"
+            alt="BharatFarm"
+            style={{ width: '34px', height: '34px', borderRadius: '10px', objectFit: 'contain' }}
+          />
+          <span
+            style={{
+              fontSize: '18px',
+              fontWeight: 800,
+              color: 'var(--bf-forest-950, #15372F)',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            BharatFarm
+          </span>
+        </div>
 
- {/* Notification Button */}
- <button
- onClick={() => setShowNotifDrawer(true)}
- title={t('common.notifications')}
- style={{
- width: '32px',
- height: '32px',
- borderRadius: '4px',
- background: '#F1F5F9',
- border: '1px solid #DCE2E8',
- color: '#12345A',
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'center',
- cursor: 'pointer',
- position: 'relative',
- padding: 0
- }}
- >
- <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#12345A' }}>
- notifications
- </span>
- {notifications.length > 0 && (
- <span style={{
- position: 'absolute',
- top: '4px',
- right: '4px',
- width: '6px',
- height: '6px',
- borderRadius: '50%',
- background: '#DC2626'
- }} />
- )}
- </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <select
+            aria-label="Language"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as 'en' | 'hi' | 'bn')}
+            style={{
+              height: '40px',
+              padding: '0 8px',
+              borderRadius: '10px',
+              border: '1px solid var(--bf-border, #E1E8E0)',
+              backgroundColor: 'var(--bf-white, #FFFFFF)',
+              color: 'var(--bf-ink, #1C2923)',
+              fontSize: '13px',
+              fontWeight: 700,
+            }}
+          >
+            <option value="en">EN</option>
+            <option value="hi">HI</option>
+            <option value="bn">BN</option>
+          </select>
 
- {/* User Profile Avatar */}
- <button
- onClick={() => navigate('/profile')}
- title={t('moduleHome.profileTitle', { name: farmerName })}
- style={{
- width: '32px',
- height: '32px',
- borderRadius: '4px',
- background: '#12345A',
- color: '#FFFFFF',
- border: 'none',
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'center',
- fontWeight: 800,
- fontSize: '0.82rem',
- cursor: 'pointer',
- padding: 0
- }}
- >
- {user?.fullName ? user.fullName[0].toUpperCase() : 'S'}
- </button>
- </div>
- </header>
+          <button
+            type="button"
+            aria-label="Notifications"
+            onClick={() => setShowNotifDrawer(true)}
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '12px',
+              border: '1px solid var(--bf-border, #E1E8E0)',
+              backgroundColor: 'var(--bf-white, #FFFFFF)',
+              color: 'var(--bf-forest-950, #15372F)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <Bell size={20} />
+          </button>
 
- {/* Greeting Banner */}
- <section style={{
- position: 'relative',
- padding: '0.85rem 1rem 0.75rem',
- overflow: 'hidden',
- background: 'linear-gradient(180deg, rgba(234, 243, 222, 0.7) 0%, rgba(247, 244, 236, 0.95) 100%)',
- borderBottom: '1px solid #EAE4D5'
- }}>
- {/* Subtle landscape texture */}
- <div style={{
- position: 'absolute',
- inset: 0,
- backgroundImage: 'url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1000&q=80")',
- backgroundSize: 'cover',
- backgroundPosition: 'center 35%',
- opacity: 0.12,
- pointerEvents: 'none'
- }} />
+          <button
+            type="button"
+            aria-label="Profile"
+            onClick={() => navigate('/profile')}
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '12px',
+              border: '1px solid var(--bf-border, #E1E8E0)',
+              backgroundColor: 'var(--bf-sage-100, #E9F0E7)',
+              color: 'var(--bf-forest-950, #15372F)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <User size={20} />
+          </button>
+        </div>
+      </header>
 
- <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
- <div>
- <h1 style={{
- fontSize: '1.28rem',
- fontWeight: 900,
- color: '#18231B',
- margin: 0,
- letterSpacing: '-0.02em',
- lineHeight: 1.2
- }}>
- Hello, {farmerName}! 
- </h1>
- <p style={{
- fontSize: '0.74rem',
- color: '#4B5563',
- margin: '0.15rem 0 0 0',
- fontWeight: 600,
- lineHeight: 1.3
- }}>
- {t('home.empowerTagline')}
- </p>
- </div>
+      <main style={{ padding: '8px 16px 24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        {/* Hero Greeting + Weather Snapshot */}
+        <section
+          style={{
+            position: 'relative',
+            borderRadius: '24px',
+            overflow: 'hidden',
+            minHeight: '172px',
+            backgroundColor: 'var(--bf-forest-950, #15372F)',
+            color: '#FFFFFF',
+            padding: '20px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            boxShadow: 'var(--bf-shadow-elevated)',
+          }}
+        >
+          <img
+            src="/assets/images/unsplash/home-farmer-hero.jpg"
+            alt="Green agricultural farmland at sunrise"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              opacity: 0.42,
+            }}
+          />
+          <div
+            style={{
+              position: 'relative',
+              zIndex: 1,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: '12px',
+            }}
+          >
+            <div>
+              <p style={{ margin: 0, fontSize: '14px', color: '#EEF5D9', fontWeight: 600 }}>
+                {farmerName ? 'Welcome back,' : 'Welcome to BharatFarm'}
+              </p>
+              <h1 style={{ margin: '2px 0 0', fontSize: '24px', fontWeight: 800, lineHeight: 1.2 }}>
+                {farmerName || 'Your Farming Partner'}
+              </h1>
+            </div>
 
- {/* Decorative agricultural badge */}
- <div style={{
- textAlign: 'right',
- userSelect: 'none',
- flexShrink: 0
- }}>
- <div style={{
- fontFamily: '"Caveat", "Brush Script MT", cursive, sans-serif',
- fontSize: '0.95rem',
- fontWeight: 700,
- color: '#8A6545',
- lineHeight: 1.05,
- transform: 'rotate(-2deg)'
- }}>
- For a Stronger<br />
- <span style={{ fontSize: '1.1rem', color: '#174A2A', fontWeight: 800 }}>Bharat</span>
- </div>
- </div>
- </div>
- </section>
+            <button
+              type="button"
+              onClick={() => navigate('/sih/field-mapping')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 10px',
+                borderRadius: '999px',
+                backgroundColor: 'rgba(255,255,255,0.18)',
+                color: '#FFFFFF',
+                border: '1px solid rgba(255,255,255,0.28)',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <MapPin size={14} />
+              <span>{locationLabel}</span>
+            </button>
+          </div>
 
- {/* Interactive Notification Drawer Modal */}
- {showNotifDrawer && (
- <div
- style={{
- position: 'fixed',
- inset: 0,
- background: 'rgba(24, 35, 27, 0.65)',
- backdropFilter: 'blur(2px)',
- zIndex: 999,
- display: 'flex',
- justifyContent: 'center',
- alignItems: 'flex-start',
- padding: '1rem'
- }}
- onClick={() => setShowNotifDrawer(false)}
- >
- <div
- style={{
- width: '100%',
- maxWidth: '420px',
- background: '#FFFFFF',
- borderRadius: '16px',
- boxShadow: '0 12px 28px rgba(0,0,0,0.15)',
- padding: '1rem',
- maxHeight: '80vh',
- overflowY: 'auto',
- display: 'flex',
- flexDirection: 'column',
- gap: '0.75rem',
- marginTop: '1rem'
- }}
- onClick={e => e.stopPropagation()}
- >
- <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #EAE4D5', paddingBottom: '0.5rem' }}>
- <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
- <span className="material-symbols-outlined" style={{ color: '#174A2A', fontSize: '20px' }}>notifications</span>
- <h3 style={{ fontSize: '0.94rem', fontWeight: 800, color: '#18231B', margin: 0 }}>
- {t('notifications.agriNotifs')}
- </h3>
- </div>
- <button
- onClick={() => setShowNotifDrawer(false)}
- style={{ background: 'none', border: 'none', fontSize: '1.1rem', color: '#6B7280', cursor: 'pointer' }}
- >
- 
- </button>
- </div>
+          <div
+            onClick={() => navigate('/sih/climate-risk')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && navigate('/sih/climate-risk')}
+            style={{
+              position: 'relative',
+              zIndex: 1,
+              marginTop: '16px',
+              padding: '10px 14px',
+              borderRadius: '14px',
+              backgroundColor: 'rgba(21, 55, 47, 0.82)',
+              border: '1px solid rgba(255,255,255,0.2)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+            }}
+          >
+            {weatherLoading ? (
+              <span style={{ fontSize: '14px', color: '#E9F0E7' }}>Loading local weather...</span>
+            ) : weatherTemp !== null ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <CloudSun size={20} color="#B9D96A" />
+                  <span style={{ fontSize: '15px', fontWeight: 700 }}>
+                    {weatherTemp}°C · {weatherCondition}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#EEF5D9' }}>
+                  <Droplets size={14} />
+                  <span>{rainProbability ?? 0}% rain</span>
+                </div>
+              </>
+            ) : (
+              <span style={{ fontSize: '14px', color: '#E9F0E7' }}>Tap to view 48h &amp; 7-day weather risk</span>
+            )}
+          </div>
+        </section>
 
- <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
- {notifications.map(n => (
- <div
- key={n.id}
- onClick={() => {
- setShowNotifDrawer(false);
- navigate(n.route);
- }}
- style={{
- background: '#FDFBF7',
- border: '1px solid #EAE4D5',
- borderRadius: '10px',
- padding: '0.6rem 0.75rem',
- cursor: 'pointer'
- }}
- >
- <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
- <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#174A2A' }}>{n.title}</span>
- <span style={{ fontSize: '0.62rem', color: '#6B7280', fontWeight: 600 }}>{n.time}</span>
- </div>
- <p style={{ fontSize: '0.72rem', color: '#374151', margin: 0, lineHeight: 1.3 }}>{n.message}</p>
- </div>
- ))}
- </div>
- </div>
- </div>
- )}
+        {/* Primary Markets, Transport & Planning */}
+        <section aria-label="Markets and Planning">
+          <h2 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 800, color: 'var(--bf-forest-950, #15372F)' }}>
+            Markets &amp; Planning
+          </h2>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              gap: '12px',
+            }}
+          >
+            {primaryActions.map(({ title, subtitle, Icon, to, bg, iconColor, image, alt }) => (
+              <button
+                key={to}
+                type="button"
+                onClick={() => navigate(to)}
+                className="bf-mobile-card"
+                style={{
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                  padding: '12px',
+                  justifyContent: 'space-between',
+                  overflow: 'hidden',
+                }}
+              >
+                {image ? (
+                  <img
+                    src={image}
+                    alt={alt || title}
+                    style={{
+                      width: '100%',
+                      height: '72px',
+                      objectFit: 'cover',
+                      borderRadius: '12px',
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '14px',
+                      backgroundColor: bg,
+                      color: iconColor,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Icon size={22} />
+                  </div>
+                )}
+                <div>
+                  <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--bf-ink, #1C2923)', lineHeight: 1.25 }}>
+                    {title}
+                  </div>
+                  <div style={{ fontSize: '13px', color: 'var(--bf-muted, #5C6B63)', marginTop: '3px', lineHeight: 1.3 }}>
+                    {subtitle}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
 
- {/* Main Dashboard Body */}
- <main style={{ padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+        {/* Farm, Insurance & Support */}
+        <section aria-label="Farm and Support">
+          <h2 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 800, color: 'var(--bf-forest-950, #15372F)' }}>
+            Farm &amp; Support
+          </h2>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              gap: '12px',
+            }}
+          >
+            {farmAndSupportActions.map(({ title, subtitle, Icon, to, bg, iconColor }) => (
+              <button
+                key={to}
+                type="button"
+                onClick={() => navigate(to)}
+                className="bf-mobile-card"
+                style={{
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                  padding: '14px',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div
+                  style={{
+                    width: '42px',
+                    height: '42px',
+                    borderRadius: '12px',
+                    backgroundColor: bg,
+                    color: iconColor,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon size={20} />
+                </div>
+                <div>
+                  <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--bf-ink, #1C2923)', lineHeight: 1.25 }}>
+                    {title}
+                  </div>
+                  <div style={{ fontSize: '13px', color: 'var(--bf-muted, #5C6B63)', marginTop: '3px', lineHeight: 1.3 }}>
+                    {subtitle}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
 
- {/* 2. FARM CONTEXT CARD — Real, trustworthy farm passport */}
- <section style={{
- background: '#FFFFFF',
- border: '1px solid #DFD9C9',
- borderRadius: '14px',
- padding: '0.85rem 0.95rem',
- boxShadow: '0 1px 3px rgba(24, 35, 27, 0.04)'
- }}>
- {/* Tag header */}
- <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
- <div style={{
- fontSize: '0.65rem',
- fontWeight: 800,
- color: '#8A6545', // Earth/soil accent
- letterSpacing: '0.06em',
- textTransform: 'uppercase'
- }}>
- {t('home.yourFarmTitle')}
- </div>
+        {/* Farmer Essentials Hub Entry */}
+        <button
+          type="button"
+          onClick={() => navigate('/dashboard')}
+          className="bf-mobile-card"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            padding: '14px',
+            cursor: 'pointer',
+            textAlign: 'left',
+            backgroundColor: '#FFFDF7',
+            borderColor: '#E5DEC9',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <img
+              src="/assets/images/unsplash/farmer-essentials-seeds.jpg"
+              alt="Seeds and farming essentials"
+              style={{
+                width: '56px',
+                height: '56px',
+                borderRadius: '14px',
+                objectFit: 'cover',
+                flexShrink: 0,
+              }}
+            />
+            <div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--bf-ink, #1C2923)' }}>
+                {tr('mobileHome.farmerEssentials', 'Farmer Essentials')}
+              </div>
+              <div style={{ fontSize: '13px', color: 'var(--bf-muted, #5C6B63)', marginTop: '2px' }}>
+                {tr('mobileHome.farmerEssentialsSub', 'Seeds, Leaf Scanner, Schemes, Calculator & More')}
+              </div>
+            </div>
+          </div>
+          <ChevronRight size={20} color="#5C6B63" />
+        </button>
+      </main>
 
- <button
- onClick={() => navigate('/sih/field-mapping')}
- style={{
- background: '#16A34A',
- border: '1px solid #15803D',
- borderRadius: '9999px',
- padding: '0.28rem 0.75rem',
- display: 'inline-flex',
- alignItems: 'center',
- gap: '0.28rem',
- fontSize: '0.72rem',
- fontWeight: 800,
- color: '#FFFFFF',
- cursor: 'pointer',
- boxShadow: '0 2px 6px rgba(22, 163, 74, 0.3)'
- }}
- >
- <span className="material-symbols-outlined" style={{ fontSize: '13px', color: '#FFFFFF' }}>
- edit
- </span>
- <span>{t('home.updateBtn')}</span>
- </button>
- </div>
+      {/* Notification Drawer */}
+      {showNotifDrawer && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Notifications"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(21, 55, 47, 0.45)',
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'flex-end',
+          }}
+          onClick={() => setShowNotifDrawer(false)}
+        >
+          <div
+            style={{
+              width: '100%',
+              backgroundColor: 'var(--bf-white, #FFFFFF)',
+              borderTopLeftRadius: '24px',
+              borderTopRightRadius: '24px',
+              padding: '20px 16px 28px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: 'var(--bf-forest-950, #15372F)' }}>
+                Farm &amp; Pool Alerts
+              </h2>
+              <button
+                type="button"
+                aria-label="Close notifications"
+                onClick={() => setShowNotifDrawer(false)}
+                style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--bf-border, #E1E8E0)',
+                  backgroundColor: 'var(--bf-cream-50, #F7F6F0)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
 
- {/* Farm details */}
- <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
- <div style={{
- width: '46px',
- height: '46px',
- borderRadius: '10px',
- overflow: 'hidden',
- flexShrink: 0,
- border: '1px solid #DFD9C9'
- }}>
- <img
- src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=200&q=80"
- alt={reg.fieldName}
- style={{ width: '100%', height: '100%', objectFit: 'cover' }}
- />
- </div>
+            <p style={{ margin: 0, fontSize: '15px', color: 'var(--bf-muted, #5C6B63)', lineHeight: 1.45 }}>
+              Get notified when a transporter accepts your booking or when a nearby transport pool opens for your crop.
+            </p>
 
- <div style={{ flex: 1, minWidth: 0 }}>
- <div style={{
- fontSize: '0.98rem',
- fontWeight: 800,
- color: '#18231B',
- lineHeight: 1.25,
- whiteSpace: 'nowrap',
- overflow: 'hidden',
- textOverflow: 'ellipsis'
- }}>
- {reg.fieldName}
- </div>
+            {!pushSubscription ? (
+              <button type="button" onClick={handleEnableNotifications} className="bf-mobile-btn-primary">
+                Enable Farm Alerts
+              </button>
+            ) : (
+              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--bf-green-700, #286B4B)' }}>
+                Push alerts are active on this device.
+              </div>
+            )}
 
- <div style={{
- fontSize: '0.76rem',
- color: '#4B5563',
- fontWeight: 600,
- marginTop: '0.12rem'
- }}>
- {reg.crop} · {reg.landSizeAcres} {language === 'hi' ? 'एकड़' : language === 'bn' ? 'একর' : 'acres'}
- </div>
+            {notifStatus && (
+              <p style={{ margin: 0, fontSize: '14px', color: 'var(--bf-ink, #1C2923)' }}>{notifStatus}</p>
+            )}
+          </div>
+        </div>
+      )}
 
- <div style={{
- display: 'flex',
- alignItems: 'center',
- gap: '0.25rem',
- fontSize: '0.72rem',
- color: '#6B7280',
- fontWeight: 500,
- marginTop: '0.2rem'
- }}>
- <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#8A6545' }}>
- location_on
- </span>
- <span>{reg.district}, {reg.state}</span>
- </div>
- </div>
- </div>
-
- {/* Quick field shortcuts */}
- <div style={{
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'space-between',
- marginTop: '0.7rem',
- paddingTop: '0.6rem',
- borderTop: '1px dashed #EAE4D5',
- fontSize: '0.72rem',
- fontWeight: 700,
- color: '#174A2A'
- }}>
- <div
- onClick={() => navigate('/sih/field-mapping')}
- style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', cursor: 'pointer' }}
- >
- <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#4F7D32' }}>map</span>
- <span>{t('home.fieldMappingShort')}</span>
- </div>
- <span style={{ color: '#D9D2C3' }}>•</span>
- <div
- onClick={() => navigate('/sih/climate-risk')}
- style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', cursor: 'pointer' }}
- >
- <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#4F7D32' }}>psychology</span>
- <span>{t('home.soilInsights')}</span>
- </div>
- <span style={{ color: '#D9D2C3' }}>•</span>
- <div
- onClick={() => navigate('/sih/field-mapping')}
- style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', cursor: 'pointer' }}
- >
- <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#4F7D32' }}>directions_walk</span>
- <span>{t('home.walkTheFarm')}</span>
- </div>
- </div>
- </section>
-
- {/* 3. "TODAY ON YOUR FARM" — Contextual Weather & Decision Card with Image */}
- <section style={{
- background: '#FFFFFF',
- border: '1px solid #DFD9C9',
- borderRadius: '14px',
- padding: '0.85rem 0.95rem',
- boxShadow: '0 1px 3px rgba(24, 35, 27, 0.04)'
- }}>
- <div style={{
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'space-between',
- marginBottom: '0.5rem'
- }}>
- <div>
- <div style={{
- fontSize: '0.94rem',
- fontWeight: 800,
- color: '#18231B',
- letterSpacing: '-0.01em',
- lineHeight: 1.2
- }}>
- Procurement Planner
- </div>
- <div style={{
- fontSize: '0.62rem',
- fontWeight: 700,
- color: '#8A6545',
- letterSpacing: '0.04em',
- textTransform: 'uppercase',
- marginTop: '1px'
- }}>
- {t('home.todayOnFarmTitle')}
- </div>
- </div>
- <span style={{ fontSize: '0.72rem', color: '#6B7280', fontWeight: 600 }}>
- {reg.district}
- </span>
- </div>
-
- <div
- onClick={() => navigate('/sih/climate-risk')}
- style={{
- borderRadius: '14px',
- overflow: 'hidden',
- cursor: 'pointer',
- position: 'relative',
- display: 'flex',
- flexDirection: 'column',
- justifyContent: 'space-between',
- minHeight: '135px',
- padding: '0.85rem 0.95rem',
- boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
- boxSizing: 'border-box'
- }}
- >
- {/* Full Card Weather Background Image */}
- <img
- src={
- rainProbability >= 60
- ? 'https://images.unsplash.com/photo-1534274988757-a28bf1a57c17?auto=format&fit=crop&w=600&q=80' // Rain, storm clouds & dark field
- : rainProbability >= 30
- ? 'https://images.unsplash.com/photo-1513002749550-c59d786b8e6c?auto=format&fit=crop&w=600&q=80' // Sky & clouds
- : 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=80' // Golden hour farm field
- }
- alt={weatherCondition}
- style={{
- position: 'absolute',
- inset: 0,
- width: '100%',
- height: '100%',
- objectFit: 'cover',
- zIndex: 0
- }}
- />
-
- {/* Dark agricultural gradient overlay for text readability */}
- <div style={{
- position: 'absolute',
- inset: 0,
- background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.45) 0%, rgba(15, 23, 42, 0.7) 45%, rgba(15, 23, 42, 0.92) 100%)',
- zIndex: 1
- }} />
-
- {/* Top Row: Weather stats & emoji */}
- <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
- <div>
- <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
- <span style={{ fontSize: '1.75rem', fontWeight: 900, color: '#FFFFFF', lineHeight: 1, textShadow: '0 1px 3px rgba(0,0,0,0.6)' }}>
- {weatherLoading ? '--' : `${weatherTemp}°C`}
- </span>
- <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#86EFAC', textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}>
- {weatherLoading ? t('home.weatherChecking') : `${weatherCondition} · ${rainProbability}% rain`}
- </span>
- </div>
-
- <div style={{
- fontSize: '0.74rem',
- color: '#F1F5F9',
- fontWeight: 500,
- marginTop: '0.25rem',
- lineHeight: 1.3,
- textShadow: '0 1px 2px rgba(0,0,0,0.6)'
- }}>
- {rainProbability >= 60
- ? (language === 'hi' ? 'भारी बारिश संभव — कटाई सुरक्षित करें' : language === 'bn' ? 'ভারী বৃষ্টির সম্ভাবনা — ফসল রক্ষা করুন' : 'Rain expected — protect harvested crop')
- : t('home.weatherSummaryStable')}
- </div>
- </div>
-
- {/* Weather Icon Badge */}
- <span style={{
- background: 'rgba(255, 255, 255, 0.92)',
- borderRadius: '8px',
- padding: '4px 7px',
- fontSize: '1.1rem',
- lineHeight: 1,
- boxShadow: '0 2px 5px rgba(0,0,0,0.25)'
- }}>
- {rainProbability >= 60 ? '️' : rainProbability >= 30 ? '️' : '️'}
- </span>
- </div>
-
- {/* Bottom Row: Plan Harvesting Action Bar */}
- <div style={{
- position: 'relative',
- zIndex: 2,
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'space-between',
- paddingTop: '0.55rem',
- marginTop: '0.45rem',
- borderTop: '1px solid rgba(255, 255, 255, 0.25)',
- fontSize: '0.74rem',
- fontWeight: 800,
- color: '#86EFAC'
- }}>
- <span>{t('home.weatherPlanHarvesting')}</span>
- <div style={{
- width: '24px',
- height: '24px',
- borderRadius: '50%',
- background: '#FFFFFF',
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'center',
- boxShadow: '0 1px 4px rgba(0,0,0,0.3)'
- }}>
- <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#14532D', fontWeight: 800 }}>
- arrow_forward
- </span>
- </div>
- </div>
- </div>
- </section>
-
- {/* 4. PRIMARY FARMER ACTIONS — Task Oriented (What do you want to do?) */}
- <section>
- <div style={{
- fontSize: '0.94rem',
- fontWeight: 800,
- color: '#18231B',
- marginBottom: '0.55rem',
- letterSpacing: '-0.01em'
- }}>
- {t('home.whatToDoTitle')}
- </div>
-
- <div style={{
- display: 'grid',
- gridTemplateColumns: 'repeat(2, 1fr)',
- gap: '0.65rem'
- }}>
- {/* Task 1: Before You Sow — Full Image Card */}
- <div
- onClick={() => navigate('/sih/price-risk')}
- style={{
- height: '110px',
- borderRadius: '14px',
- overflow: 'hidden',
- cursor: 'pointer',
- position: 'relative',
- display: 'flex',
- flexDirection: 'column',
- justifyContent: 'space-between',
- padding: '0.5rem 0.55rem',
- boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
- boxSizing: 'border-box'
- }}
- >
- {/* Full Card Background Image */}
- <img
- src="https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=400&q=80"
- alt={t('home.beforeYouSowTitle')}
- style={{
- position: 'absolute',
- inset: 0,
- width: '100%',
- height: '100%',
- objectFit: 'cover',
- zIndex: 0
- }}
- />
-
- {/* Dark Gradient Overlay for text legibility */}
- <div style={{
- position: 'absolute',
- inset: 0,
- background: 'linear-gradient(180deg, rgba(24, 35, 27, 0.15) 0%, rgba(24, 35, 27, 0.35) 40%, rgba(24, 35, 27, 0.92) 80%, rgba(24, 35, 27, 0.98) 100%)',
- zIndex: 1
- }} />
-
- {/* Floating Emoji Badge Top-Left */}
- <div style={{ position: 'relative', zIndex: 2 }}>
- <span style={{
- background: 'rgba(255, 255, 255, 0.92)',
- borderRadius: '7px',
- padding: '2px 5px',
- fontSize: '0.8rem',
- lineHeight: 1,
- display: 'inline-block',
- boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
- }}>
- 
- </span>
- </div>
-
- {/* Bottom Text Content */}
- <div style={{ position: 'relative', zIndex: 2 }}>
- <div style={{
- fontSize: '0.84rem',
- fontWeight: 800,
- color: '#FFFFFF',
- lineHeight: 1.15,
- textShadow: '0 1px 2px rgba(0,0,0,0.5)'
- }}>
- {t('home.beforeYouSowTitle')}
- </div>
- <div style={{
- fontSize: '0.62rem',
- color: '#E2E8F0',
- fontWeight: 500,
- marginTop: '0.1rem',
- lineHeight: 1.15
- }}>
- {t('home.beforeYouSowSub')}
- </div>
- </div>
- </div>
-
- {/* Task 2: Where to Sell? — Full Image Card */}
- <div
- onClick={() => navigate('/sih/smart-mandi')}
- style={{
- height: '110px',
- borderRadius: '14px',
- overflow: 'hidden',
- cursor: 'pointer',
- position: 'relative',
- display: 'flex',
- flexDirection: 'column',
- justifyContent: 'space-between',
- padding: '0.5rem 0.55rem',
- boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
- boxSizing: 'border-box'
- }}
- >
- {/* Full Card Background Image */}
- <img
- src="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=80"
- alt={t('home.whereToSellTitle')}
- style={{
- position: 'absolute',
- inset: 0,
- width: '100%',
- height: '100%',
- objectFit: 'cover',
- zIndex: 0
- }}
- />
-
- {/* Dark Gradient Overlay */}
- <div style={{
- position: 'absolute',
- inset: 0,
- background: 'linear-gradient(180deg, rgba(24, 35, 27, 0.15) 0%, rgba(24, 35, 27, 0.35) 40%, rgba(24, 35, 27, 0.92) 80%, rgba(24, 35, 27, 0.98) 100%)',
- zIndex: 1
- }} />
-
- {/* Floating Emoji Badge Top-Left */}
- <div style={{ position: 'relative', zIndex: 2 }}>
- <span style={{
- background: 'rgba(255, 255, 255, 0.92)',
- borderRadius: '7px',
- padding: '2px 5px',
- fontSize: '0.8rem',
- lineHeight: 1,
- display: 'inline-block',
- boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
- }}>
- 
- </span>
- </div>
-
- {/* Bottom Text Content */}
- <div style={{ position: 'relative', zIndex: 2 }}>
- <div style={{
- fontSize: '0.84rem',
- fontWeight: 800,
- color: '#FFFFFF',
- lineHeight: 1.15,
- textShadow: '0 1px 2px rgba(0,0,0,0.5)'
- }}>
- {t('home.whereToSellTitle')}
- </div>
- <div style={{
- fontSize: '0.62rem',
- color: '#E2E8F0',
- fontWeight: 500,
- marginTop: '0.1rem',
- lineHeight: 1.15
- }}>
- {t('home.whereToSellSub')}
- </div>
- </div>
- </div>
-
- {/* Task 3: Sell Together — Full Image Card */}
- <div
- onClick={() => navigate('/sih/smart-mandi?tab=sell')}
- style={{
- height: '110px',
- borderRadius: '14px',
- overflow: 'hidden',
- cursor: 'pointer',
- position: 'relative',
- display: 'flex',
- flexDirection: 'column',
- justifyContent: 'space-between',
- padding: '0.5rem 0.55rem',
- boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
- boxSizing: 'border-box'
- }}
- >
- {/* Full Card Background Image */}
- <img
- src="https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=400&q=80"
- alt={t('home.sellTogetherTitle')}
- style={{
- position: 'absolute',
- inset: 0,
- width: '100%',
- height: '100%',
- objectFit: 'cover',
- zIndex: 0
- }}
- />
-
- {/* Dark Gradient Overlay */}
- <div style={{
- position: 'absolute',
- inset: 0,
- background: 'linear-gradient(180deg, rgba(24, 35, 27, 0.15) 0%, rgba(24, 35, 27, 0.35) 40%, rgba(24, 35, 27, 0.92) 80%, rgba(24, 35, 27, 0.98) 100%)',
- zIndex: 1
- }} />
-
- {/* Floating Emoji Badge Top-Left */}
- <div style={{ position: 'relative', zIndex: 2 }}>
- <span style={{
- background: 'rgba(255, 255, 255, 0.92)',
- borderRadius: '7px',
- padding: '2px 5px',
- fontSize: '0.8rem',
- lineHeight: 1,
- display: 'inline-block',
- boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
- }}>
- 
- </span>
- </div>
-
- {/* Bottom Text Content */}
- <div style={{ position: 'relative', zIndex: 2 }}>
- <div style={{
- fontSize: '0.84rem',
- fontWeight: 800,
- color: '#FFFFFF',
- lineHeight: 1.15,
- textShadow: '0 1px 2px rgba(0,0,0,0.5)'
- }}>
- {t('home.sellTogetherTitle')}
- </div>
- <div style={{
- fontSize: '0.62rem',
- color: '#E2E8F0',
- fontWeight: 500,
- marginTop: '0.1rem',
- lineHeight: 1.15
- }}>
- {t('home.sellTogetherSub')}
- </div>
- </div>
- </div>
-
- {/* Task 4: Protect My Crop — Full Image Card */}
- <div
- onClick={() => navigate('/sih/crop-insurance')}
- style={{
- height: '110px',
- borderRadius: '14px',
- overflow: 'hidden',
- cursor: 'pointer',
- position: 'relative',
- display: 'flex',
- flexDirection: 'column',
- justifyContent: 'space-between',
- padding: '0.5rem 0.55rem',
- boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
- boxSizing: 'border-box'
- }}
- >
- {/* Full Card Background Image */}
- <img
- src="https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=400&q=80"
- alt={t('home.protectCropTitle')}
- style={{
- position: 'absolute',
- inset: 0,
- width: '100%',
- height: '100%',
- objectFit: 'cover',
- zIndex: 0
- }}
- />
-
- {/* Dark Gradient Overlay */}
- <div style={{
- position: 'absolute',
- inset: 0,
- background: 'linear-gradient(180deg, rgba(24, 35, 27, 0.15) 0%, rgba(24, 35, 27, 0.35) 40%, rgba(24, 35, 27, 0.92) 80%, rgba(24, 35, 27, 0.98) 100%)',
- zIndex: 1
- }} />
-
- {/* Floating Emoji Badge Top-Left */}
- <div style={{ position: 'relative', zIndex: 2 }}>
- <span style={{
- background: 'rgba(255, 255, 255, 0.92)',
- borderRadius: '7px',
- padding: '2px 5px',
- fontSize: '0.8rem',
- lineHeight: 1,
- display: 'inline-block',
- boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
- }}>
- ️
- </span>
- </div>
-
- {/* Bottom Text Content */}
- <div style={{ position: 'relative', zIndex: 2 }}>
- <div style={{
- fontSize: '0.84rem',
- fontWeight: 800,
- color: '#FFFFFF',
- lineHeight: 1.15,
- textShadow: '0 1px 2px rgba(0,0,0,0.5)'
- }}>
- {t('home.protectCropTitle')}
- </div>
- <div style={{
- fontSize: '0.62rem',
- color: '#E2E8F0',
- fontWeight: 500,
- marginTop: '0.1rem',
- lineHeight: 1.15
- }}>
- {t('home.protectCropSub')}
- </div>
- </div>
- </div>
- </div>
- </section>
-
- {/* 5. SAHAYAK — Enlarged & Prominent Assistant Card */}
- <section
- onClick={() => navigate('/sih/sahayak')}
- style={{
- background: '#F0E9DC',
- border: '1px solid #D9D2C3',
- borderRadius: '16px',
- padding: '1.05rem 1.15rem',
- cursor: 'pointer',
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'space-between',
- gap: '0.9rem',
- boxShadow: '0 2px 6px rgba(24, 35, 27, 0.05)',
- transition: 'all 0.15s ease'
- }}
- >
- <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
- <div style={{
- width: '58px',
- height: '58px',
- borderRadius: '50%',
- overflow: 'hidden',
- flexShrink: 0,
- border: '2.5px solid #174A2A',
- boxShadow: '0 2px 8px rgba(23, 74, 42, 0.25)'
- }}>
- <img
- src="https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=300&q=80"
- alt="Sahayak"
- style={{ width: '100%', height: '100%', objectFit: 'cover' }}
- />
- </div>
-
- <div>
- <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#174A2A', lineHeight: 1.2 }}>
- {t('home.askSahayakTitle')}
- </div>
- <div style={{ fontSize: '0.76rem', color: '#4B5563', fontWeight: 600, marginTop: '0.2rem', lineHeight: 1.3 }}>
- {t('home.askSahayakSubtitle')}
- </div>
- </div>
- </div>
-
- <div style={{
- width: '34px',
- height: '34px',
- borderRadius: '50%',
- background: '#FFFFFF',
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'center',
- flexShrink: 0,
- border: '1px solid #DFD9C9',
- boxShadow: '0 2px 5px rgba(0,0,0,0.06)'
- }}>
- <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#174A2A', fontWeight: 800 }}>
- arrow_forward
- </span>
- </div>
- </section>
-
- {/* 6. MORE FARM TOOLS — Enlarged & Prominent Utility Card */}
- <section
- onClick={() => navigate('/dashboard')}
- style={{
- background: '#FFFFFF',
- border: '1px solid #DFD9C9',
- borderRadius: '16px',
- padding: '1.05rem 1.15rem',
- cursor: 'pointer',
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'space-between',
- gap: '0.9rem',
- boxShadow: '0 2px 6px rgba(24, 35, 27, 0.04)',
- transition: 'all 0.15s ease'
- }}
- >
- <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
- <div style={{
- width: '54px',
- height: '54px',
- borderRadius: '12px',
- overflow: 'hidden',
- flexShrink: 0,
- border: '1.5px solid #DFD9C9',
- boxShadow: '0 2px 6px rgba(0,0,0,0.06)'
- }}>
- <img
- src="https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=300&q=80"
- alt="Tools"
- style={{ width: '100%', height: '100%', objectFit: 'cover' }}
- />
- </div>
- <div>
- <div style={{ fontSize: '0.98rem', fontWeight: 900, color: '#18231B', lineHeight: 1.2 }}>
- {t('home.moreFarmToolsTitle')} →
- </div>
- <div style={{ fontSize: '0.74rem', color: '#6B7280', fontWeight: 500, marginTop: '0.2rem', lineHeight: 1.3 }}>
- {t('home.moreFarmToolsSubtitle')}
- </div>
- </div>
- </div>
-
- <span className="material-symbols-outlined" style={{ fontSize: '22px', color: '#8A6545', fontWeight: 700 }}>
- chevron_right
- </span>
- </section>
-
- {/* 7. RESTRAINED BHARATFARM BRAND BANNER */}
- <section style={{
- padding: '0.65rem 0.85rem',
- textAlign: 'center',
- color: '#8A6545',
- fontSize: '0.72rem',
- fontWeight: 600,
- lineHeight: 1.4
- }}>
- <div> {t('home.bannerSustainableBharat')}</div>
- <div style={{ fontSize: '0.64rem', color: '#9CA3AF', marginTop: '0.15rem' }}>
- BharatFarm v2.0 · Simple & Reliable for Indian Agriculture
- </div>
- </section>
-
- </main>
-
- {/* 8. Fixed Bottom Navigation */}
- <MobileBottomNav type="main" />
- </div>
- );
+      <MobileBottomNav />
+    </div>
+  );
 };
-
-

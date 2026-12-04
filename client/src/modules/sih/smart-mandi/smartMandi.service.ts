@@ -109,6 +109,9 @@ export class SmartMandiService {
     pool: SupplyPool | null;
     collectionPlan: SmartCollectionPlan | null;
   }> {
+    if (!id || id === 'undefined') {
+      return { requirement: null as unknown as BuyerRequirement, pool: null, collectionPlan: null };
+    }
     const res = await ApiClient.get<{
       requirement: BuyerRequirement;
       pool: SupplyPool | null;
@@ -178,6 +181,9 @@ export class SmartMandiService {
     pool: SupplyPool;
     collectionPlan: SmartCollectionPlan | null;
   }> {
+    if (!poolId || poolId === 'undefined') {
+      return { pool: null as unknown as SupplyPool, collectionPlan: null };
+    }
     const res = await ApiClient.get<{
       pool: SupplyPool;
       collectionPlan: SmartCollectionPlan | null;

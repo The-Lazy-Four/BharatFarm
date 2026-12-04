@@ -17,13 +17,13 @@ export class ProfileService {
    * Get current authenticated user's Farmer Profile
    */
   static async getProfile(): Promise<ApiResponse<UserProfile>> {
-    return ApiClient.get<UserProfile>('/profile');
+    return ApiClient.get<UserProfile>('/auth/me');
   }
 
   /**
    * Update farmer profile details & agricultural context
    */
   static async updateProfile(payload: UpdateProfilePayload): Promise<ApiResponse<UserProfile>> {
-    return ApiClient.patch<UserProfile>('/profile', payload);
+    return ApiClient.patch<UserProfile>('/auth/me', payload);
   }
 }

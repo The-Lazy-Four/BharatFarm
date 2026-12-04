@@ -38,6 +38,8 @@ import { FarmerProfilePage } from './pages/FarmerProfilePage.js';
 import { DemoPage } from './pages/DemoPage.js';
 import { FarmerListingsPage } from '../modules/farmer-pooling/pages/FarmerListingsPage.js';
 import { SharedPoolsPage } from '../modules/farmer-pooling/pages/SharedPoolsPage.js';
+import { CreateTransportPoolPage } from '../modules/farmer-pooling/pages/CreateTransportPoolPage.js';
+import { TransportPoolDetailPage } from '../modules/farmer-pooling/pages/TransportPoolDetailPage.js';
 
 /**
  * ProtectedRoute component — Redirects unauthenticated users to /login
@@ -237,6 +239,22 @@ export const AppRouter: React.FC = () => {
         element={
           <ProtectedRoute>
             <SharedPoolsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/farmer-pooling/create"
+        element={
+          <ProtectedRoute>
+            <CreateTransportPoolPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/farmer-pooling/pools/:poolId"
+        element={
+          <ProtectedRoute>
+            <TransportPoolDetailPage />
           </ProtectedRoute>
         }
       />

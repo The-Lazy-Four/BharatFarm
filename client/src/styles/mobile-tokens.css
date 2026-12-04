@@ -1,0 +1,174 @@
+/*
+ * BharatFarm Premium Mobile Design Tokens
+ * Reference tokens for integration into the existing client design system.
+ * Do not import blindly if the application already has equivalent tokens;
+ * map these semantic values into the current architecture.
+ */
+:root {
+  /* Brand */
+  --bf-forest-950: #123628;
+  --bf-forest-900: #153C2B;
+  --bf-forest-800: #1C5139;
+  --bf-green-700: #246B48;
+  --bf-green-600: #2F8056;
+  --bf-green-100: #E7EFE4;
+  --bf-leaf-300: #B9CC91;
+  --bf-harvest-500: #D39A3C;
+  --bf-harvest-900: #7A4C12;
+  --bf-clay-500: #B9674D;
+  --bf-sky-100: #DDE9E9;
+
+  /* Surfaces and content */
+  --bf-bg: #F7F6F0;
+  --bf-surface: #FFFDF8;
+  --bf-surface-muted: #F0EEE5;
+  --bf-text: #1B2A21;
+  --bf-text-muted: #59685F;
+  --bf-border: #DCE3D9;
+
+  /* Semantic states */
+  --bf-success: #246B48;
+  --bf-success-bg: #E7EFE4;
+  --bf-warning: #7A4C12;
+  --bf-warning-bg: #F7EDD8;
+  --bf-danger: #A33D35;
+  --bf-danger-bg: #F7E6E2;
+
+  /* Typography */
+  --bf-font-latin: "Manrope", "Noto Sans Bengali", system-ui, sans-serif;
+  --bf-font-bengali: "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif;
+  --bf-font-size-display: 2rem;       /* 32px */
+  --bf-line-display: 2.375rem;         /* 38px */
+  --bf-font-size-page-title: 1.75rem;  /* 28px */
+  --bf-line-page-title: 2.125rem;      /* 34px */
+  --bf-font-size-section: 1.3125rem;   /* 21px */
+  --bf-line-section: 1.75rem;          /* 28px */
+  --bf-font-size-card: 1.0625rem;      /* 17px */
+  --bf-line-card: 1.5rem;              /* 24px */
+  --bf-font-size-body: 1rem;            /* 16px */
+  --bf-line-body: 1.5rem;               /* 24px */
+  --bf-font-size-label: 0.875rem;       /* 14px */
+  --bf-line-label: 1.25rem;             /* 20px */
+  --bf-font-size-meta: 0.8125rem;       /* 13px */
+  --bf-line-meta: 1.125rem;             /* 18px */
+
+  /* Spacing: 4px micro-grid, 8px base rhythm */
+  --bf-space-1: 0.25rem;
+  --bf-space-2: 0.5rem;
+  --bf-space-3: 0.75rem;
+  --bf-space-4: 1rem;
+  --bf-space-5: 1.25rem;
+  --bf-space-6: 1.5rem;
+  --bf-space-7: 1.75rem;
+  --bf-space-8: 2rem;
+  --bf-space-10: 2.5rem;
+
+  /* Geometry */
+  --bf-radius-sm: 0.75rem;
+  --bf-radius-control: 1rem;
+  --bf-radius-card: 1.25rem;
+  --bf-radius-hero: 1.5rem;
+  --bf-radius-pill: 999px;
+  --bf-control-height: 3.25rem;
+  --bf-touch-target: 3rem;
+
+  /* Depth */
+  --bf-shadow-card: 0 8px 24px rgba(21, 60, 43, 0.06);
+  --bf-shadow-floating: 0 12px 32px rgba(18, 54, 40, 0.12);
+
+  /* Motion */
+  --bf-motion-fast: 140ms;
+  --bf-motion-normal: 190ms;
+  --bf-motion-sheet: 230ms;
+  --bf-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --bf-ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Explicit language assignment; ensure the Bengali font is actually loaded. */
+:lang(en),
+:lang(en) button,
+:lang(en) input,
+:lang(en) textarea {
+  font-family: var(--bf-font-latin);
+}
+
+:lang(bn),
+:lang(bn) button,
+:lang(bn) input,
+:lang(bn) textarea {
+  font-family: var(--bf-font-bengali);
+}
+
+/* Numeric alignment for prices, amounts, quantities and capacity values. */
+.bf-tabular-numbers {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Respect user preference: no non-essential motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Mobile-scoped utility classes */
+@media (max-width: 768px) {
+  .bf-mobile-shell {
+    background-color: var(--bf-bg, #F7F6F0);
+    color: var(--bf-text, #1B2A21);
+    font-family: var(--bf-font-latin);
+    min-height: 100vh;
+    width: 100%;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .bf-mobile-card {
+    background: var(--bf-surface, #FFFDF8);
+    border: 1px solid var(--bf-border, #DCE3D9);
+    border-radius: var(--bf-radius-card, 1.25rem);
+    padding: var(--bf-space-4, 1rem);
+    box-shadow: var(--bf-shadow-card);
+  }
+
+  .bf-mobile-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: var(--bf-touch-target, 3rem);
+    padding: 0 20px;
+    border-radius: var(--bf-radius-pill, 999px);
+    background: var(--bf-green-600, #2F8056);
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 16px;
+    border: none;
+    cursor: pointer;
+    transition: background-color var(--bf-motion-fast, 140ms) var(--bf-ease-standard);
+    text-decoration: none;
+  }
+
+  .bf-mobile-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: var(--bf-touch-target, 3rem);
+    padding: 0 20px;
+    border-radius: var(--bf-radius-pill, 999px);
+    background: var(--bf-green-100, #E7EFE4);
+    color: var(--bf-forest-950, #123628);
+    font-weight: 700;
+    font-size: 15px;
+    border: 1px solid var(--bf-border, #DCE3D9);
+    cursor: pointer;
+    text-decoration: none;
+  }
+}

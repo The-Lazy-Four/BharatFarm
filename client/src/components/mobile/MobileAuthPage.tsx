@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { Sprout, User, Lock, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { MorphingSquareLoader } from '../common/MorphingSquareLoader';
@@ -190,14 +191,7 @@ export const MobileAuthPage: React.FC<MobileAuthPageProps> = ({ mode }) => {
                     outline: 'none'
                   }}
                 />
-                <span className="material-symbols-outlined" style={{
-                  position: 'absolute',
-                  left: '0.75rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  fontSize: '20px',
-                  color: '#94A3B8'
-                }}>person</span>
+                <User size={18} color="#94A3B8" style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)' }} />
               </div>
             </div>
 
@@ -223,14 +217,7 @@ export const MobileAuthPage: React.FC<MobileAuthPageProps> = ({ mode }) => {
                     outline: 'none'
                   }}
                 />
-                <span className="material-symbols-outlined" style={{
-                  position: 'absolute',
-                  left: '0.75rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  fontSize: '20px',
-                  color: '#94A3B8'
-                }}>lock</span>
+                <Lock size={18} color="#94A3B8" style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)' }} />
 
                 <button
                   type="button"
@@ -247,9 +234,7 @@ export const MobileAuthPage: React.FC<MobileAuthPageProps> = ({ mode }) => {
                     cursor: 'pointer'
                   }}
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-                    {showPassword ? 'visibility_off' : 'visibility'}
-                  </span>
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
@@ -344,7 +329,7 @@ export const MobileAuthPage: React.FC<MobileAuthPageProps> = ({ mode }) => {
         fontSize: '0.85rem',
         fontWeight: 700
       }}>
-        <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>eco</span>
+        <Sprout size={20} color="var(--bf-green-600, #2F8056)" />
         <span>{t('auth.empoweringFarmers')}</span>
       </div>
     </div>
