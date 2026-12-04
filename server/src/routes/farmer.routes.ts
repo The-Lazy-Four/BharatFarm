@@ -149,7 +149,6 @@ router.post('/listings', asyncHandler(async (req: AuthenticatedRequest, res: Res
       quantity_unit: req.body.quantityUnit || 'kg',
       original_quantity: qtyKg,
       harvest_date: req.body.harvestDate || availStart.toISOString().split('T')[0],
-      expected_availability_date: availStart.toISOString().split('T')[0],
       pickup_window_start: availStart.toISOString(),
       pickup_window_end: availEnd.toISOString(),
       pickup_location: req.body.pickupLocation || `${district.trim()}, ${state.trim()}`,
