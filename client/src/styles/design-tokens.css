@@ -1,0 +1,69 @@
+/* ============================================================================
+   BharatFarm Design System — Tokens
+   Desktop-first token layer (preserves mobile-tokens.css)
+   ============================================================================ */
+
+:root {
+  /* Brand & Surface Palette */
+  --bf-forest-green: #123D2B;
+  --bf-deep-green: #0B2B20;
+  --bf-leaf-green: #27834A;
+  --bf-leaf-green-hover: #1E6B3B;
+  --bf-fresh-green: #DDF2DF;
+  --bf-warm-ivory: #F7F7F0;
+  --bf-pure-white: #FFFFFF;
+  --bf-charcoal: #1F2923;
+  --bf-muted-grey: #6B756E;
+  --bf-border: #E4E9E2;
+  --bf-border-strong: #CDD6CA;
+  --bf-amber: #E7A43B;
+  --bf-amber-soft: #FDF4E3;
+  --bf-red: #D84C45;
+  --bf-red-soft: #FBEAEA;
+
+  /* Semantic Aliases */
+  --bf-bg-app: var(--bf-warm-ivory);
+  --bf-bg-surface: var(--bf-pure-white);
+  --bf-bg-subtle: #F0F3EC;
+  --bf-text-primary: var(--bf-charcoal);
+  --bf-text-secondary: var(--bf-muted-grey);
+  --bf-text-on-dark: #F4F7F4;
+  --bf-text-on-dark-muted: rgba(244, 247, 244, 0.72);
+
+  /* Typography */
+  --bf-font-sans: 'Inter', 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --bf-text-hero: clamp(2.125rem, 2.5vw, 3rem);     /* 34px - 48px */
+  --bf-text-section: clamp(1.4375rem, 1.6vw, 1.75rem); /* 23px - 28px */
+  --bf-text-card: clamp(1rem, 1.15vw, 1.25rem);     /* 16px - 20px */
+  --bf-text-body: 0.9375rem;                        /* 15px */
+  --bf-text-support: 0.8125rem;                     /* 13px */
+  --bf-text-meta: 0.75rem;                          /* 12px */
+
+  /* Layout & Shell */
+  --sidebar-width: 268px;
+  --sidebar-collapsed-width: 76px;
+  --topbar-height: 64px;
+  --bf-content-max-width: 1440px;
+
+  /* Radii & Shadows */
+  --bf-radius-sm: 8px;
+  --bf-radius-md: 12px;
+  --bf-radius-lg: 16px;
+  --bf-radius-xl: 20px;
+  --bf-shadow-sm: 0 1px 2px rgba(18, 61, 43, 0.05);
+  --bf-shadow-md: 0 4px 16px rgba(18, 61, 43, 0.07);
+  --bf-shadow-lg: 0 12px 32px rgba(18, 61, 43, 0.10);
+
+  /* Transitions */
+  --bf-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --bf-ease: linear;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
