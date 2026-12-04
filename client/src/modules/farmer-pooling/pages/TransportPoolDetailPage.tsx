@@ -17,7 +17,7 @@ const TIMELINE_STEPS = [
 ];
 
 export const TransportPoolDetailPage: React.FC = () => {
-  const { id = '' } = useParams();
+  const { poolId: id = '' } = useParams();
   const navigate = useNavigate();
   const [detail, setDetail] = useState<TransportPoolDetailDto | null>(null);
   const [loading, setLoading] = useState(true);
