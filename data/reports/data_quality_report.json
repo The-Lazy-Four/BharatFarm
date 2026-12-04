@@ -1,0 +1,20 @@
+{
+  "total_rows": 1464,
+  "duplicates_removed": 0,
+  "train_rows": 976,
+  "val_rows": 244,
+  "test_rows": 244,
+  "missing_values": {
+    "temp_mean_c": 0,
+    "humidity_mean_pct": 0,
+    "precip_sum_mm": 0,
+    "wind_max_kmh": 0
+  },
+  "districts": [
+    "Darjeeling",
+    "Kolkata",
+    "Malda",
+    "Purba Bardhaman"
+  ],
+  "processed_path": "D:\\Development\\Projects\\TEAM PROJECTS\\BF\\BharatFarm\\data\\processed\\weather_wb_2024.parquet"
+}

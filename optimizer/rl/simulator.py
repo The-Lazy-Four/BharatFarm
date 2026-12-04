@@ -8,8 +8,20 @@ Simulation episodes are explicitly tagged as SIMULATION-TRAINED / SYNTHETIC.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 import numpy as np
+import pandas as pd
+
+_WEATHER_PARQUET = Path(__file__).resolve().parent.parent.parent / "data" / "processed" / "weather_wb_2024.parquet"
+_WEATHER_DF: Optional[pd.DataFrame] = None
+
+
+def _get_weather_df() -> Optional[pd.DataFrame]:
+    global _WEATHER_DF
+    if _WEATHER_DF is None and _WEATHER_PARQUET.exists():
+        _WEATHER_DF = pd.read_parquet(_WEATHER_PARQUET)
+    return _WEATHER_DF
 
 
 @dataclass(frozen=True)
@@ -72,7 +84,15 @@ def generate_scenario(seed: int, n_markets: int = 3) -> SimulationScenario:
     profile = CROP_PROFILES[crop_name]
     quantity_kg = float(np.round(rng.uniform(300.0, 2500.0), 1))
     inventory_age_days = float(np.round(rng.uniform(0.0, 2.0), 2))
-    weather_risk = float(np.round(rng.uniform(0.0, 0.7), 3))
+
+    w_df = _get_weather_df()
+    if w_df is not None and len(w_df) > 0:
+        row = w_df.iloc[int(rng.integers(0, len(w_df)))]
+        precip = float(row["precip_sum_mm"])
+        hum = float(row["humidity_mean_pct"])
+        weather_risk = float(np.round(np.clip(0.3 * (hum / 100.0) + 0.7 * min(1.0, precip / 50.0), 0.0, 1.0), 3))
+    else:
+        weather_risk = float(np.round(rng.uniform(0.0, 0.7), 3))
 
     markets: List[MarketCandidate] = []
     for idx in range(n_markets):

@@ -1,0 +1,12 @@
+{
+  "dataset_name": "OpenStreetMap Eastern India Extract (Geofabrik)",
+  "original_url": "https://download.geofabrik.de/asia/india/eastern-zone-latest.osm.pbf",
+  "publisher": "Geofabrik GmbH / OpenStreetMap contributors",
+  "retrieval_date": "2026-12-04T19:47:04.125442+00:00",
+  "file_path": "D:\\Development\\Projects\\TEAM PROJECTS\\BF\\BharatFarm\\data\\raw\\eastern-zone-latest.osm.pbf",
+  "file_size_bytes": 247965727,
+  "sha256": "0739bd1eb7c3987e6d0d5224009ea2a9a027c2f86f835566f992e240d36e6d59",
+  "license": "Open Database License (ODbL) 1.0",
+  "attribution": "\u00a9 OpenStreetMap contributors",
+  "status": "DOWNLOADED"
+}

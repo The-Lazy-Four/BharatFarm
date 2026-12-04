@@ -1,0 +1,9 @@
+{
+  "dataset_name": "AGMARKNET Current Daily Price (data.gov.in)",
+  "original_url": "https://data.gov.in/apis/9ef84268-d588-465a-a308-a864a43d0070",
+  "publisher": "Directorate of Marketing & Inspection (DMI), Ministry of Agriculture, India",
+  "retrieval_date": "2026-12-04T19:38:09.748669+00:00",
+  "license": "Government Open Data License - India (GODL)",
+  "status": "API_KEY_NOT_CONFIGURED",
+  "known_limitations": "Daily API provides current snapshot; historical backfill requires scheduled daily collection."
+}

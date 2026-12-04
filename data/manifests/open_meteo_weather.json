@@ -1,0 +1,16 @@
+{
+  "dataset_name": "Open-Meteo Historical Weather Reanalysis (West Bengal)",
+  "original_url": "https://archive-api.open-meteo.com/v1/archive",
+  "publisher": "Open-Meteo (ERA5 / IFS Reanalysis)",
+  "retrieval_date": "2026-12-04T19:38:09.725199+00:00",
+  "dataset_period": "2024-01-01 to 2024-12-31",
+  "file_format": "JSON",
+  "file_path": "D:\\Development\\Projects\\TEAM PROJECTS\\BF\\BharatFarm\\data\\raw\\open_meteo_wb_2024-01-01_2024-12-31.json",
+  "file_size_bytes": 138113,
+  "sha256": "3cf8d4084f90194ce1e03aa083c99dcc7e564fbc5f2bd80044393aca1ff7eb40",
+  "license": "CC-BY 4.0",
+  "attribution": "Weather data by Open-Meteo.com",
+  "geographic_coverage": "West Bengal (Kolkata, Siliguri, Malda, Bardhaman)",
+  "known_limitations": "Model-based reanalysis, not direct weather-station observations.",
+  "status": "DOWNLOADED"
+}

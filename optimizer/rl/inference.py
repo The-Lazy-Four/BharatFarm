@@ -37,7 +37,7 @@ class MarketRecommendationRequest(BaseModel):
     inventory_age_days: float = 0.0
     weather_risk: float = 0.1
     candidates: List[CandidateMarketInput] = Field(min_length=1)
-    prefer_model: str = "ppo_market_policy"
+    prefer_model: str = "rule_baseline"
 
 
 class MarketRecommendationResponse(BaseModel):

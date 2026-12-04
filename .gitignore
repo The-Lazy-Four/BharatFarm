@@ -232,3 +232,16 @@ recordings/
 scratch/
 e2e-artifacts/
 auth-state.json
+
+# Data & ML artifacts on D:
+data/raw/
+data/external/
+data/processed/
+data/training/
+data/validation/
+data/test/
+data/simulated/
+.pip-cache/
+optimizer/.venv/
+optimizer/artifacts/*.zip
+optimizer/artifacts/*.npz
