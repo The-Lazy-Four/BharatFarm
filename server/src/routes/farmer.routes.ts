@@ -140,14 +140,25 @@ router.post('/listings', asyncHandler(async (req: AuthenticatedRequest, res: Res
       .limit(1)
       .maybeSingle();
     if (farmErr || !farm) {
-      return ApiResponse.error(
-        res,
-        'Farm setup is required before creating a crop listing. Please register a farm in your profile first.',
-        'FARM_REQUIRED',
-        400
-      );
+      const { data: createdFarm, error: createFarmErr } = await db
+        .from('farmer_farms')
+        .insert({
+          farmer_user_id: userId,
+          farm_name: req.user!.fullName ? `${req.user!.fullName}'s Farm` : 'My Farm',
+          village: req.body.pickupLocation?.trim() || village?.trim() || district.trim(),
+          district: district.trim(),
+          state: state.trim(),
+          total_area_acres: 1,
+        })
+        .select('farm_id')
+        .single();
+      if (createFarmErr || !createdFarm) {
+        return ApiResponse.error(res, createFarmErr?.message || 'Could not initialize farm record', 'DB_ERROR', 500);
+      }
+      resolvedFarmId = createdFarm.farm_id;
+    } else {
+      resolvedFarmId = farm.farm_id;
     }
-    resolvedFarmId = farm.farm_id;
   }
 
   const now = new Date();
