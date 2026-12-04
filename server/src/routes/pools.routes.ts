@@ -205,7 +205,7 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
   const group = groups[0] ?? (fallbackQty > 0 ? {
     commodity: farmerListings[0].crop,
     totalQuantityKg: fallbackQty,
-    listings: farmerListings,
+    members: farmerListings,
   } : null);
 
   if (!group) {
