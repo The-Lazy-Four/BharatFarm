@@ -41,7 +41,18 @@ router.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =>
 
   const { data, error } = await query;
   if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
-  return ApiResponse.success(res, data ?? []);
+  const normalized = (data ?? []).map((p: any) => {
+    const total = Number(p.total_required_capacity ?? p.target_quantity_kg ?? 0);
+    const avail = Number(p.available_capacity ?? Math.max(0, total - Number(p.current_quantity_kg ?? 0)));
+    return {
+      ...p,
+      target_mandi: p.target_mandi || p.destination_mandi || p.origin_location?.mandi || 'Market not set',
+      target_quantity_kg: total,
+      current_quantity_kg: Math.max(0, total - avail),
+      pool_status: p.status || p.pool_status || 'OPEN',
+    };
+  });
+  return ApiResponse.success(res, normalized);
 }));
 
 /** Get per-user server-side wizard draft. */
