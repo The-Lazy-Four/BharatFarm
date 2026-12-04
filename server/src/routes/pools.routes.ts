@@ -162,12 +162,13 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
-  // Fetch the specified listings
+  // Fetch the specified listings (live schema uses listing_id and status)
   const { data: listings, error: listErr } = await db
     .from('crop_listings')
     .select('*')
-    .in('id', listingIds)
-    .eq('listing_status', 'AVAILABLE');
+    .in('listing_id', listingIds)
+    .eq('farmer_user_id', userId)
+    .in('status', ['ACTIVE', 'AVAILABLE', 'PARTIALLY_ALLOCATED']);
 
   if (listErr || !listings || listings.length === 0) {
     return ApiResponse.error(res, 'No available listings found for the given IDs', 'NOT_FOUND', 404);
@@ -175,10 +176,10 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
 
   // Map to FarmerGroupingService format
   const farmerListings = listings.map((r: Record<string, unknown>) => ({
-    id: String(r.id),
+    id: String(r.listing_id ?? r.id),
     farmerId: String(r.farmer_user_id),
-    crop: String(r.crop_name),
-    quantityKg: Number(r.remaining_quantity_kg ?? r.quantity_kg),
+    crop: String(r.commodity ?? r.crop_name ?? 'Crop'),
+    quantityKg: Number(r.remaining_quantity_kg ?? r.available_quantity_kg ?? r.quantity_kg ?? 0),
     location: {
       district: String(r.location_district ?? ''),
       village: String(r.location_village ?? ''),
@@ -187,8 +188,8 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
       latitude: r.location_lat ? Number(r.location_lat) : undefined,
       longitude: r.location_lon ? Number(r.location_lon) : undefined
     },
-    availabilityDate: String(r.availability_date ?? ''),
-    expectedPricePerKg: Number(r.expected_price_per_kg)
+    availabilityDate: String(r.availability_date ?? r.pickup_window_start ?? ''),
+    expectedPricePerKg: Number(r.farmgate_offer_per_kg ?? r.expected_price_per_kg ?? 1)
   }));
 
   const capacity = vehicleCapacityKg ? Number(vehicleCapacityKg) : 5000;
