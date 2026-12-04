@@ -1,471 +1,117 @@
 import React from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { ArrowDown, ArrowRight, ArrowUpRight, MapPin, Sprout } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
+import { useIsMobile } from '../../hooks/useIsMobile.js';
+import { MobileModuleHomePage } from '../../components/mobile/MobileModuleHomePage.js';
+import { Header } from '../../components/layout/Header.js';
+import { Sidebar } from '../../components/layout/Sidebar.js';
+import { InstitutionalFooter } from '../../components/layout/InstitutionalFooter.js';
 import { useLanguage } from '../../context/LanguageContext.js';
-import { useIsMobile } from '../../hooks/useIsMobile';
-import { MobileModuleHomePage } from '../../components/mobile/MobileModuleHomePage';
-import { PriceRiskService } from '../../modules/sih/price-risk/priceRisk.service.js';
-import { Header } from '../../components/layout/Header';
-import { InstitutionalFooter } from '../../components/layout/InstitutionalFooter';
 
-interface ServiceCard {
-  id: string;
-  title: string;
-  department: string;
-  description: string;
-  icon: string;
-  path: string;
-  actionLabel: string;
-  badge?: string;
-  status: string;
-}
+const shortcuts = [
+  { number: '01', title: 'Read the market', text: 'Compare today’s reported mandi prices.', path: '/sih/smart-mandi', icon: 'monitoring', tone: 'market' },
+  { number: '02', title: 'Move the harvest', text: 'Find an open transport pool or start one.', path: '/farmer-pooling/pools', icon: 'local_shipping', tone: 'transport' },
+  { number: '03', title: 'Plan the season', text: 'Check climate and crop price guidance.', path: '/sih/climate-risk', icon: 'partly_cloudy_day', tone: 'climate' },
+];
+
+const tools = [
+  { label: 'Live Mandi', category: 'MARKETS', title: 'Know what the market reported.', path: '/sih/smart-mandi', icon: 'monitoring', image: '/assets/images/unsplash/mandi-produce.jpg' },
+  { label: 'Group Selling', category: 'SELL TOGETHER', title: 'Bring nearby harvests to market.', path: '/sih/smart-mandi?tab=sell', icon: 'groups', image: '/assets/images/unsplash/farmer-essentials-seeds.jpg' },
+  { label: 'Group Transport', category: 'LOGISTICS', title: 'Share a trip for your crop.', path: '/farmer-pooling/pools', icon: 'local_shipping', image: '/assets/images/unsplash/transport-truck.jpg' },
+  { label: 'Marketplace', category: 'TRADE', title: 'Browse current farm listings.', path: '/marketplace', icon: 'storefront', image: '/assets/images/unsplash/mandi-produce.jpg' },
+  { label: 'Group Buying', category: 'INPUTS', title: 'Explore shared input orders.', path: '/groupbuying', icon: 'shopping_basket', image: '/assets/images/unsplash/farmer-essentials-seeds.jpg' },
+  { label: 'Climate & Weather', category: 'FIELD DECISIONS', title: 'Open a forecast for your area.', path: '/sih/climate-risk', icon: 'partly_cloudy_day', image: '/assets/images/unsplash/climate-weather-field.jpg' },
+  { label: 'Before You Sow', category: 'CROP PLANNING', title: 'Review crop price risk guidance.', path: '/sih/price-risk', icon: 'event_available', image: '/assets/images/unsplash/before-you-sow.jpg' },
+  { label: 'Map My Fields', category: 'LAND', title: 'View and manage field boundaries.', path: '/sih/field-mapping', icon: 'map', image: '/assets/images/unsplash/field-mapping-aerial.jpg' },
+  { label: 'Crop Insurance', category: 'COVER', title: 'Review crop verification tools.', path: '/sih/crop-insurance', icon: 'shield', image: '/assets/images/unsplash/crop-insurance.jpg' },
+  { label: 'Ask Sahayak', category: 'FARM SUPPORT', title: 'Get help in your language.', path: '/sih/sahayak', icon: 'forum', image: '/assets/images/unsplash/home-farmer-hero.jpg' },
+];
+
+const getGreeting = () => {
+  const hour = new Date().getHours();
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+};
 
 export const ModuleHomePage: React.FC = () => {
   const isMobile = useIsMobile();
-  const navigate = useNavigate();
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { language } = useLanguage();
 
-  if (isMobile) {
-    return <MobileModuleHomePage />;
-  }
+  if (isMobile) return <MobileModuleHomePage />;
 
-  const reg = PriceRiskService.getFieldRegistration(user?.id || 'demo_farmer') || {
-    fieldName: 'North Paddy Field',
-    crop: 'Paddy',
-    landSizeAcres: 0.4,
-    district: 'Haldia',
-    state: 'West Bengal'
-  };
-
-  const portalServices: ServiceCard[] = [
-    {
-      id: 'climate-risk',
-      title: t('sih.climateRiskNav') || 'Climate & Disaster Risk Intelligence',
-      department: 'Agro-Meteorology & Risk Advisory',
-      description: 'Block-level precipitation forecasts, flood probability assessment, extreme heat alerts, and field operation recommendations.',
-      icon: 'partly_cloudy_day',
-      path: '/sih/climate-risk',
-      actionLabel: 'Access Risk Advisory',
-      status: 'Live Advisory Active'
-    },
-    {
-      id: 'smart-mandi',
-      title: t('sih.smartMandiNav') || 'Smart Mandi Real-Time Prices',
-      department: 'Agricultural Marketing & Price Intelligence',
-      description: 'Real-time market prices across nearby APMC mandis, logistics cost breakdown, and net profit optimization per quintal.',
-      icon: 'bar_chart',
-      path: '/sih/smart-mandi',
-      actionLabel: 'View Mandi Prices',
-      status: 'Data Updated Today'
-    },
-    {
-      id: 'aggregation',
-      title: t('sih.aggregationNav') || 'Group Selling & Transport Pooling',
-      department: 'Logistics Aggregation & Cooperative Pooling',
-      description: 'Join verified regional farmer aggregation pools to reduce transport overhead and gain bulk bargaining power.',
-      icon: 'groups',
-      path: '/sih/smart-mandi?tab=sell',
-      actionLabel: 'Join Aggregation Pool',
-      status: 'Pools Open in District'
-    },
-    {
-      id: 'crop-insurance',
-      title: t('sih.cropInsuranceNav') || 'Crop Insurance Verification',
-      department: 'Pradhan Mantri Fasal Bima / Satellite Claims',
-      description: 'Transparent automated claim verification powered by satellite NDVI vegetative index telemetry and automated weather audits.',
-      icon: 'verified_user',
-      path: '/sih/crop-insurance',
-      actionLabel: 'Check Claim Eligibility',
-      status: 'Automated Audit Active'
-    },
-    {
-      id: 'sahayak',
-      title: t('sih.sahayakNav') || 'Sahayak AI Multilingual Assistant',
-      department: 'Citizen Farmer Helpdesk & Advisory AI',
-      description: 'Interactive voice and text farming advisory available in Hindi, Bengali, and English, with automated WhatsApp and IVR call support.',
-      icon: 'chat',
-      path: '/sih/sahayak',
-      actionLabel: 'Consult Sahayak',
-      status: '24/7 Virtual Helpdesk'
-    },
-    {
-      id: 'price-risk',
-      title: t('sih.priceRiskNav') || 'Before You Sow Price Advisory',
-      department: 'Pre-Sowing Decision Intelligence',
-      description: 'Forward-looking price projection based on national supply-demand trends before purchasing seed and commencing cultivation.',
-      icon: 'psychology',
-      path: '/sih/price-risk',
-      actionLabel: 'Evaluate Crop Sowing',
-      status: 'Kharif / Rabi Guidance'
-    },
-    {
-      id: 'field-mapping',
-      title: 'GIS Farm Boundary & Satellite Mapping',
-      department: 'Cadastral & Geospatial Services',
-      description: 'Interactive polygon mapping on high-resolution satellite imagery with automatic acreage calculation and GPS walk-the-farm logging.',
-      icon: 'map',
-      path: '/sih/field-mapping',
-      actionLabel: 'View Cadastral Map',
-      status: 'Field Registered'
-    },
-    {
-      id: 'basic-dashboard',
-      title: 'Farmer Operations Workspace',
-      department: 'Integrated Farm Management System',
-      description: 'Daily operational workspace covering crop roadmaps, AI leaf disease diagnostics, government scheme directory, and farm logbooks.',
-      icon: 'dashboard',
-      path: '/dashboard',
-      actionLabel: 'Open Farmer Workspace',
-      status: 'Active Profile'
-    }
-  ];
+  const firstName = user?.fullName?.trim().split(/\s+/)[0];
+  const location = [user?.district, user?.state].filter(Boolean).join(', ');
+  const greeting = language === 'hi' ? `नमस्ते${firstName ? `, ${firstName}` : ''}.` : language === 'bn' ? `নমস্কার${firstName ? `, ${firstName}` : ''}.` : `${getGreeting()}${firstName ? `, ${firstName}.` : '.'}`;
+  const homeText = {
+    en: { eyebrow: 'TOOLS FOR THE FARM, EVERY DAY', intro: 'Market signals, field guidance and farm services—together in one place, ready when you need them.', live: 'Explore live prices', workspace: 'Open farm workspace', location: 'YOUR LOCATION', addLocation: 'Add your location to personalize your workspace', day: 'Start with the tool that fits today’s work.', profile: 'Profile details', start: 'A / START HERE', startTitle: 'Three ways into your day.', pick: 'Pick up wherever you need.', kit: 'B / THE FARM TOOLKIT', kitTitle: 'From the first decision to the last mile.', kitText: 'Useful tools for planning, growing, trading and moving a harvest. Open a workspace to see current information.', story: 'C / FROM FIELD TO MARKET', storyTitle: 'A good harvest deserves a better route.', storyText: 'Check reported market prices, compare your options and find transport pools connected to your destination mandi.', storyLink: 'Explore group transport' },
+    hi: { eyebrow: 'हर दिन, खेत के लिए उपयोगी औज़ार', intro: 'मंडी के संकेत, खेत की सलाह और कृषि सेवाएँ—ज़रूरत के समय एक ही जगह।', live: 'मंडी भाव देखें', workspace: 'खेत कार्यक्षेत्र खोलें', location: 'आपका स्थान', addLocation: 'व्यक्तिगत कार्यक्षेत्र के लिए अपना स्थान जोड़ें', day: 'आज के काम के अनुसार औज़ार चुनें।', profile: 'प्रोफ़ाइल विवरण', start: 'अ / यहाँ से शुरू करें', startTitle: 'आपके दिन की तीन शुरुआत।', pick: 'जहाँ ज़रूरत हो, वहीं से शुरू करें।', kit: 'ब / खेती के औज़ार', kitTitle: 'पहले फैसले से आख़िरी पड़ाव तक।', kitText: 'योजना, खेती, व्यापार और उपज की ढुलाई के औज़ार। मौजूदा जानकारी के लिए कार्यक्षेत्र खोलें।', story: 'स / खेत से बाज़ार तक', storyTitle: 'अच्छी उपज के लिए बेहतर रास्ता।', storyText: 'मंडी भाव देखें, विकल्पों की तुलना करें और गंतव्य मंडी तक साझा ढुलाई खोजें।', storyLink: 'सामूहिक ढुलाई देखें' },
+    bn: { eyebrow: 'প্রতিদিন, খামারের কাজে সহায়ক সরঞ্জাম', intro: 'বাজারের খবর, ক্ষেতের পরামর্শ ও কৃষি পরিষেবা—প্রয়োজনের সময় এক জায়গায়।', live: 'মাণ্ডি দর দেখুন', workspace: 'খামার কর্মক্ষেত্র খুলুন', location: 'আপনার অবস্থান', addLocation: 'ব্যক্তিগত কর্মক্ষেত্রের জন্য অবস্থান যোগ করুন', day: 'আজকের কাজ অনুযায়ী সরঞ্জাম বেছে নিন।', profile: 'প্রোফাইলের তথ্য', start: '১ / এখান থেকে শুরু', startTitle: 'আপনার দিনের তিনটি পথ।', pick: 'যেখানে দরকার সেখান থেকেই শুরু করুন।', kit: '২ / খামারের সরঞ্জাম', kitTitle: 'প্রথম সিদ্ধান্ত থেকে শেষ ধাপ পর্যন্ত।', kitText: 'পরিকল্পনা, চাষ, কেনাবেচা ও ফসল পরিবহনের সরঞ্জাম। বর্তমান তথ্য পেতে কর্মক্ষেত্র খুলুন।', story: '৩ / ক্ষেত থেকে বাজার', storyTitle: 'ভালো ফসলের জন্য ভালো পথ দরকার।', storyText: 'মাণ্ডি দর দেখুন, বিকল্প তুলনা করুন এবং গন্তব্যে পৌঁছানোর যৌথ পরিবহন খুঁজুন।', storyLink: 'যৌথ পরিবহন দেখুন' },
+  }[language];
+  const localizedShortcuts = language === 'hi' ? [['मंडी भाव देखें', 'आज के उपलब्ध मंडी भाव की तुलना करें।'], ['उपज की ढुलाई', 'खुला ढुलाई समूह खोजें या बनाएँ।'], ['मौसम की योजना', 'मौसम और फसल की कीमत का जोखिम देखें।']] : language === 'bn' ? [['বাজারের খবর দেখুন', 'আজকের রিপোর্ট করা মাণ্ডি দর তুলনা করুন।'], ['ফসল পরিবহন', 'খোলা পরিবহন দল খুঁজুন বা তৈরি করুন।'], ['মরসুমের পরিকল্পনা', 'আবহাওয়া ও ফসলের দামের ঝুঁকি দেখুন।']] : null;
+  const localizedTools = language === 'hi' ? ['आज की रिपोर्ट की गई कीमत जानें।', 'मिलकर उपज बाज़ार तक पहुँचाएँ।', 'फसल के लिए साझा सफ़र खोजें।', 'मौजूदा कृषि लिस्टिंग देखें।', 'साझा कृषि-इनपुट ऑर्डर देखें।', 'अपने क्षेत्र का पूर्वानुमान देखें।', 'बुवाई से पहले कीमत का जोखिम देखें।', 'खेत की सीमाएँ देखें और सँभालें।', 'फसल सत्यापन के औज़ार देखें।', 'अपनी भाषा में सहायता पाएँ।'] : language === 'bn' ? ['আজকের রিপোর্ট করা দর জানুন।', 'একসঙ্গে ফসল বাজারে নিন।', 'ফসলের জন্য যৌথ যাত্রা খুঁজুন।', 'বর্তমান কৃষি তালিকা দেখুন।', 'যৌথ কৃষি-উপকরণ অর্ডার দেখুন।', 'আপনার এলাকার পূর্বাভাস দেখুন।', 'বপনের আগে দামের ঝুঁকি দেখুন।', 'ক্ষেতের সীমানা দেখুন ও পরিচালনা করুন।', 'ফসল যাচাইয়ের সরঞ্জাম দেখুন।', 'নিজের ভাষায় সহায়তা নিন।'] : null;
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'var(--app-bg)',
-      color: 'var(--text-primary)',
-      fontFamily: 'var(--font-family)',
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
-      {/* Universal Institutional Header */}
+    <div className="bf-desktop-shell bf-home-shell">
       <Header />
-
-      {/* Main Container */}
-      <main id="main-content" style={{
-        flex: 1,
-        padding: '2rem 1.5rem 3rem',
-        maxWidth: '1280px',
-        width: '100%',
-        margin: '0 auto',
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '2rem'
-      }}>
-
-        {/* ── SECTION B: HERO / WELCOME SECTION (Government-grade Public Banner) ── */}
-        <section
-          style={{
-            background: '#FFFFFF',
-            border: '1px solid #DCE2E8',
-            borderRadius: 'var(--radius)',
-            padding: '2rem 2.5rem',
-            boxShadow: 'var(--shadow-sm)',
-            display: 'grid',
-            gridTemplateColumns: '1.4fr 1fr',
-            gap: '2.5rem',
-            alignItems: 'center',
-            position: 'relative',
-            overflow: 'hidden'
-          }}
-        >
-          {/* Subtle Institutional Border Accent */}
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '4px', background: 'linear-gradient(90deg, #12345A 0%, #168447 50%, #E99A32 100%)' }} />
-
-          <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', background: '#F1F5F9', border: '1px solid #DCE2E8', borderRadius: '4px', padding: '0.2rem 0.6rem', marginBottom: '1rem' }}>
-              <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#168447' }}>verified</span>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#12345A', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                National Agricultural Digital Platform
-              </span>
-            </div>
-
-            <h1 style={{ fontSize: '2.2rem', fontWeight: 800, color: '#12345A', lineHeight: 1.2, margin: '0 0 1rem 0', letterSpacing: '-0.02em' }}>
-              Empowering Indian Agriculture Through Digital Intelligence
-            </h1>
-
-            <p style={{ fontSize: '0.95rem', color: '#334155', lineHeight: 1.6, margin: '0 0 1.5rem 0', maxWidth: '640px' }}>
-              An integrated agricultural platform connecting farmers with intelligent tools, market insights, weather information, and data-driven farming support.
-            </p>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
-              <button
-                onClick={() => navigate('/dashboard')}
-                style={{
-                  background: '#12345A',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '0.65rem 1.4rem',
-                  fontSize: '0.88rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  boxShadow: '0 2px 8px rgba(18, 52, 90, 0.2)'
-                }}
-              >
-                <span>Access Farmer Workspace</span>
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>arrow_forward</span>
-              </button>
-
-              <button
-                onClick={() => navigate('/sih/climate-risk')}
-                style={{
-                  background: '#FFFFFF',
-                  color: '#12345A',
-                  border: '1px solid #CBD5E1',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '0.65rem 1.25rem',
-                  fontSize: '0.88rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem'
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#168447' }}>partly_cloudy_day</span>
-                <span>Check Today's Weather Advisory</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Quick Notice Panel */}
-          <div
-            style={{
-              background: '#F8FAFC',
-              border: '1px solid #DCE2E8',
-              borderRadius: 'var(--radius-sm)',
-              padding: '1.25rem',
-              fontSize: '0.82rem'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: '#12345A', marginBottom: '0.75rem', borderBottom: '1px solid #E2E8F0', paddingBottom: '0.5rem' }}>
-              <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#E99A32' }}>campaign</span>
-              <span>Important Farmer Advisories</span>
-            </div>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-              <li style={{ display: 'flex', gap: '0.5rem', lineHeight: 1.4 }}>
-                <span style={{ color: '#168447', fontWeight: 700 }}>•</span>
-                <span><strong>Mandi Rates:</strong> Live modal mandi prices for Paddy & Wheat refreshed as of today.</span>
-              </li>
-              <li style={{ display: 'flex', gap: '0.5rem', lineHeight: 1.4 }}>
-                <span style={{ color: '#168447', fontWeight: 700 }}>•</span>
-                <span><strong>Weather:</strong> Moderate rainfall likelihood in coastal eastern districts. Plan harvesting accordingly.</span>
-              </li>
-              <li style={{ display: 'flex', gap: '0.5rem', lineHeight: 1.4 }}>
-                <span style={{ color: '#168447', fontWeight: 700 }}>•</span>
-                <span><strong>Insurance:</strong> Automated satellite crop verification active for Kharif season policies.</span>
-              </li>
-            </ul>
-          </div>
-        </section>
-
-        {/* ── SECTION C: REGISTERED FARMER INFORMATION (Government Service Information Panel) ── */}
-        <section
-          style={{
-            background: '#FFFFFF',
-            border: '1px solid #DCE2E8',
-            borderRadius: 'var(--radius)',
-            padding: '1.5rem',
-            boxShadow: 'var(--shadow-sm)'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid #F1F5F9', paddingBottom: '0.85rem', flexWrap: 'wrap', gap: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <div style={{ width: '36px', height: '36px', borderRadius: '4px', background: '#E8F5E9', color: '#168447', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>badge</span>
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#12345A', margin: 0 }}>
-                  Registered Farmer & Land Record Details
-                </h2>
-                <span style={{ fontSize: '0.72rem', color: '#64748B' }}>
-                  Unique Farmer Digital Identification & Field Record
-                </span>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ background: '#E8F5E9', color: '#168447', fontSize: '0.72rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: '4px', border: '1px solid rgba(22, 132, 71, 0.2)' }}>
-                Status: Verified Record
-              </span>
-              <button
-                onClick={() => navigate('/sih/field-mapping')}
-                style={{
-                  background: '#FFFFFF',
-                  color: '#12345A',
-                  border: '1px solid #CBD5E1',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '0.4rem 0.85rem',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem'
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>edit</span>
-                <span>Update Registration</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Structured Key-Value Metadata Grid */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: '1rem',
-              background: '#F8FAFC',
-              padding: '1.25rem',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid #E2E8F0'
-            }}
-          >
-            <div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Registered Field Name
-              </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#172B45', marginTop: '0.2rem' }}>
-                {reg.fieldName}
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Primary Crop Cultivated
-              </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#168447', marginTop: '0.2rem' }}>
-                {reg.crop}
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Total Land Holding
-              </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#172B45', marginTop: '0.2rem' }}>
-                {reg.landSizeAcres} Acres
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                District & State Jurisdiction
-              </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#172B45', marginTop: '0.2rem' }}>
-                {reg.district}, {reg.state}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ── SECTION D: AGRICULTURAL SERVICES DIRECTORY (Government-Style Service Cards) ── */}
-        <section>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-            <div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#12345A', margin: 0 }}>
-                Digital Agriculture Services & Utilities
-              </h2>
-              <p style={{ fontSize: '0.82rem', color: '#64748B', margin: '0.25rem 0 0' }}>
-                National digital infrastructure tools available for field monitoring, market access, and financial protection.
-              </p>
-            </div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#12345A', background: '#F1F5F9', border: '1px solid #DCE2E8', padding: '0.3rem 0.75rem', borderRadius: '4px' }}>
-              8 Services Available
-            </span>
-          </div>
-
-          {/* Clean Government Service Card Grid */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-              gap: '1.25rem'
-            }}
-          >
-            {portalServices.map((service) => (
-              <div
-                key={service.id}
-                style={{
-                  background: '#FFFFFF',
-                  border: '1px solid #DCE2E8',
-                  borderRadius: 'var(--radius)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  boxShadow: 'var(--shadow-sm)',
-                  transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
-                  overflow: 'hidden'
-                }}
-              >
-                {/* Card Header Strip */}
-                <div style={{ padding: '1.25rem 1.25rem 0.5rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                    <div
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '4px',
-                        background: '#EBF3FB',
-                        color: '#12345A',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>{service.icon}</span>
-                    </div>
-
-                    <span style={{ fontSize: '0.68rem', fontWeight: 700, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '0.2rem 0.5rem', borderRadius: '4px', color: '#475569' }}>
-                      {service.status}
-                    </span>
-                  </div>
-
-                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#168447', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.25rem' }}>
-                    {service.department}
-                  </div>
-
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#12345A', margin: '0 0 0.5rem 0', lineHeight: 1.3 }}>
-                    {service.title}
-                  </h3>
-
-                  <p style={{ fontSize: '0.82rem', color: '#475569', lineHeight: 1.5, margin: 0 }}>
-                    {service.description}
-                  </p>
-                </div>
-
-                {/* Card Action Footer */}
-                <div style={{ padding: '1rem 1.25rem', background: '#F8FAFC', borderTop: '1px solid #F1F5F9', marginTop: '1rem' }}>
-                  <button
-                    onClick={() => navigate(service.path)}
-                    style={{
-                      width: '100%',
-                      background: '#FFFFFF',
-                      color: '#12345A',
-                      border: '1px solid #CBD5E1',
-                      borderRadius: 'var(--radius-sm)',
-                      padding: '0.55rem 1rem',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.4rem',
-                      transition: 'background 0.15s ease'
-                    }}
-                  >
-                    <span>{service.actionLabel}</span>
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
-                  </button>
+      <div className="bf-shell-body">
+        <Sidebar />
+        <div className="bf-shell-main-column">
+          <main id="main-content" className="bf-home-content">
+            <section className="bf-home-hero">
+              <img className="bf-home-hero-image" src="/assets/images/unsplash/home-farmer-hero.jpg" alt="Sunlight across a cultivated field in India" />
+              <div className="bf-home-hero-shade" />
+              <div className="bf-home-hero-copy">
+                <div className="bf-editorial-kicker"><Sprout size={15} /> {homeText.eyebrow}</div>
+                <h1>{greeting}<br /><em>{language === 'hi' ? 'आपका अगला कदम' : language === 'bn' ? 'আপনার পরের পদক্ষেপ' : 'Your next move'}<br />{language === 'hi' ? 'यहीं से शुरू होता है।' : language === 'bn' ? 'এখান থেকেই শুরু।' : 'starts here.'}</em></h1>
+                <p>{homeText.intro}</p>
+                <div className="bf-home-hero-actions">
+                  <Link className="bf-button-light" to="/sih/smart-mandi">{homeText.live} <ArrowRight size={17} /></Link>
+                  <Link className="bf-text-link-light" to="/dashboard">{homeText.workspace} <ArrowUpRight size={16} /></Link>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
+              <div className="bf-home-hero-caption">
+                <span>{language === 'hi' ? 'आपका खेत, आपकी गति' : language === 'bn' ? 'আপনার খামার, আপনার গতি' : 'YOUR FARM, YOUR PACE'}</span>
+                <span>01 — 03 <ArrowDown size={14} /></span>
+              </div>
+            </section>
 
-      </main>
+            <section className="bf-home-context" aria-label="Farmer profile context">
+              <div className="bf-home-context-place"><span className="bf-context-icon"><MapPin size={17} /></span><div><small>{homeText.location}</small><strong>{location || homeText.addLocation}</strong></div></div>
+              <p>{homeText.day}</p>
+              <Link to="/profile" aria-label={homeText.profile}>{homeText.profile} <ArrowUpRight size={15} /></Link>
+            </section>
 
-      {/* Institutional Footer */}
-      <InstitutionalFooter />
+            <section className="bf-home-shortcuts">
+              <div className="bf-section-heading"><div><span className="bf-section-index">{homeText.start}</span><h2>{homeText.startTitle}</h2></div><span className="bf-section-note">{homeText.pick}</span></div>
+              <div className="bf-shortcut-grid">
+                {shortcuts.map((item) => <Link key={item.number} to={item.path} className={`bf-shortcut bf-shortcut-${item.tone}`}>
+                  <span className="bf-shortcut-index">{item.number}</span>
+                  <span className="material-symbols-outlined bf-shortcut-icon" aria-hidden="true">{item.icon}</span>
+                  <span className="bf-shortcut-copy"><strong>{localizedShortcuts?.[Number(item.number) - 1][0] || item.title}</strong><small>{localizedShortcuts?.[Number(item.number) - 1][1] || item.text}</small></span>
+                  <ArrowUpRight className="bf-shortcut-arrow" size={18} aria-hidden="true" />
+                </Link>)}
+              </div>
+            </section>
+
+            <section className="bf-home-tool-section">
+              <div className="bf-section-heading"><div><span className="bf-section-index">{homeText.kit}</span><h2>{homeText.kitTitle}</h2></div><p className="bf-section-note">{homeText.kitText}</p></div>
+              <div className="bf-tool-grid">
+                {tools.map((tool, index) => <Link className={`bf-tool-card${index === 0 ? ' bf-tool-card-featured' : ''}`} to={tool.path} key={tool.label}>
+                  <div className="bf-tool-image-wrap"><img src={tool.image} alt="" loading="lazy" /><span className="bf-tool-number">{String(index + 1).padStart(2, '0')}</span><span className="bf-tool-icon material-symbols-outlined" aria-hidden="true">{tool.icon}</span></div>
+                  <div className="bf-tool-copy"><span>{tool.category}</span><h3>{localizedTools?.[index] || tool.title}</h3><div className="bf-tool-bottom"><strong>{language === 'hi' ? ['मंडी भाव','सामूहिक बिक्री','ढुलाई समूह','बाज़ार','सामूहिक खरीद','मौसम और जलवायु','बुवाई से पहले','मेरे खेत','फसल बीमा','सहायक से पूछें'][index] : language === 'bn' ? ['মাণ্ডি দর','সমবায়ে বিক্রি','পরিবহন দল','বাজার','সমবায়ে কেনা','আবহাওয়া ও জলবায়ু','বপনের আগে','আমার ক্ষেত','ফসল বিমা','সহায়ককে জিজ্ঞাসা'][index] : tool.label}</strong><ArrowUpRight size={17} aria-hidden="true" /></div></div>
+                </Link>)}
+              </div>
+            </section>
+
+            <section className="bf-home-story">
+              <div className="bf-home-story-image"><img src="/assets/images/unsplash/transport-truck.jpg" alt="A produce truck travelling along a rural road" loading="lazy" /><span>FIELD TO MARKET / 03</span></div>
+              <div className="bf-home-story-copy"><span className="bf-section-index">{homeText.story}</span><h2>{homeText.storyTitle}</h2><p>{homeText.storyText}</p><Link to="/farmer-pooling/pools">{homeText.storyLink} <ArrowRight size={17} /></Link></div>
+            </section>
+          </main>
+          <InstitutionalFooter />
+        </div>
+      </div>
     </div>
   );
 };

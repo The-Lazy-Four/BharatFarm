@@ -1,0 +1,18 @@
+{
+  "temp_mean_c": {
+    "mean": 25.8861,
+    "std": 5.2008
+  },
+  "humidity_mean_pct": {
+    "mean": 73.7377,
+    "std": 14.2495
+  },
+  "precip_sum_mm": {
+    "mean": 6.5906,
+    "std": 13.1329
+  },
+  "wind_max_kmh": {
+    "mean": 14.4843,
+    "std": 5.0506
+  }
+}

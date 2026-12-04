@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { GroupBuyPool } from '../types/groupBuying.types';
 import { GroupBuyingApi } from '../services/groupBuyingApi';
-import { MOCK_GROUP_BUYS } from '../mock/groupBuying.mock';
 
 export const useGroupBuying = () => {
   const [pools, setPools] = useState<GroupBuyPool[]>([]);
@@ -10,8 +9,8 @@ export const useGroupBuying = () => {
 
   useEffect(() => {
     GroupBuyingApi.getPools()
-      .then(data => setPools(data.length > 0 ? data : MOCK_GROUP_BUYS))
-      .catch(() => setPools(MOCK_GROUP_BUYS))
+      .then(data => setPools(data))
+      .catch(() => { setError('Group buying groups could not be loaded. Please try again.'); setPools([]); })
       .finally(() => setIsLoading(false));
   }, []);
 
@@ -41,7 +40,8 @@ export const useGroupBuyDetails = (id: string | undefined) => {
     }
     setIsLoading(true);
     GroupBuyingApi.getPoolById(id)
-      .then(data => setPool(data ?? MOCK_GROUP_BUYS.find(p => p.id === id) ?? null))
+      .then(data => setPool(data ?? null))
+      .catch(() => { setError('Group details could not be loaded. Please try again.'); setPool(null); })
       .finally(() => setIsLoading(false));
   }, [id]);
 

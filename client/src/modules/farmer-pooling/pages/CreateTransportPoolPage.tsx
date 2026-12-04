@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, MapPin, Package, Truck } from 'lucide-react';
 import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives.js';
+import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { CropListingDto, FarmerPoolingService } from '../farmerPooling.service.js';
 
@@ -46,7 +47,7 @@ export const CreateTransportPoolPage: React.FC = () => {
   };
 
   if (createdPoolId) {
-    return <div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 90 }}>
+    return <DesktopPageFrame className="bf-transport-shell"><div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 90 }}>
       <MobilePageHeader title="Pool created" backTo="/farmer-pooling/pools" />
       <main style={{ padding: 16 }}><section className="bf-mobile-card" style={{ textAlign: 'center', padding: 24 }}>
         <CheckCircle2 size={42} color="#246B48" style={{ margin: '0 auto 12px' }} />
@@ -56,16 +57,16 @@ export const CreateTransportPoolPage: React.FC = () => {
         <p style={{ fontSize: 13, color: '#59685F', lineHeight: 1.5 }}>Transporter quotations appear after the pool is confirmed. No fare is available until a transporter submits a quote.</p>
         <button type="button" className="bf-mobile-btn-primary" style={{ width: '100%' }} onClick={() => navigate(`/farmer-pooling/pools/${encodeURIComponent(createdPoolId)}`)}>View pool details</button>
       </section></main><MobileBottomNav />
-    </div>;
+    </div></DesktopPageFrame>;
   }
 
   const selected = listings.filter((item) => listingIds.includes(item.listing_id || item.id || ''));
   const capacityKg = Number(vehicleCapacity) || 0;
   const availableKg = selected.reduce((sum, item) => sum + Number(item.remaining_quantity_kg ?? item.quantity_kg ?? item.available_quantity_kg ?? 0), 0);
 
-  return <div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 90 }}>
+  return <DesktopPageFrame className="bf-transport-shell"><div className="bf-mobile-shell bf-transport-page" style={{ minHeight: '100vh', paddingBottom: 90 }}>
     <MobilePageHeader title="Create transport pool" subtitle={`Step ${step + 1} of ${STEPS.length} · ${STEPS[step]}`} backTo="/farmer-pooling/pools" />
-    <main style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <main className="bf-transport-form-layout" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }} aria-label={`Step ${step + 1} of 4`}>
         {STEPS.map((label, index) => <div key={label}><div style={{ height: 6, borderRadius: 99, background: index <= step ? '#246B48' : '#DCE3D9', marginBottom: 5 }} /><span style={{ fontSize: 11, color: index === step ? '#153C2B' : '#59685F', fontWeight: index === step ? 800 : 600 }}>{label}</span></div>)}
       </div>
@@ -121,5 +122,5 @@ export const CreateTransportPoolPage: React.FC = () => {
       </section>}
     </main>
     <MobileBottomNav />
-  </div>;
+  </div></DesktopPageFrame>;
 };

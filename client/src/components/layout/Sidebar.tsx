@@ -1,169 +1,47 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ArrowUpRight, ChevronDown, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
-import { useTheme } from '../../context/ThemeContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
 
-const portalNavSections = [
-  {
-    category: 'Citizen Farmer Services',
-    items: [
-      { path: '/home', label: 'National Portal Home', icon: 'account_balance' },
-      { path: '/dashboard', label: 'Farmer Workspace', icon: 'dashboard' },
-      { path: '/scanner', label: 'AI Leaf Health Scanner', icon: 'biotech' },
-      { path: '/crop-roadmap', label: 'Crop Growth Roadmap', icon: 'route' },
-      { path: '/schemes', label: 'Govt Schemes Directory', icon: 'policy' }
-    ]
-  },
-  {
-    category: 'Market & Risk Intelligence',
-    items: [
-      { path: '/sih/climate-risk', label: 'Climate & Disaster Risk', icon: 'partly_cloudy_day' },
-      { path: '/sih/smart-mandi', label: 'Smart Mandi Real Prices', icon: 'bar_chart' },
-      { path: '/sih/crop-insurance', label: 'Crop Insurance Verification', icon: 'verified_user' },
-      { path: '/sih/field-mapping', label: 'GIS Field Mapping', icon: 'map' },
-      { path: '/sih/sahayak', label: 'Sahayak Multilingual AI', icon: 'chat' }
-    ]
-  },
-  {
-    category: 'Operations & Utilities',
-    items: [
-      { path: '/marketplace', label: 'Inputs Marketplace', icon: 'storefront' },
-      { path: '/records', label: 'Farm Log Records', icon: 'description' },
-      { path: '/calculator', label: 'Fertilizer Calculator', icon: 'calculate' },
-      { path: '/loan-eligibility', label: 'KCC Loan Eligibility', icon: 'credit_card' },
-      { path: '/orders', label: 'Orders & Dispatches', icon: 'local_shipping' }
-    ]
-  }
+const destinations = [
+  [
+    { path: '/home', icon: 'grid_view', exact: true }, { path: '/dashboard', icon: 'yard', exact: true }, { path: '/sih/climate-risk', icon: 'partly_cloudy_day' }, { path: '/sih/price-risk', icon: 'event_available' }, { path: '/sih/field-mapping', icon: 'map' }, { path: '/sih/crop-insurance', icon: 'shield' },
+  ],
+  [
+    { path: '/sih/smart-mandi', icon: 'monitoring' }, { path: '/sih/smart-mandi?tab=sell', icon: 'groups' }, { path: '/marketplace', icon: 'storefront' }, { path: '/groupbuying', icon: 'shopping_basket' }, { path: '/farmer-pooling/pools', icon: 'local_shipping' },
+  ],
+  [
+    { path: '/scanner', icon: 'center_focus_strong' }, { path: '/crop-roadmap', icon: 'calendar_month' }, { path: '/records', icon: 'description' }, { path: '/calculator', icon: 'calculate' }, { path: '/schemes', icon: 'volunteer_activism' }, { path: '/loan-eligibility', icon: 'account_balance' }, { path: '/orders', icon: 'inventory_2' }, { path: '/sih/sahayak', icon: 'forum' },
+  ],
 ];
+const names = {
+  en: [['Your farm', 'Overview', 'Farm workspace', 'Climate & weather', 'Before You Sow', 'My fields', 'Crop insurance'], ['Markets & movement', 'Live Mandi', 'Group Selling', 'Marketplace', 'Group Buying', 'Group Transport'], ['Everyday tools', 'Crop health scan', 'Crop calendar', 'Farm records', 'Cost calculator', 'Schemes & support', 'Credit & loans', 'Orders', 'Ask Sahayak']],
+  hi: [['आपका खेत', 'मुख्य पृष्ठ', 'खेत कार्यक्षेत्र', 'मौसम और जलवायु', 'बुवाई से पहले', 'मेरे खेत', 'फसल बीमा'], ['बाज़ार और ढुलाई', 'मंडी भाव', 'सामूहिक बिक्री', 'बाज़ार', 'सामूहिक खरीद', 'सामूहिक परिवहन'], ['रोज़मर्रा के औज़ार', 'फसल स्वास्थ्य जाँच', 'फसल कैलेंडर', 'खेत के रिकॉर्ड', 'लागत कैलकुलेटर', 'योजनाएँ और सहायता', 'ऋण और कर्ज़', 'ऑर्डर', 'सहायक से पूछें']],
+  bn: [['আপনার খামার', 'মূল পাতা', 'খামার কর্মক্ষেত্র', 'আবহাওয়া ও জলবায়ু', 'বপনের আগে', 'আমার ক্ষেত', 'ফসল বিমা'], ['বাজার ও পরিবহন', 'মাণ্ডি দর', 'সমবায়ে বিক্রি', 'বাজার', 'সমবায়ে কেনা', 'সমবায় পরিবহন'], ['দৈনন্দিন সরঞ্জাম', 'ফসলের স্বাস্থ্য পরীক্ষা', 'ফসল ক্যালেন্ডার', 'খামারের নথি', 'খরচের হিসাব', 'প্রকল্প ও সহায়তা', 'ঋণ ও ক্রেডিট', 'অর্ডার', 'সহায়ককে জিজ্ঞাসা']],
+} as const;
 
 export const Sidebar: React.FC = () => {
-  const { user, profileImage, getUserInitials } = useAuth();
-  const { theme, toggleTheme } = useTheme();
-  const { language, setLanguage, t } = useLanguage();
-
-  return (
-    <aside
-      className="app-sidebar sidebar-surface"
-      style={{
-        width: '260px',
-        padding: '1.25rem 0',
-        flexDirection: 'column',
-        gap: '0.2rem',
-        overflowY: 'auto',
-        position: 'sticky',
-        top: 0,
-        height: '100vh',
-        flexShrink: 0,
-        background: '#FFFFFF',
-        borderRight: '1px solid #DCE2E8'
-      }}
-    >
-      {/* Institutional Emblem Section */}
-      <div style={{ padding: '0 1.25rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-        <img
-          src="/logo.png"
-          alt="BharatFarm"
-          style={{ width: '38px', height: '38px', borderRadius: '4px', objectFit: 'contain', flexShrink: 0 }}
-        />
-        <div>
-          <h1 style={{ fontSize: '1.15rem', fontWeight: 900, color: '#12345A', letterSpacing: '-0.02em', lineHeight: 1 }}>
-            Bharat<span style={{ color: '#168447' }}>Farm</span>
-          </h1>
-          <span style={{ fontSize: '0.65rem', color: '#64748B', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            PUBLIC INFRASTRUCTURE
-          </span>
-        </div>
-      </div>
-
-      {/* Navigation Sections */}
-      <nav style={{ flex: 1, padding: '0 0.75rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        {portalNavSections.map((sec, sIdx) => (
-          <div key={sIdx}>
-            <div style={{
-              fontSize: '0.65rem',
-              fontWeight: 800,
-              color: '#12345A',
-              padding: '0.2rem 0.5rem 0.4rem 0.5rem',
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-              borderBottom: '1px solid #F1F5F9',
-              marginBottom: '0.35rem'
-            }}>
-              {sec.category}
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-              {sec.items.map((item) => (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  end={item.path === '/dashboard' || item.path === '/home'}
-                  className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', overflow: 'hidden' }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: '18px', flexShrink: 0 }}>
-                      {item.icon}
-                    </span>
-                    <span style={{ fontSize: '0.8rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
-                  </div>
-                </NavLink>
-              ))}
-            </div>
-          </div>
-        ))}
-      </nav>
-
-      {/* Bottom Profile Strip */}
-      <div style={{ padding: '0 1rem', marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingTop: '0.85rem', borderTop: '1px solid #DCE2E8' }}>
-        <NavLink
-          to="/profile"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.65rem',
-            padding: '0.5rem',
-            borderRadius: '6px',
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
-            textDecoration: 'none'
-          }}
-        >
-          {profileImage ? (
-            <img
-              src={profileImage}
-              alt="Farmer Profile"
-              style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }}
-            />
-          ) : (
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '50%',
-                background: '#12345A',
-                color: '#FFFFFF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '0.8rem',
-                fontWeight: 800
-              }}
-            >
-              {getUserInitials()}
-            </div>
-          )}
-          <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#172B45', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {user?.fullName || 'Registered Farmer'}
-            </span>
-            <span style={{ fontSize: '0.68rem', color: '#64748B' }}>
-              {user?.district ? `${user.district}, ${user.state}` : 'Farmer Citizen Account'}
-            </span>
-          </div>
-        </NavLink>
-      </div>
-    </aside>
-  );
+  const { user, getUserInitials } = useAuth();
+  const { language } = useLanguage();
+  const location = useLocation();
+  const currentNames = names[language];
+  const activeSection = Math.max(0, destinations.findIndex(items => items.some(item => location.pathname === item.path.split('?')[0])));
+  const [expandedSection, setExpandedSection] = useState(activeSection);
+  useEffect(() => setExpandedSection(activeSection), [activeSection]);
+  const isItemActive = (path: string, exact = false) => {
+    const [pathname, query] = path.split('?');
+    if (location.pathname !== pathname) return false;
+    if (query) return location.search.slice(1) === query;
+    return exact ? location.search.length === 0 : true;
+  };
+  return <aside className="bf-sidebar" aria-label={currentNames[0][0]}>
+    <div className="bf-sidebar-intro"><span className="bf-sidebar-eyebrow">{language === 'hi' ? 'किसान कार्यक्षेत्र' : language === 'bn' ? 'কৃষক কর্মক্ষেত্র' : 'FARMER WORKSPACE'}</span><div className="bf-sidebar-season">{language === 'hi' ? 'आपका अगला कदम यहीं से।' : language === 'bn' ? 'আপনার পরের পদক্ষেপ এখানেই।' : 'Your next move starts here.'}</div>{user?.district && <div className="bf-sidebar-location">{user.district}{user.state ? ` · ${user.state}` : ''}</div>}</div>
+    <nav className="bf-sidebar-nav" aria-label={currentNames[0][0]}>{destinations.map((items, sectionIndex) => <section className={`bf-nav-section${expandedSection === sectionIndex ? ' is-expanded' : ' is-collapsed'}`} key={sectionIndex}><h2><button type="button" className="bf-nav-section-toggle" aria-expanded={expandedSection === sectionIndex} onClick={() => setExpandedSection(expandedSection === sectionIndex ? -1 : sectionIndex)}>{currentNames[sectionIndex][0]}<ChevronDown size={13} aria-hidden="true"/></button></h2>{expandedSection === sectionIndex && items.map((item, itemIndex) => {
+      const active = isItemActive(item.path, item.exact);
+      const [to, query] = item.path.split('?');
+      return <Link key={item.path} to={query ? { pathname: to, search: `?${query}` } : to} className={`bf-nav-item${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}><span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span><span>{currentNames[sectionIndex][itemIndex + 1]}</span>{active && <ChevronRight className="bf-nav-current" size={14} aria-hidden="true"/>}</Link>;
+    })}</section>)}</nav>
+    <Link className="bf-sidebar-profile" to="/profile"><span className="bf-sidebar-avatar">{getUserInitials()}</span><span className="bf-sidebar-profile-copy"><strong>{user?.fullName || (language === 'hi' ? 'अपनी प्रोफ़ाइल पूरी करें' : language === 'bn' ? 'প্রোফাইল সম্পূর্ণ করুন' : 'Complete your profile')}</strong><small>{language === 'hi' ? 'प्रोफ़ाइल और सेटिंग' : language === 'bn' ? 'প্রোফাইল ও সেটিংস' : 'Profile & settings'}</small></span><ArrowUpRight size={15} aria-hidden="true"/></Link>
+  </aside>;
 };

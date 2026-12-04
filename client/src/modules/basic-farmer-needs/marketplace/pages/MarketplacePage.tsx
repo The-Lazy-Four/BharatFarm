@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '@core/ui/Card';
+import { useNavigate } from 'react-router-dom';
 import { ProductGrid } from '../components/ProductGrid';
 import { SearchBar } from '../components/SearchBar';
 import { FilterPanel } from '../components/FilterPanel';
@@ -10,12 +11,15 @@ import { EmptyState } from '@core/ui/EmptyState';
 import { Button } from '@core/ui/Button';
 import { FEATURE_IMAGES } from '@core/constants/featureImages';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useIsMobile } from '../../../../hooks/useIsMobile';
 
 export const MarketplacePage: React.FC = () => {
  const { listings, isLoading, error } = useMarketplace();
  const [search, setSearch] = useState('');
  const [category, setCategory] = useState('all');
  const { t } = useLanguage();
+ const navigate = useNavigate();
+ const isMobile = useIsMobile();
 
  const filtered = listings.filter(item => {
  const q = search.toLowerCase();
@@ -27,6 +31,34 @@ export const MarketplacePage: React.FC = () => {
  const matchesCat = category === 'all' || item.category === category;
  return matchesSearch && matchesCat;
  });
+
+ if (!isMobile) {
+ return (
+  <div className="bf-marketplace">
+   <header className="bf-market-hero">
+    <img src={FEATURE_IMAGES.marketplace.url} alt="Fresh produce at a local agricultural market" />
+    <div className="bf-market-hero-shade" />
+    <div className="bf-market-hero-copy">
+     <span className="bf-market-kicker">{t('marketplace.directTradeEcosystem')}</span>
+     <h1>{t('basicNeeds.marketplaceTitle')}</h1>
+     <p>Discover produce and farm inputs listed by sellers. Review each listing’s price, quantity and location before you connect.</p>
+     <div className="bf-market-actions"><Link className="bf-market-cta" to="/marketplace/new">＋ {t('marketplace.listProduce')}</Link><button className="bf-market-text-link" onClick={() => navigate('/sih/smart-mandi')}>Compare with live mandi prices <span>↗</span></button></div>
+    </div>
+    <span className="bf-market-image-credit">LOCAL TRADE · BHARATFARM</span>
+   </header>
+   <div className="bf-market-intro"><div><span className="bf-editorial-kicker">THE FARM GATE MARKET</span><h2>Trade with more clarity.</h2></div><p>Listings are provided by sellers. Confirm quality, delivery and final terms directly before purchase.</p></div>
+   <section className="bf-market-categories" aria-label="Browse listing categories">
+    {(['crops','seeds','fertilizers','equipment'] as const).map((cat, i) => <button key={cat} className={`bf-market-category${category === cat ? ' is-active' : ''}`} onClick={() => setCategory(category === cat ? 'all' : cat)}><span>0{i + 1}</span><strong>{cat}</strong><i>↗</i></button>)}
+   </section>
+   <section className="bf-market-catalog">
+    <div className="bf-market-catalog-head"><div><span className="bf-editorial-kicker">BROWSE THE EXCHANGE</span><h2>Current listings <span>{listings.length.toString().padStart(2, '0')}</span></h2></div><Link to="/marketplace/new">List an item <span>＋</span></Link></div>
+    <div className="bf-market-filter"><div className="bf-market-search"><span>⌕</span><SearchBar value={search} onChange={setSearch} /></div><FilterPanel selected={category} onSelect={setCategory} /></div>
+    {error && <div className="bf-market-error">Listings could not be reached right now. {error}</div>}
+    {isLoading ? <Spinner /> : filtered.length === 0 ? <div className="bf-market-empty"><span className="material-symbols-outlined">storefront</span><div><span className="bf-editorial-kicker">NO SELLER LISTINGS YET</span><h3>{t('marketplace.noListingsFound')}</h3><p>When sellers publish items, you’ll find their current price, quantity and location here.</p></div><Link to="/marketplace/new">Create the first listing <span>↗</span></Link></div> : <ProductGrid products={filtered} />}
+   </section>
+  </div>
+ );
+ }
 
  return (
  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', maxWidth: '1280px', margin: '0 auto' }}>
@@ -104,38 +136,8 @@ export const MarketplacePage: React.FC = () => {
  <div className="col-span-4" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
  <Card title={t('marketplace.benchmarkRatesTitle')} subtitle={t('marketplace.benchmarkRatesSub')} style={{ padding: '0.75rem' }}>
  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.35rem' }}>
- <div className="alert-success" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0.65rem' }}>
- <div>
- <h5 style={{ fontSize: '0.82rem', fontWeight: 700 }}>Wheat (Sharbati)</h5>
- <p style={{ fontSize: '0.7rem', opacity: 0.85 }}>Khanna Mandi • Punjab</p>
- </div>
- <div style={{ textAlign: 'right' }}>
- <strong style={{ fontSize: '0.9rem' }}>₹2,275 / qtl</strong>
- <span style={{ display: 'block', fontSize: '0.65rem', fontWeight: 700 }}>▲ +2.4%</span>
- </div>
- </div>
-
- <div className="alert-warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0.65rem' }}>
- <div>
- <h5 style={{ fontSize: '0.82rem', fontWeight: 700 }}>Paddy (Basmati 1121)</h5>
- <p style={{ fontSize: '0.7rem', opacity: 0.85 }}>Karnal Mandi • Haryana</p>
- </div>
- <div style={{ textAlign: 'right' }}>
- <strong style={{ fontSize: '0.9rem' }}>₹4,150 / qtl</strong>
- <span style={{ display: 'block', fontSize: '0.65rem', fontWeight: 700 }}>▲ +1.1%</span>
- </div>
- </div>
-
- <div className="alert-info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0.65rem' }}>
- <div>
- <h5 style={{ fontSize: '0.82rem', fontWeight: 700 }}>Mustard (Pusa 30)</h5>
- <p style={{ fontSize: '0.7rem', opacity: 0.85 }}>Alwar Mandi • Rajasthan</p>
- </div>
- <div style={{ textAlign: 'right' }}>
- <strong style={{ fontSize: '0.9rem' }}>₹5,400 / qtl</strong>
- <span style={{ display: 'block', fontSize: '0.65rem', fontWeight: 700 }}>▲ +0.8%</span>
- </div>
- </div>
+ <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', lineHeight: 1.6 }}>Check current government market arrivals and modal prices before setting a listing price.</p>
+ <Button variant="secondary" onClick={() => navigate('/sih/smart-mandi')}>Open Live Mandi</Button>
  </div>
  </Card>
  </div>

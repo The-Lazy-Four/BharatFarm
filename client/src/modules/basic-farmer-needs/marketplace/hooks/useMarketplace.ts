@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ProductListing, CreateListingInput } from '../types/marketplace.types';
 import { MarketplaceApi, MarketplaceQueryParams } from '../services/marketplaceApi';
-import { MOCK_PRODUCT_LISTINGS } from '../mock/marketplace.mock';
 
 export const useMarketplace = (initialParams?: MarketplaceQueryParams) => {
   const [listings, setListings] = useState<ProductListing[]>([]);
@@ -15,8 +14,8 @@ export const useMarketplace = (initialParams?: MarketplaceQueryParams) => {
       setListings(data);
       setError(null);
     } catch (err: any) {
-      setListings(MOCK_PRODUCT_LISTINGS);
-      setError(err?.message || 'Could not reach the server, showing offline listings.');
+      setListings([]);
+      setError(err?.message || 'Could not reach the server.');
     } finally {
       setIsLoading(false);
     }
@@ -77,15 +76,12 @@ export const useProductListing = (id: string | undefined) => {
     setIsLoading(true);
     MarketplaceApi.getListingById(id)
       .then(data => {
-        setProduct(data ?? MOCK_PRODUCT_LISTINGS.find(item => item.id === id) ?? null);
+        setProduct(data ?? null);
         setError(null);
       })
       .catch(err => {
-        const fallback = MOCK_PRODUCT_LISTINGS.find(item => item.id === id);
-        setProduct(fallback || null);
-        if (!fallback) {
-          setError(err?.message || 'Failed to load listing');
-        }
+        setProduct(null);
+        setError(err?.message || 'Failed to load listing');
       })
       .finally(() => setIsLoading(false));
   }, [id]);

@@ -23,6 +23,7 @@ import {
   MasterDashboardPage,
   ScannerPage,
   MarketplacePage, CreateListingPage, ProductPage,
+  GroupBuyingPage,
   SchemesPage, SchemeDetailsPage,
   FarmRecordsPage,
   FarmCalculatorPage,
@@ -38,6 +39,7 @@ import { SharedPoolsPage } from '../modules/farmer-pooling/pages/SharedPoolsPage
 import { CreateTransportPoolPage } from '../modules/farmer-pooling/pages/CreateTransportPoolPage.js';
 import { TransportPoolDetailPage } from '../modules/farmer-pooling/pages/TransportPoolDetailPage.js';
 import { MarketDetailsPage } from '../modules/sih/smart-mandi/pages/MarketDetailsPage.js';
+import { GroupDetailsPage } from '../modules/basic-farmer-needs/group-buying/pages/GroupDetailsPage.js';
 
 /**
  * ProtectedRoute component — Redirects unauthenticated users to /login
@@ -72,8 +74,11 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   }
 
   if (!isAuthenticated) {
+    try { sessionStorage.setItem('bf_auth_return_to', `${location.pathname}${location.search}${location.hash}`); } catch { /* session storage is optional */ }
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
+
+  try { sessionStorage.removeItem('bf_auth_return_to'); } catch { /* session storage is optional */ }
 
   return <>{children}</>;
 };
@@ -83,13 +88,18 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
  */
 const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
 
   if (isLoading) {
     return null;
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/home" replace />;
+    const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from;
+    let storedDestination = '';
+    try { storedDestination = sessionStorage.getItem('bf_auth_return_to') || ''; } catch { /* session storage is optional */ }
+    const destination = from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : storedDestination || '/dashboard';
+    return <Navigate to={destination} replace />;
   }
 
   return <>{children}</>;
@@ -310,10 +320,21 @@ export const AppRouter: React.FC = () => {
           </ProtectedRoute>
         }
       />
-      {/* Redirect old /weather and /groupbuying to SIH modules */}
+      {/* Legacy weather URL */}
       <Route path="/weather" element={<Navigate to="/sih/climate-risk" replace />} />
-      <Route path="/groupbuying" element={<Navigate to="/sih/aggregation" replace />} />
-      <Route path="/groupbuying/:id" element={<Navigate to="/sih/aggregation" replace />} />
+      <Route
+        path="/groupbuying/*"
+        element={
+          <ProtectedRoute>
+            <AppLayout>
+              <Routes>
+                <Route path="" element={<GroupBuyingPage />} />
+                <Route path=":id" element={<GroupDetailsPage />} />
+              </Routes>
+            </AppLayout>
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/schemes/*"
         element={

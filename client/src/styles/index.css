@@ -5,7 +5,6 @@
    ============================================================ */
 
 /* ── BharatFarm type system: Manrope + Bengali/Devanagari Noto Sans ── */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
 @import './mobile-tokens.css';
 
 .material-symbols-outlined {

@@ -28,12 +28,12 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--app-bg)' }}>
+    <div className="bf-desktop-shell">
       <Header />
-      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+      <div className="bf-shell-body">
         <Sidebar />
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 'calc(100vh - 120px)' }}>
-          <main id="main-content" className="app-main" style={{ flex: 1, overflowY: 'auto' }}>
+        <div className="bf-shell-main-column">
+          <main id="main-content" className="app-main bf-feature-content">
             {children}
           </main>
           <InstitutionalFooter />

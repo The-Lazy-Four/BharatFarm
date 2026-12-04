@@ -54,7 +54,7 @@ export const GroupBuyingPage: React.FC = () => {
  };
 
  return (
- <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1280px', margin: '0 auto' }}>
+ <div className="bf-groupbuying" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1280px', margin: '0 auto' }}>
  {/* Header Banner */}
  <div className="page-header-banner">
  <div>
@@ -63,7 +63,7 @@ export const GroupBuyingPage: React.FC = () => {
  {t('groupBuying.pageTitle')}
  </h1>
  <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.9rem', marginTop: '0.2rem' }}>
- {t('groupBuying.pageSub')}
+ Review available group listings and their terms before joining.
  </p>
  </div>
  </div>
@@ -105,28 +105,28 @@ export const GroupBuyingPage: React.FC = () => {
  </div>
 
  {/* Overview Stat Cards matching Stitch */}
- <div className="grid-dashboard">
+ <div className="grid-dashboard bf-group-stats">
  <div className="col-span-4">
  <Card variant="surface2">
  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 750, letterSpacing: '0.04em' }}>{t('groupBuying.totalActiveGroups')}</span>
- <h3 style={{ fontSize: '1.65rem', fontWeight: 850, color: 'var(--text-primary)', margin: '0.15rem 0' }}>{t('groupBuying.poolsCount', { count: 24 })}</h3>
- <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: 0 }}>{t('groupBuying.poolsActiveSub')}</p>
+ <h3 style={{ fontSize: '1.65rem', fontWeight: 850, color: 'var(--text-primary)', margin: '0.15rem 0' }}>{t('groupBuying.poolsCount', { count: pools.length })}</h3>
+ <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: 0 }}>Groups returned by the buying service</p>
  </Card>
  </div>
 
  <div className="col-span-4">
  <Card variant="surface2">
- <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 750, letterSpacing: '0.04em' }}>{t('groupBuying.nearbyOpp')}</span>
- <h3 style={{ fontSize: '1.65rem', fontWeight: 850, color: 'var(--text-primary)', margin: '0.15rem 0' }}>{t('groupBuying.nearbyCount', { count: 8 })}</h3>
- <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: 0 }}>{t('groupBuying.nearbySub')}</p>
+ <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 750, letterSpacing: '0.04em' }}>AVAILABLE GROUPS</span>
+ <h3 style={{ fontSize: '1.65rem', fontWeight: 850, color: 'var(--text-primary)', margin: '0.15rem 0' }}>{pools.length}</h3>
+ <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: 0 }}>Returned by the buying service</p>
  </Card>
  </div>
 
  <div className="col-span-4">
  <Card variant="surface2">
- <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 750, letterSpacing: '0.04em' }}>{t('groupBuying.estSavingsTitle')}</span>
- <h3 style={{ fontSize: '1.65rem', fontWeight: 850, color: 'var(--signal-lime)', margin: '0.15rem 0' }}>{t('groupBuying.estSavingsVal')}</h3>
- <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: 0 }}>{t('groupBuying.estSavingsSub')}</p>
+ <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 750, letterSpacing: '0.04em' }}>Available categories</span>
+ <h3 style={{ fontSize: '1.65rem', fontWeight: 850, color: 'var(--signal-lime)', margin: '0.15rem 0' }}>{CATEGORIES.length - 1}</h3>
+ <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: 0 }}>Fertilizer, seeds and machinery</p>
  </Card>
  </div>
  </div>
@@ -135,25 +135,25 @@ export const GroupBuyingPage: React.FC = () => {
  <>
  {/* Featured Input Image Card */}
  <div className="mobile-grid-2">
- <div className="card-feature-backed" style={{ minHeight: '110px' }}>
+ <button type="button" onClick={() => setCategory('fertilizer')} className="card-feature-backed" style={{ minHeight: '110px', textAlign: 'left', cursor: 'pointer', border: 0 }}>
  <img src={FEATURE_IMAGES.groupbuying.url} alt="Bulk Fertilizer" className="card-feature-bg" />
  <div className="card-feature-overlay" />
  <div className="card-feature-content">
- <span className="badge badge-success">{t('groupBuying.bulkSubsidy')}</span>
- <h4 className="text-embossed" style={{ fontSize: '1rem', fontWeight: 850, marginTop: '0.2rem' }}>{t('groupBuying.dapNpkTitle')}</h4>
- <p style={{ fontSize: '0.72rem', color: '#FFFFFF', textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}>{t('groupBuying.dapNpkDesc')}</p>
+ <span className="badge badge-success">Group order</span>
+ <h4 className="text-embossed" style={{ fontSize: '1rem', fontWeight: 850, marginTop: '0.2rem' }}>Fertilizer groups</h4>
+ <p style={{ fontSize: '0.72rem', color: '#FFFFFF', textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}>Filter the current service listings.</p>
  </div>
- </div>
+ </button>
 
- <div className="card-feature-backed" style={{ minHeight: '110px' }}>
+ <button type="button" onClick={() => setCategory('seeds')} className="card-feature-backed" style={{ minHeight: '110px', textAlign: 'left', cursor: 'pointer', border: 0 }}>
  <img src={FEATURE_IMAGES.marketplace.url} alt="Hybrid Seeds" className="card-feature-bg" />
  <div className="card-feature-overlay" />
  <div className="card-feature-content">
- <span className="badge badge-primary">{t('groupBuying.certifiedQuality')}</span>
- <h4 className="text-embossed" style={{ fontSize: '1rem', fontWeight: 850, marginTop: '0.2rem' }}>{t('groupBuying.hybridSeedTitle')}</h4>
- <p style={{ fontSize: '0.72rem', color: '#FFFFFF', textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}>{t('groupBuying.hybridSeedDesc')}</p>
+ <span className="badge badge-primary">Seed groups</span>
+ <h4 className="text-embossed" style={{ fontSize: '1rem', fontWeight: 850, marginTop: '0.2rem' }}>Seed groups</h4>
+ <p style={{ fontSize: '0.72rem', color: '#FFFFFF', textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}>Filter the current service listings.</p>
  </div>
- </div>
+ </button>
  </div>
 
  {/* Main Content Layout Grid */}

@@ -14,18 +14,19 @@ const DataSaverContext = createContext<DataSaverContextType>({
 
 export const DataSaverProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [dataSaverMode, setDataSaverState] = useState<boolean>(() => {
-    const saved = localStorage.getItem('bharatfarm_datasaver_mode');
-    return saved ? JSON.parse(saved) : false;
+    try { return localStorage.getItem('bharatfarm_datasaver_mode') === 'true'; } catch { return false; }
   });
 
   const setDataSaverMode = (enabled: boolean) => {
     setDataSaverState(enabled);
-    localStorage.setItem('bharatfarm_datasaver_mode', JSON.stringify(enabled));
+    try { localStorage.setItem('bharatfarm_datasaver_mode', JSON.stringify(enabled)); } catch { /* storage is optional */ }
   };
 
-  const toggleDataSaverMode = () => {
-    setDataSaverMode(!dataSaverMode);
-  };
+  const toggleDataSaverMode = () => setDataSaverMode(!dataSaverMode);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-data-saver', dataSaverMode ? 'on' : 'off');
+  }, [dataSaverMode]);
 
   return (
     <DataSaverContext.Provider value={{ dataSaverMode, toggleDataSaverMode, setDataSaverMode }}>

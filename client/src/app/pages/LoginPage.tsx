@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -11,11 +11,7 @@ export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const navigate = useNavigate();
-
-  if (isMobile) {
-    return <MobileAuthPage mode="login" />;
-  }
-
+  const location = useLocation();
 
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -23,6 +19,8 @@ export const LoginPage: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  if (isMobile) return <MobileAuthPage mode="login" />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +42,10 @@ export const LoginPage: React.FC = () => {
       const loginEmail = input.includes('@') ? input : `${input.replace(/\D/g, '')}@bharatfarm.org`;
       const res = await login(loginEmail, password);
       if (res.success) {
-        navigate('/home', { replace: true });
+        const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from;
+        let storedDestination = '';
+        try { storedDestination = sessionStorage.getItem('bf_auth_return_to') || ''; sessionStorage.removeItem('bf_auth_return_to'); } catch { /* session storage is optional */ }
+        navigate(from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : storedDestination || '/dashboard', { replace: true });
       } else {
         const code = res.error?.code;
         if (code === 'INVALID_CREDENTIALS') {

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, MapPin, Plus, Search, Truck, RefreshCw } from 'lucide-react';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { FarmerPoolingService, TransportPoolDto } from '../farmerPooling.service.js';
+import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
 
 const getId = (pool: TransportPoolDto) => pool.pool_id || pool.id || '';
 const getCrop = (pool: TransportPoolDto) => pool.commodity || pool.crop_name || 'Crop';
@@ -63,8 +64,8 @@ export const SharedPoolsPage: React.FC = () => {
   };
 
   return (
-    <div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 92 }}>
-      <header style={{ position: 'relative', minHeight: 212, overflow: 'hidden', color: '#fff', background: '#153C2B' }}>
+    <DesktopPageFrame className="bf-transport-shell"><div className="bf-mobile-shell bf-transport-page" style={{ minHeight: '100vh', paddingBottom: 92 }}>
+      <header className="bf-transport-hero" style={{ position: 'relative', minHeight: 212, overflow: 'hidden', color: '#fff', background: '#153C2B' }}>
         <img src="/assets/images/unsplash/transport-truck.jpg" alt="Produce truck travelling along a rural road" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: .56 }} />
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(13,43,29,.94), rgba(13,43,29,.3))' }} />
         <div style={{ position: 'relative', padding: '26px 18px 20px' }}>
@@ -125,6 +126,6 @@ export const SharedPoolsPage: React.FC = () => {
         })}
       </main>
       <MobileBottomNav />
-    </div>
+    </div></DesktopPageFrame>
   );
 };

@@ -5,6 +5,7 @@ import { MobilePageHeader, MobileStatusChip } from '../../../components/mobile/u
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { CropListingDto, FarmerPoolingService, TransportPoolDetailDto } from '../farmerPooling.service.js';
 import { useAuth } from '../../../context/AuthContext.js';
+import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
 
 export const TransportPoolDetailPage: React.FC = () => {
   const { poolId = '' } = useParams<{ poolId: string }>();
@@ -95,9 +96,9 @@ export const TransportPoolDetailPage: React.FC = () => {
     catch { setError('Could not copy the Pool ID on this device.'); }
   };
 
-  return <div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 90 }}>
+  return <DesktopPageFrame className="bf-transport-shell"><div className="bf-mobile-shell bf-transport-page" style={{ minHeight: '100vh', paddingBottom: 90 }}>
     <MobilePageHeader title="Transport pool" subtitle="Pool details" backTo="/farmer-pooling/pools" />
-    <main style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 15 }}>
+    <main className="bf-transport-detail-layout" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 15 }}>
       <img src="/assets/images/unsplash/transport-truck.jpg" alt="Produce truck on a rural road" style={{ width: '100%', height: 145, objectFit: 'cover', borderRadius: 18 }} />
       {loading && <div className="bf-mobile-card">Loading pool details…</div>}
       {error && <div role="alert" className="bf-mobile-card" style={{ color: '#A33D35' }}>{error}</div>}
@@ -134,5 +135,5 @@ export const TransportPoolDetailPage: React.FC = () => {
       {!loading && !pool && !error && <div className="bf-mobile-card">Pool not found.</div>}
       <button type="button" className="bf-mobile-btn-secondary" onClick={() => navigate('/farmer-pooling/pools')}><Package size={17} /> All transport pools</button>
     </main><MobileBottomNav />
-  </div>;
+  </div></DesktopPageFrame>;
 };

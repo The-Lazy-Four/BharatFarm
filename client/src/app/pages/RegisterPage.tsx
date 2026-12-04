@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -16,11 +16,7 @@ export const RegisterPage: React.FC = () => {
   const { register } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const navigate = useNavigate();
-
-  if (isMobile) {
-    return <MobileAuthPage mode="register" />;
-  }
-
+  const location = useLocation();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -33,6 +29,8 @@ export const RegisterPage: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  if (isMobile) return <MobileAuthPage mode="register" />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,7 +67,10 @@ export const RegisterPage: React.FC = () => {
       });
 
       if (res.success) {
-        navigate('/home', { replace: true });
+        const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from;
+        let storedDestination = '';
+        try { storedDestination = sessionStorage.getItem('bf_auth_return_to') || ''; sessionStorage.removeItem('bf_auth_return_to'); } catch { /* session storage is optional */ }
+        navigate(from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : storedDestination || '/dashboard', { replace: true });
       } else {
         const code = res.error?.code;
         if (code === 'DUPLICATE_EMAIL') {
