@@ -1,139 +1,255 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Check, Copy, MapPin, Package, Truck } from 'lucide-react';
-import { MobilePageHeader, MobileStatusChip } from '../../../components/mobile/ui/MobilePrimitives.js';
+import { Check, Copy, MapPin, Truck, Users, Clock } from 'lucide-react';
+import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives.js';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
-import { CropListingDto, FarmerPoolingService, TransportPoolDetailDto } from '../farmerPooling.service.js';
-import { useAuth } from '../../../context/AuthContext.js';
-import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
+import { FarmerPoolingService, TransportPoolDetailDto } from '../farmerPooling.service.js';
+import { usePoolRealtime } from '../hooks/usePoolRealtime.js';
+
+const TIMELINE_STEPS = [
+  { key: 'created', label: 'Created' },
+  { key: 'confirmed', label: 'Driver accepted' },
+  { key: 'open_for_joining', label: 'Open for joining' },
+  { key: 'full', label: 'Full' },
+  { key: 'in_transit', label: 'In transit' },
+  { key: 'completed', label: 'Delivered' },
+];
 
 export const TransportPoolDetailPage: React.FC = () => {
-  const { poolId = '' } = useParams<{ poolId: string }>();
+  const { id = '' } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [detail, setDetail] = useState<TransportPoolDetailDto | null>(null);
-  const [listings, setListings] = useState<CropListingDto[]>([]);
-  const [joinSelectionOpen, setJoinSelectionOpen] = useState(false);
-  const [selectedListing, setSelectedListing] = useState('');
-  const [quantityKg, setQuantityKg] = useState('');
-  const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [joining, setJoining] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [booking, setBooking] = useState(false);
-  const [selectedQuotationId, setSelectedQuotationId] = useState('');
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [copied, setCopied] = useState(false);
 
-  const load = useCallback(async () => {
+  const loadDetail = useCallback(async () => {
+    if (!id) return;
     setLoading(true);
     setError('');
-    try { setDetail(await FarmerPoolingService.getPool(poolId)); }
-    catch (err: any) { setError(err?.message || 'Pool details are unavailable.'); }
-    finally { setLoading(false); }
-  }, [poolId]);
-  useEffect(() => { void load(); }, [load]);
-
-  const pool = detail?.pool;
-  const total = Number(pool?.target_quantity_kg ?? pool?.total_required_capacity ?? 0);
-  const filled = Number(pool?.current_quantity_kg ?? 0);
-  const remaining = Math.max(0, total - filled);
-  const chosen = useMemo(() => listings.find((listing) => (listing.listing_id || listing.id) === selectedListing), [listings, selectedListing]);
-  const chosenAvailable = Number(chosen?.remaining_quantity_kg ?? chosen?.quantity_kg ?? chosen?.available_quantity_kg ?? 0);
-
-  const showJoin = async () => {
-    setError('');
     try {
-      const available = (await FarmerPoolingService.getMyListings()).filter((listing) => (listing.status || listing.listing_status || 'AVAILABLE') === 'AVAILABLE');
-      setJoinSelectionOpen(true);
-      setListings(available);
-      if (available.length) {
-        setSelectedListing(available[0].listing_id || available[0].id || '');
-        setQuantityKg(String(Math.min(remaining, Number(available[0].remaining_quantity_kg ?? available[0].quantity_kg ?? available[0].available_quantity_kg ?? 0))));
-      }
-    } catch (err: any) { setError(err?.message || 'Could not load available crop listings.'); }
-  };
-
-  const submitJoin = async () => {
-    const qty = Number(quantityKg);
-    if (!selectedListing || !Number.isFinite(qty) || qty <= 0 || qty > chosenAvailable || qty > remaining) {
-      setError('Enter a quantity within your listing amount and the pool’s available capacity.');
-      return;
+      const data = await FarmerPoolingService.getPool(id);
+      setDetail(data);
+    } catch (err: any) {
+      setError(err?.message || 'Could not load transport pool.');
+    } finally {
+      setLoading(false);
     }
-    setJoining(true); setError(''); setSuccess('');
-    try {
-      await FarmerPoolingService.joinPool(poolId, selectedListing, qty);
-      setSuccess('Your crop listing has joined this pool.');
-      setListings([]);
-      await load();
-    } catch (err: any) { setError(err?.message || 'Could not join this pool.'); }
-    finally { setJoining(false); }
+  }, [id]);
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
+
+  const handleRtUpdate = useCallback(
+    (updated: any) => {
+      const updatedId = updated?.pool_id || updated?.id;
+      if (updatedId && updatedId === id) {
+        setDetail((prev) => (prev ? { ...prev, pool: { ...prev.pool, ...updated } } : prev));
+      }
+    },
+    [id]
+  );
+
+  const realtimeStatus = usePoolRealtime({
+    enabled: Boolean(id),
+    onInsert: handleRtUpdate,
+    onUpdate: handleRtUpdate,
+    onReconnect: loadDetail,
+  });
+
+  if (loading) {
+    return (
+      <div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 96 }}>
+        <MobilePageHeader title="Transport pool" backTo="/farmer-pooling/pools" />
+        <main style={{ maxWidth: 720, margin: '0 auto', padding: 16 }}>
+          <div className="bf-mobile-card" style={{ padding: 28, textAlign: 'center', color: '#59685F' }}>
+            Loading pool details…
+          </div>
+        </main>
+        <MobileBottomNav />
+      </div>
+    );
+  }
+
+  if (error || !detail?.pool) {
+    return (
+      <div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 96 }}>
+        <MobilePageHeader title="Transport pool" backTo="/farmer-pooling/pools" />
+        <main style={{ maxWidth: 720, margin: '0 auto', padding: 16, display: 'grid', gap: 12 }}>
+          <div role="alert" className="bf-mobile-card" style={{ color: '#A33D35' }}>
+            {error || 'Pool not found'}
+          </div>
+          <button type="button" className="bf-mobile-btn-secondary" onClick={() => void loadDetail()}>
+            Retry
+          </button>
+        </main>
+        <MobileBottomNav />
+      </div>
+    );
+  }
+
+  const p: any = detail.pool;
+  const bulkId: string = p.bulk_id || '';
+  const isLegacy = !bulkId;
+  const status = String(p.status || p.pool_status || 'awaiting_driver').toLowerCase();
+  const totalKg = Number(p.total_required_capacity ?? p.target_quantity_kg ?? 0);
+  const remainingKg = Number(p.available_capacity ?? Math.max(0, totalKg - Number(p.current_quantity_kg ?? 0)));
+  const bookedKg = Math.max(0, totalKg - remainingKg);
+  const mandiName = p.target_mandi || p.destination_mandi || p.origin_location?.mandi || 'Mandi not set';
+  const estCostInr = Number(p.estimated_cost_inr || Math.max(1200, totalKg * 2));
+  const estPerKg = totalKg > 0 ? Number((estCostInr / totalKg).toFixed(2)) : 2;
+  const exampleAdvance = Math.round(500 * estPerKg * 0.25);
+
+  const copyBulkId = () => {
+    if (!bulkId) return;
+    void navigator.clipboard?.writeText(bulkId);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   };
 
-  const confirmPool = async () => {
-    setConfirming(true); setError(''); setSuccess('');
-    try {
-      await FarmerPoolingService.confirmPool(poolId);
-      setSuccess('Pool confirmed. Transporters can now submit quotations.');
-      await load();
-    } catch (err: any) { setError(err?.message || 'Could not confirm this pool.'); }
-    finally { setConfirming(false); }
-  };
+  const isJoinable = !isLegacy && status === 'open_for_joining' && remainingKg > 0;
+  let actionLabel = 'Join pool';
+  let actionDisabled = false;
+  if (isLegacy) {
+    actionLabel = 'Legacy pool - cannot be joined';
+    actionDisabled = true;
+  } else if (status === 'awaiting_driver') {
+    actionLabel = 'Waiting for a driver to accept';
+    actionDisabled = true;
+  } else if (status === 'full' || remainingKg <= 0) {
+    actionLabel = 'Pool is full';
+    actionDisabled = true;
+  } else if (status === 'cancelled' || status === 'rejected') {
+    actionLabel = 'Pool closed';
+    actionDisabled = true;
+  }
 
-  const bookSelectedTransporter = async () => {
-    if (!selectedQuotationId) return;
-    setBooking(true); setError(''); setSuccess('');
-    try {
-      await FarmerPoolingService.bookTransporter(poolId, selectedQuotationId, total || 5000);
-      setSuccess('Transporter booking confirmed.');
-      await load();
-    } catch (err: any) { setError(err?.message || 'Could not book this transporter.'); }
-    finally { setBooking(false); }
-  };
+  return (
+    <div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 110 }}>
+      <MobilePageHeader title={bulkId || 'Legacy pool'} subtitle={p.commodity || p.crop_name || 'Crop'} backTo="/farmer-pooling/pools" />
 
-  const copyId = async () => {
-    try { await navigator.clipboard.writeText(poolId); setCopied(true); window.setTimeout(() => setCopied(false), 1800); }
-    catch { setError('Could not copy the Pool ID on this device.'); }
-  };
-
-  return <DesktopPageFrame className="bf-transport-shell"><div className="bf-mobile-shell bf-transport-page" style={{ minHeight: '100vh', paddingBottom: 90 }}>
-    <MobilePageHeader title="Transport pool" subtitle="Pool details" backTo="/farmer-pooling/pools" />
-    <main className="bf-transport-detail-layout" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 15 }}>
-      <img src="/assets/images/unsplash/transport-truck.jpg" alt="Produce truck on a rural road" style={{ width: '100%', height: 145, objectFit: 'cover', borderRadius: 18 }} />
-      {loading && <div className="bf-mobile-card">Loading pool details…</div>}
-      {error && <div role="alert" className="bf-mobile-card" style={{ color: '#A33D35' }}>{error}</div>}
-      {success && <div role="status" className="bf-mobile-card" style={{ color: '#246B48' }}>{success}</div>}
-      {pool && <>
-        <section className="bf-mobile-card" style={{ display: 'grid', gap: 13 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}><div><div style={{ fontSize: 12, color: '#59685F', fontWeight: 800 }}>POOL ID</div><h1 style={{ margin: '4px 0 0', fontSize: 20, color: '#153C2B', overflowWrap: 'anywhere' }}>{poolId}</h1></div><button type="button" className="bf-mobile-btn-secondary" style={{ minHeight: 40, padding: '0 12px' }} onClick={() => void copyId()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy'}</button></div>
-          <MobileStatusChip label={pool.pool_status || 'OPEN'} tone={pool.pool_status === 'OPEN' ? 'success' : 'neutral'} icon={<Truck size={14} />} />
-          <h2 style={{ margin: 0, color: '#153C2B', fontSize: 22 }}>{pool.commodity || pool.crop_name || 'Shared crop load'}</h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#59685F' }}><MapPin size={17} /><span>Destination: <strong style={{ color: '#1B2A21' }}>{pool.target_mandi || pool.destination_mandi || 'Not specified'}</strong></span></div>
-          <div><div style={{ height: 8, borderRadius: 99, background: '#E7EFE4', overflow: 'hidden' }}><div style={{ height: '100%', width: `${total ? Math.min(100, (filled / total) * 100) : 0}%`, background: '#246B48' }} /></div><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 7, fontSize: 13, color: '#59685F' }}><span>{filled.toLocaleString()} kg joined</span><strong style={{ color: '#153C2B', textAlign: 'right' }}>{remaining.toLocaleString()} kg available</strong></div></div>
-          <p style={{ margin: 0, fontSize: 13, color: '#59685F' }}>Pickup route, vehicle type, and fare are shown after transporter confirmation and quotations.</p>
-          {pool.organizer_user_id === user?.id && pool.pool_status === 'OPEN' && <button type="button" className="bf-mobile-btn-primary" disabled={confirming} onClick={() => void confirmPool()}>{confirming ? 'Confirming…' : 'Confirm pool and request quotes'} <ArrowRight size={17} /></button>}
+      <main style={{ maxWidth: 720, margin: '0 auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {/* Header Summary */}
+        <section className="bf-mobile-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: 12, color: '#59685F', fontWeight: 700 }}>BULK ID</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
+              <strong style={{ fontSize: 18, color: '#153C2B' }}>{bulkId || 'Legacy pool (no Bulk ID)'}</strong>
+              {bulkId && (
+                <button type="button" onClick={copyBulkId} aria-label="Copy Bulk ID" style={{ border: '1px solid #DCE3D9', background: '#fff', borderRadius: 8, padding: '4px 8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+                  {copied ? <Check size={14} color="#246B48" /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
+                </button>
+              )}
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: realtimeStatus === 'live' ? '#246B48' : '#7A4C12' }}>
+              ● {realtimeStatus === 'live' ? 'Live' : realtimeStatus === 'reconnecting' ? 'Reconnecting…' : 'Offline'}
+            </span>
+            <span style={{ borderRadius: 999, background: '#E7EFE4', padding: '5px 10px', fontSize: 12, fontWeight: 800, color: '#246B48' }}>
+              {status}
+            </span>
+          </div>
         </section>
 
-        {pool.pool_status === 'OPEN' && remaining > 0 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 12 }}>
-          <h2 style={{ margin: 0, color: '#153C2B', fontSize: 19 }}>Join this pool</h2>
-          {!joinSelectionOpen ? <><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>Joining uses one of your available crop listings.</p><button type="button" className="bf-mobile-btn-primary" onClick={() => void showJoin()}>Choose a crop listing <ArrowRight size={17} /></button><button type="button" className="bf-mobile-btn-secondary" onClick={() => navigate('/farmer/listings')}>Create crop listing</button></> : listings.length === 0 ? <div style={{ display: 'grid', gap: 10 }}><p style={{ margin: 0 }}>No available listing was found. Create one before joining.</p><button type="button" className="bf-mobile-btn-secondary" onClick={() => navigate('/farmer/listings')}>Create crop listing</button></div> : <>
-              <label style={{ fontWeight: 700, fontSize: 14 }}>Available crop listing<select value={selectedListing} onChange={(event) => { setSelectedListing(event.target.value); const listing = listings.find((item) => (item.listing_id || item.id) === event.target.value); const qty = Number(listing?.remaining_quantity_kg ?? listing?.quantity_kg ?? listing?.available_quantity_kg ?? 0); setQuantityKg(String(Math.min(remaining, qty))); }} style={{ display: 'block', width: '100%', marginTop: 6, minHeight: 48, borderRadius: 12, border: '1px solid #DCE3D9', padding: '0 10px', background: '#fff' }}>{listings.map((listing) => <option key={listing.listing_id || listing.id} value={listing.listing_id || listing.id}>{listing.commodity || listing.crop_name} · {Number(listing.remaining_quantity_kg ?? listing.quantity_kg ?? listing.available_quantity_kg ?? 0).toLocaleString()} kg</option>)}</select></label>
-              <label style={{ fontWeight: 700, fontSize: 14 }}>Quantity to join (kg)<input type="number" min="1" max={Math.min(chosenAvailable, remaining)} value={quantityKg} onChange={(event) => setQuantityKg(event.target.value)} style={{ display: 'block', width: '100%', marginTop: 6, minHeight: 48, borderRadius: 12, border: '1px solid #DCE3D9', padding: '0 10px', boxSizing: 'border-box' }} /></label>
-              <button type="button" className="bf-mobile-btn-primary" disabled={joining} onClick={() => void submitJoin()}>{joining ? 'Joining…' : 'Join pool'} <ArrowRight size={17} /></button>
-            </>}
-        </section>}
-        {detail?.quotations?.length ? <section className="bf-mobile-card" style={{ display: 'grid', gap: 10 }}><h2 style={{ margin: 0, color: '#153C2B' }}>Transporter quotations</h2>{detail.quotations.map((quotation, index) => {
-          const quoteId = String(quotation.id || '');
-          const selectable = pool.pool_status === 'CONFIRMED' && quotation.quotation_status === 'SUBMITTED' && Boolean(quoteId);
-          return <label key={quoteId || index} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: 12, border: `1px solid ${selectedQuotationId === quoteId ? '#246B48' : '#DCE3D9'}`, borderRadius: 12, background: selectedQuotationId === quoteId ? '#E7EFE4' : '#FFFDF8' }}>
-            {selectable && <input type="radio" name="transport-quotation" checked={selectedQuotationId === quoteId} onChange={() => setSelectedQuotationId(quoteId)} />}
-            <span style={{ flex: 1 }}><strong style={{ color: '#153C2B' }}>Transporter {String(quotation.provider_id || '').slice(0, 8) || 'quote'}</strong><div style={{ marginTop: 4, fontSize: 13, color: '#59685F' }}>Vehicle {String(quotation.vehicle_id || 'details pending').slice(0, 12)}</div>{Boolean(quotation.estimated_pickup_date) && <div style={{ fontSize: 13, color: '#59685F' }}>Pickup {String(quotation.estimated_pickup_date)}</div>}</span>
-            <strong style={{ color: '#246B48', whiteSpace: 'nowrap' }}>₹{Number(quotation.total_fare_inr || 0).toLocaleString('en-IN')}</strong>
-          </label>;
-        })}{pool.pool_status === 'CONFIRMED' && pool.organizer_user_id === user?.id && <button type="button" className="bf-mobile-btn-primary" disabled={!selectedQuotationId || booking} onClick={() => void bookSelectedTransporter()}>{booking ? 'Booking…' : 'Choose this transporter'} <ArrowRight size={17} /></button>}</section> : pool.pool_status === 'CONFIRMED' ? <section className="bf-mobile-card"><h2 style={{ margin: '0 0 5px', color: '#153C2B', fontSize: 18 }}>Waiting for transporter quotations</h2><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>No submitted quotes are available yet. Refresh this page to check again.</p><button type="button" className="bf-mobile-btn-secondary" style={{ marginTop: 12 }} onClick={() => void load()}>Refresh quotations</button></section> : null}
-      </>}
-      {!loading && !pool && !error && <div className="bf-mobile-card">Pool not found.</div>}
-      <button type="button" className="bf-mobile-btn-secondary" onClick={() => navigate('/farmer-pooling/pools')}><Package size={17} /> All transport pools</button>
-    </main><MobileBottomNav />
-  </div></DesktopPageFrame>;
+        {/* Route Card */}
+        <section className="bf-mobile-card" style={{ display: 'grid', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, color: '#153C2B' }}>
+            <MapPin size={18} color="#246B48" /> Route
+          </div>
+          <div style={{ fontSize: 14, color: '#59685F' }}>
+            Destination Mandi: <strong style={{ color: '#1B2A21' }}>{mandiName}</strong>
+          </div>
+          {p.transport_date && (
+            <div style={{ fontSize: 14, color: '#59685F' }}>
+              Transport Date: <strong style={{ color: '#1B2A21' }}>{p.transport_date}</strong>
+            </div>
+          )}
+          {p.road_distance_km ? (
+            <div style={{ fontSize: 13, color: '#246B48', fontWeight: 600 }}>
+              {p.road_distance_km} km by road {p.road_duration_min ? `· ~${p.road_duration_min} min` : ''}
+            </div>
+          ) : (
+            <div style={{ fontSize: 13, color: '#59685F' }}>Distance: approx. straight-line pending road check</div>
+          )}
+        </section>
+
+        {/* Capacity Card */}
+        <section className="bf-mobile-card" style={{ display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong style={{ color: '#153C2B' }}>Capacity</strong>
+            <span style={{ fontSize: 13, color: '#59685F', display: 'flex', alignItems: 'center', gap: 4 }}>
+              <Users size={14} /> {detail.members?.length ?? 1} farmer(s) joined
+            </span>
+          </div>
+          <div style={{ height: 10, background: '#E7EFE4', borderRadius: 99, overflow: 'hidden' }}>
+            <div style={{ width: `${totalKg > 0 ? Math.min(100, Math.round((bookedKg / totalKg) * 100)) : 0}%`, height: '100%', background: '#246B48' }} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, fontSize: 13 }}>
+            <div><span style={{ color: '#59685F' }}>Total</span><br /><strong>{totalKg.toLocaleString()} kg</strong></div>
+            <div><span style={{ color: '#59685F' }}>Booked</span><br /><strong>{bookedKg.toLocaleString()} kg</strong></div>
+            <div><span style={{ color: '#59685F' }}>Remaining</span><br /><strong style={{ color: '#246B48' }}>{remainingKg.toLocaleString()} kg</strong></div>
+          </div>
+        </section>
+
+        {/* Estimated Cost Card */}
+        <section className="bf-mobile-card" style={{ display: 'grid', gap: 6 }}>
+          <strong style={{ color: '#153C2B' }}>Estimated Cost</strong>
+          <div style={{ fontSize: 14, color: '#1B2A21' }}>
+            <strong>₹{estPerKg}/kg</strong> (Estimated) · 25% advance on booking
+          </div>
+          <div style={{ fontSize: 13, color: '#59685F' }}>
+            Example: 500 kg = <strong>₹{exampleAdvance.toLocaleString()}</strong> Estimated advance now, balance payable later.
+          </div>
+        </section>
+
+        {/* Driver Card */}
+        <section className="bf-mobile-card" style={{ display: 'grid', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, color: '#153C2B' }}>
+            <Truck size={18} color="#246B48" /> Driver & Vehicle
+          </div>
+          {status === 'awaiting_driver' ? (
+            <div style={{ fontSize: 14, color: '#7A4C12' }}>Waiting for a nearby driver to accept.</div>
+          ) : (
+            <div style={{ fontSize: 14, color: '#1B2A21' }}>Driver assigned · Vehicle capacity {totalKg.toLocaleString()} kg</div>
+          )}
+        </section>
+
+        {/* Timeline */}
+        <section className="bf-mobile-card" style={{ display: 'grid', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, color: '#153C2B' }}>
+            <Clock size={16} color="#246B48" /> Pool Timeline
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {TIMELINE_STEPS.map((st) => {
+              const active = status === st.key;
+              return (
+                <span key={st.key} style={{ fontSize: 12, padding: '4px 10px', borderRadius: 999, background: active ? '#246B48' : '#F0EEE5', color: active ? '#fff' : '#59685F', fontWeight: active ? 700 : 500 }}>
+                  {st.label}
+                </span>
+              );
+            })}
+          </div>
+        </section>
+      </main>
+
+      {/* Sticky Bottom Action Bar */}
+      <div style={{ position: 'fixed', bottom: 64, left: 0, right: 0, padding: '10px 16px', background: 'rgba(255,253,248,0.96)', borderTop: '1px solid #DCE3D9' }}>
+        <div style={{ maxWidth: 720, margin: '0 auto' }}>
+          <button
+            type="button"
+            className="bf-mobile-btn-primary"
+            disabled={actionDisabled || !isJoinable}
+            style={{ width: '100%', opacity: isJoinable ? 1 : 0.65 }}
+            onClick={() => navigate(`/farmer-pooling/pools/${encodeURIComponent(id)}?join=1`)}
+          >
+            {actionLabel}
+          </button>
+        </div>
+      </div>
+
+      <MobileBottomNav />
+    </div>
+  );
 };
