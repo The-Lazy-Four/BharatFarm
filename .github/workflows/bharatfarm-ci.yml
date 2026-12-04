@@ -1,0 +1,50 @@
+name: BharatFarm CI (Node, Python ML/RL, Supabase)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  node-build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build --workspace=shared
+      - run: npm run build --workspace=server
+      - run: npm run build --workspace=client
+      - run: npx --workspace=server vitest run tests/transportPooling.test.ts
+
+  python-ml-rl-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: |
+          pip install -r optimizer/requirements.txt gymnasium stable-baselines3 matplotlib pyarrow
+          pip install "fastapi==0.115.6"
+      - name: Run Python Optimizer & RL tests
+        working-directory: optimizer
+        run: pytest test_optimizer.py tests/test_rl_and_optimizer.py
+
+  supabase-migration-replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start Supabase & replay migrations
+        run: |
+          supabase start
+          supabase db reset
+          supabase test db
