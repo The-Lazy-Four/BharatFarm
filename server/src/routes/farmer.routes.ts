@@ -146,17 +146,9 @@ router.post('/listings', asyncHandler(async (req: AuthenticatedRequest, res: Res
       grade: req.body.grade?.trim() || 'FAQ',
       available_quantity_kg: qtyKg,
       remaining_quantity_kg: qtyKg,
-      quantity_unit: req.body.quantityUnit || 'kg',
-      original_quantity: qtyKg,
-      harvest_date: req.body.harvestDate || availStart.toISOString().split('T')[0],
       pickup_window_start: availStart.toISOString(),
       pickup_window_end: availEnd.toISOString(),
-      pickup_location: req.body.pickupLocation || `${district.trim()}, ${state.trim()}`,
-      latitude: latitude ? Number(latitude) : null,
-      longitude: longitude ? Number(longitude) : null,
-      preferred_mandi: req.body.preferredMandi || null,
       farmgate_offer_per_kg: Number(expectedPricePerKg),
-      listing_notes: notes ?? null,
       status: 'ACTIVE',
     })
     .select()
