@@ -118,17 +118,36 @@ router.post('/listings', asyncHandler(async (req: AuthenticatedRequest, res: Res
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
-  // Validate farm ownership if farmId is provided
+  // Resolve and validate farm ownership server-side from farmer_farms
+  let resolvedFarmId: string | null = null;
   if (farmId) {
     const { data: farm, error: farmErr } = await db
       .from('farmer_farms')
-      .select('id')
-      .eq('id', farmId)
+      .select('farm_id')
+      .eq('farm_id', farmId)
       .eq('farmer_user_id', userId)
       .maybeSingle();
     if (farmErr || !farm) {
       return ApiResponse.error(res, 'Farm not found or not owned by you', 'NOT_FOUND', 404);
     }
+    resolvedFarmId = farm.farm_id;
+  } else {
+    const { data: farm, error: farmErr } = await db
+      .from('farmer_farms')
+      .select('farm_id')
+      .eq('farmer_user_id', userId)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (farmErr || !farm) {
+      return ApiResponse.error(
+        res,
+        'Farm setup is required before creating a crop listing. Please register a farm in your profile first.',
+        'FARM_REQUIRED',
+        400
+      );
+    }
+    resolvedFarmId = farm.farm_id;
   }
 
   const now = new Date();
@@ -140,7 +159,7 @@ router.post('/listings', asyncHandler(async (req: AuthenticatedRequest, res: Res
     .from('crop_listings')
     .insert({
       farmer_user_id: userId,
-      farm_id: farmId ?? null,
+      farm_id: resolvedFarmId,
       commodity: cropName.trim(),
       variety: req.body.variety?.trim() || 'Standard',
       grade: req.body.grade?.trim() || 'FAQ',
