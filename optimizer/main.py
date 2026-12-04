@@ -9,6 +9,12 @@ from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from ml.data_quality import validate_market_observations, DataQualityReport
 from ml.model_registry import DEFAULT_MODEL_REGISTRY
 from ml.price_forecasting import PriceForecastRequest, PriceForecastResponse, forecast_price_baseline
+from rl.inference import (
+    ARTIFACTS_DIR,
+    MarketRecommendationRequest,
+    MarketRecommendationResponse,
+    recommend_market,
+)
 
 app = FastAPI(title="BharatFarm OR-Tools Route Optimizer", version="2.0.0")
 ALGORITHM_VERSION = "ortools-vrp-v2.0.0"
@@ -96,7 +102,22 @@ def health():
 
 @app.get("/models/status", dependencies=[Depends(verify_internal_token)])
 def models_status():
-    return {k: v.model_dump() for k, v in DEFAULT_MODEL_REGISTRY.items()}
+    base = {k: v.model_dump() for k, v in DEFAULT_MODEL_REGISTRY.items()}
+    reg_file = ARTIFACTS_DIR / "registry.json"
+    if reg_file.exists():
+        import json
+        with open(reg_file, "r", encoding="utf-8") as f:
+            base["rl_artifacts"] = json.load(f)
+    return base
+
+
+@app.post(
+    "/recommendations/markets",
+    response_model=MarketRecommendationResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def recommendations_markets(req: MarketRecommendationRequest):
+    return recommend_market(req)
 
 
 @app.post("/data/validate", response_model=DataQualityReport, dependencies=[Depends(verify_internal_token)])

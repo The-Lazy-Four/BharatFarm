@@ -14,6 +14,7 @@ import farmerRoutes from './farmer.routes.js';
 import transporterRoutes from './transporter.routes.js';
 import poolsRoutes from './pools.routes.js';
 import salesRoutes from './sales.routes.js';
+import transportRoutes from './transport.routes.js';
 import { whatsappRoutes, callRoutes } from '../modules/sahayak/index.js';
 
 const aggregateRouter = Router();
@@ -32,6 +33,7 @@ aggregateRouter.use('/logistics', logisticsRoutes);
 aggregateRouter.use('/farmer', farmerRoutes);
 aggregateRouter.use('/transporter', transporterRoutes);
 aggregateRouter.use('/pools', poolsRoutes);
+aggregateRouter.use('/transport', transportRoutes);
 aggregateRouter.use('/sales', salesRoutes);
 aggregateRouter.use('/sahayak/whatsapp', whatsappRoutes);
 aggregateRouter.use('/sahayak/call', callRoutes);
