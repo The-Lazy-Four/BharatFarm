@@ -124,6 +124,19 @@ export const CreateTransportPoolPage: React.FC = () => {
           }} /><span><strong>{item.commodity || item.crop_name || 'Crop'}</strong><br /><small style={{ color: '#59685F' }}>{Number(item.remaining_quantity_kg ?? item.quantity_kg ?? item.available_quantity_kg ?? 0).toLocaleString()} kg · {item.pickup_location || 'Farm pickup'}</small></span></label>;
         })}
         {availableKg > 0 && <div style={{ fontSize: 14, color: '#59685F' }}>Selected load: <strong style={{ color: '#153C2B' }}>{availableKg.toLocaleString()} kg</strong></div>}
+        {listings.length > 0 && (
+          <button
+            type="button"
+            className="bf-mobile-btn-secondary"
+            onClick={() =>
+              navigate(
+                `/farmer/listings?returnTo=create-pool&mandi=${encodeURIComponent(selectedMandi?.market || '')}&district=${encodeURIComponent(selectedMandi?.district || '')}&state=${encodeURIComponent(selectedMandi?.state || '')}`
+              )
+            }
+          >
+            + Add new crop listing
+          </button>
+        )}
         <div style={{ display: 'flex', gap: 9 }}><button type="button" className="bf-mobile-btn-secondary" onClick={() => setStep(0)}>Back</button><button type="button" className="bf-mobile-btn-primary" disabled={!listingIds.length} onClick={() => setStep(2)}>Next <ArrowRight size={17} /></button></div>
       </section>}
 
