@@ -213,20 +213,57 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
   }
 
   const totalQty = group.totalQuantityKg;
+  const maxCap = Math.max(capacity, totalQty);
+
+  // Resolve or create mandi_locations row for destination_mandi_id
+  let resolvedMandiId: string | null = null;
+  const { data: existingMandi } = await db
+    .from('mandi_locations')
+    .select('mandi_id')
+    .ilike('market_name', destinationMandi.trim())
+    .limit(1)
+    .maybeSingle();
+
+  if (existingMandi?.mandi_id) {
+    resolvedMandiId = existingMandi.mandi_id;
+  } else {
+    const { data: createdMandi, error: mandiErr } = await db
+      .from('mandi_locations')
+      .insert({
+        market_name: destinationMandi.trim(),
+        district: farmerListings[0]?.location?.district || 'West Bengal',
+        state: farmerListings[0]?.location?.state || 'West Bengal',
+        latitude: destinationLat ? Number(destinationLat) : 22.9868,
+        longitude: destinationLon ? Number(destinationLon) : 87.8550,
+        coordinate_source: 'AGMARKNET_DEFAULT',
+        verification_status: 'VERIFIED',
+      })
+      .select('mandi_id')
+      .single();
+    if (mandiErr || !createdMandi) {
+      return ApiResponse.error(res, mandiErr?.message || 'Could not resolve destination mandi', 'DB_ERROR', 500);
+    }
+    resolvedMandiId = createdMandi.mandi_id;
+  }
+
+  const now = new Date();
+  const winStart = new Date(now.getTime() + 60 * 1000).toISOString();
+  const winEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
   const { data: pool, error: poolErr } = await db
     .from('transport_pools')
     .insert({
-      organizer_user_id: userId,
-      crop_name: group.commodity,
-      destination_mandi: destinationMandi.trim(),
-      destination_lat: destinationLat ? Number(destinationLat) : null,
-      destination_lon: destinationLon ? Number(destinationLon) : null,
-      target_quantity_kg: Math.max(capacity, totalQty),
-      current_quantity_kg: totalQty,
-      fulfillment_percentage: Math.min(100, Math.round((totalQty / Math.max(capacity, totalQty)) * 100)),
-      farmer_count: group.members.length,
-      pool_status: 'OPEN'
+      creator_user_id: userId,
+      origin_location: {
+        mandi: destinationMandi.trim(),
+        district: farmerListings[0]?.location?.district || '',
+      },
+      destination_mandi_id: resolvedMandiId,
+      commodity: group.commodity,
+      total_required_capacity: maxCap,
+      available_capacity: Math.max(0, maxCap - totalQty),
+      departure_window: `[${winStart},${winEnd})`,
+      status: 'OPEN',
     })
     .select()
     .single();
@@ -236,27 +273,13 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
     return ApiResponse.error(res, poolErr?.message ?? 'Failed to create pool', 'DB_ERROR', 500);
   }
 
-  // Insert pool members
-  const memberInserts = group.members.map((m: any) => ({
-    pool_id: pool.id,
-    farmer_user_id: m.farmerId,
-    listing_id: m.id,
-    confirmed_quantity_kg: m.quantityKg,
-    membership_status: 'JOINED'
-  }));
-
-  const { error: memberErr } = await db.from('transport_pool_members').insert(memberInserts);
-  if (memberErr) {
-    logger.warn('[pools.routes] pool member insert warning', { memberErr });
-  }
-
-  // Update listing statuses to MATCHED
+  // Update listing statuses to GROUPED using live listing_id & status columns
   await db.from('crop_listings')
-    .update({ listing_status: 'MATCHED', updated_at: new Date().toISOString() })
-    .in('id', group.members.map((m: any) => m.id));
+    .update({ status: 'GROUPED', updated_at: new Date().toISOString() })
+    .in('listing_id', group.members.map((m: any) => m.id));
 
   return ApiResponse.success(res, {
-    pool,
+    pool: { ...pool, target_mandi: destinationMandi.trim() },
     groupSummary: {
       crop: group.commodity,
       totalQuantityKg: group.totalQuantityKg,
