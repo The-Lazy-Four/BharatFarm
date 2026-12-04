@@ -229,16 +229,42 @@ router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Respo
 
   const { data: members } = await db
     .from('transport_pool_members')
-    .select('*')
+    .select('member_id, pool_id, farmer_user_id, quantity_quintals, membership_status')
     .eq('pool_id', poolId);
 
-  const { data: quotations } = await db
-    .from('transport_quotations')
-    .select('*')
-    .eq('pool_id', poolId)
-    .order('total_fare_inr', { ascending: true });
+  const callerId = req.user!.id;
+  const isOrganizer = pool.creator_user_id === callerId;
+  const isDriver = pool.selected_driver_id === callerId;
+  const isJoinedFarmer = (members ?? []).some((m: any) => m.farmer_user_id === callerId);
 
-  return ApiResponse.success(res, { pool, members: members ?? [], quotations: quotations ?? [] });
+  const safePool = isOrganizer || isDriver
+    ? pool
+    : {
+        pool_id: pool.pool_id,
+        bulk_id: pool.bulk_id,
+        commodity: pool.commodity,
+        status: pool.status,
+        target_mandi: pool.origin_location?.mandi || null,
+        total_required_capacity: pool.total_required_capacity,
+        available_capacity: pool.available_capacity,
+        transport_date: pool.transport_date,
+        road_distance_km: pool.road_distance_km,
+        road_duration_min: pool.road_duration_min,
+        estimated_cost_inr: pool.estimated_cost_inr,
+        created_at: pool.created_at,
+      };
+
+  const safeMembers = isOrganizer
+    ? (members ?? [])
+    : isJoinedFarmer
+      ? (members ?? []).filter((m: any) => m.farmer_user_id === callerId)
+      : (members ?? []).map(() => ({ membership_status: 'CONFIRMED' }));
+
+  const { data: quotations } = isOrganizer
+    ? await db.from('transport_quotations').select('*').eq('pool_id', poolId).order('total_fare_inr', { ascending: true })
+    : { data: [] };
+
+  return ApiResponse.success(res, { pool: safePool, members: safeMembers, quotations: quotations ?? [] });
 }));
 
 // ──────────────────────────────────────────────────────────
