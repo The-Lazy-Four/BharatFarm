@@ -12,6 +12,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     envDir: workspaceRoot,
+    define: {
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(env.VITE_SUPABASE_URL || env.SUPABASE_URL || ''),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || ''),
+    },
     plugins: [
       react(),
       VitePWA({

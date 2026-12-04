@@ -90,8 +90,18 @@ export const FarmerPoolingService = {
     return res.data;
   },
 
-  async createPool(listingIds: string[], destinationMandi: string, vehicleCapacityKg: number): Promise<{ pool: TransportPoolDto }> {
-    const res = await ApiClient.post<{ pool: TransportPoolDto }>('/pools', { listingIds, destinationMandi, vehicleCapacityKg });
+  async createPool(
+    listingIds: string[],
+    destinationMandi: string,
+    vehicleCapacityKg: number,
+    destinationMandiId?: string
+  ): Promise<{ pool: TransportPoolDto }> {
+    const res = await ApiClient.post<{ pool: TransportPoolDto }>('/pools', {
+      listingIds,
+      destinationMandi,
+      destinationMandiId,
+      vehicleCapacityKg,
+    });
     if (!res.success || !res.data) throw new Error(res.error?.message || 'Could not create transport pool.');
     return res.data;
   },
