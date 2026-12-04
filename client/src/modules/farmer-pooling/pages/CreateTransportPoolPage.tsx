@@ -15,7 +15,16 @@ export const CreateTransportPoolPage: React.FC = () => {
   const initialMandi = searchParams.get('mandi') || '';
   const initialStep = Math.max(0, Math.min(3, Number(searchParams.get('step') || 0)));
   const [step, setStep] = useState(initialStep);
-  const [selectedMandi, setSelectedMandi] = useState<MandiOption | null>(null);
+  const [selectedMandi, setSelectedMandi] = useState<MandiOption | null>(() =>
+    initialMandi
+      ? {
+          id: initialMandi.trim().toLowerCase(),
+          market: initialMandi.trim(),
+          district: searchParams.get('district') || '',
+          state: searchParams.get('state') || '',
+        }
+      : null
+  );
   const [listings, setListings] = useState<CropListingDto[]>([]);
   const [listingIds, setListingIds] = useState<string[]>([]);
   const [vehicleCapacity, setVehicleCapacity] = useState('5000');
