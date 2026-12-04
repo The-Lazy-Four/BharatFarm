@@ -27,7 +27,6 @@ export const TransportPoolDetailPage: React.FC = () => {
 
   const loadDetail = useCallback(async () => {
     if (!id) return;
-    setLoading(true);
     setError('');
     try {
       const data = await FarmerPoolingService.getPool(id);
