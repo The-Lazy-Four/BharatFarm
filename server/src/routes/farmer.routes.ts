@@ -139,25 +139,30 @@ router.post('/listings', asyncHandler(async (req: AuthenticatedRequest, res: Res
       .order('created_at', { ascending: true })
       .limit(1)
       .maybeSingle();
-    if (farmErr || !farm) {
+    if (farmErr) {
+      return ApiResponse.error(res, farmErr.message, 'DB_ERROR', 500);
+    }
+    if (farm) {
+      resolvedFarmId = farm.farm_id;
+    } else {
       const { data: createdFarm, error: createFarmErr } = await db
         .from('farmer_farms')
         .insert({
           farmer_user_id: userId,
-          farm_name: req.user!.fullName ? `${req.user!.fullName}'s Farm` : 'My Farm',
-          village: req.body.pickupLocation?.trim() || village?.trim() || district.trim(),
+          farm_name: `${req.user?.fullName || 'Farmer'} Farm`,
+          village: (req.body.pickupLocation || village || district).trim(),
           district: district.trim(),
           state: state.trim(),
+          latitude: latitude ? Number(latitude) : null,
+          longitude: longitude ? Number(longitude) : null,
           total_area_acres: 1,
         })
         .select('farm_id')
         .single();
       if (createFarmErr || !createdFarm) {
-        return ApiResponse.error(res, createFarmErr?.message || 'Could not initialize farm record', 'DB_ERROR', 500);
+        return ApiResponse.error(res, createFarmErr?.message || 'Could not create farm record', 'DB_ERROR', 500);
       }
       resolvedFarmId = createdFarm.farm_id;
-    } else {
-      resolvedFarmId = farm.farm_id;
     }
   }
 
