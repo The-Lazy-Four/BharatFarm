@@ -225,3 +225,10 @@ recordings/
 # -------------------------
 *.orig
 *.rej
+
+# Project-local D: caches, Playwright browsers, and QA artifacts
+.npm-cache/
+.playwright-browsers/
+scratch/
+e2e-artifacts/
+auth-state.json
