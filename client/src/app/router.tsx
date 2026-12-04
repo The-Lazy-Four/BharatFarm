@@ -286,16 +286,7 @@ export const AppRouter: React.FC = () => {
       <Route path="/innovations/field-mapping" element={<Navigate to="/sih/field-mapping" replace />} />
 
       {/* 5. Basic Farmer Needs Section (Detached Platform wrapped in AppLayout) */}
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <AppLayout>
-              <MasterDashboardPage />
-            </AppLayout>
-          </ProtectedRoute>
-        }
-      />
+      <Route path="/dashboard" element={<Navigate to="/home" replace />} />
       <Route
         path="/scanner"
         element={

@@ -49,16 +49,10 @@ const NAV_GROUPS: NavGroup[] = [
     titles: { en: 'Overview', hi: 'मुख्य विवरण', bn: 'সংক্ষিপ্ত বিবরণ' },
     items: [
       {
-        path: '/dashboard',
+        path: '/home',
         exact: true,
         icon: LayoutDashboard,
         labels: { en: 'Dashboard', hi: 'डैशबोर्ड', bn: 'ড্যাশবোর্ড' },
-      },
-      {
-        path: '/home',
-        exact: true,
-        icon: Home,
-        labels: { en: 'Platform Home', hi: 'मुख्य पृष्ठ', bn: 'মূল পাতা' },
       },
     ],
   },
