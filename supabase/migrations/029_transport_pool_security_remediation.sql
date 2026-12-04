@@ -8,7 +8,7 @@ GRANT SELECT ON public.mandis TO anon, authenticated;
 -- 2. Persistent Pool Capacity Reservations Audit Table
 CREATE TABLE IF NOT EXISTS public.pool_capacity_reservations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  pool_id UUID NOT NULL REFERENCES public.transport_pools(id) ON DELETE CASCADE,
+  pool_id UUID NOT NULL REFERENCES public.transport_pools(pool_id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
   quantity_kg NUMERIC(12, 2) NOT NULL CHECK (quantity_kg > 0),
   idempotency_key TEXT,
@@ -100,7 +100,7 @@ BEGIN
   IF p_idempotency_key IS NOT NULL THEN
     SELECT * INTO v_existing
     FROM public.transport_pools
-    WHERE organizer_user_id = v_user_id AND idempotency_key = p_idempotency_key
+    WHERE creator_user_id = v_user_id AND idempotency_key = p_idempotency_key
     LIMIT 1;
     IF FOUND THEN
       RETURN v_existing;
@@ -125,7 +125,7 @@ BEGIN
 
     SELECT * INTO v_listing
     FROM public.crop_listings
-    WHERE id = v_agg.listing_id
+    WHERE listing_id = v_agg.listing_id
       AND farmer_user_id = v_user_id
     FOR UPDATE;
 
@@ -152,14 +152,17 @@ BEGIN
 
   BEGIN
     INSERT INTO public.transport_pools (
-      organizer_user_id, bulk_id, mandi_id, crop_name, destination_mandi,
-      destination_lat, destination_lon, transport_date, target_quantity_kg,
-      current_quantity_kg, pool_status, estimated_cost_inr, road_distance_km,
+      creator_user_id, bulk_id, mandi_id, origin_location, destination_mandi_id,
+      commodity, total_required_capacity, available_capacity, departure_window,
+      status, transport_date, estimated_cost_inr, road_distance_km,
       road_duration_min, notes, selected_driver_id, idempotency_key
     ) VALUES (
-      v_user_id, v_bulk_id, p_mandi_id, COALESCE(v_crop_name, 'Crop'), trim(p_destination_mandi),
-      p_destination_lat, p_destination_lon, p_transport_date, p_vehicle_capacity_kg,
-      v_total_kg, 'awaiting_driver', p_estimated_cost_inr, p_road_distance_km,
+      v_user_id, v_bulk_id, p_mandi_id,
+      jsonb_build_object('mandi', trim(p_destination_mandi), 'lat', p_destination_lat, 'lon', p_destination_lon),
+      p_mandi_id, COALESCE(v_crop_name, 'Crop'), p_vehicle_capacity_kg,
+      p_vehicle_capacity_kg - v_total_kg,
+      tstzrange(GREATEST(now(), p_transport_date::timestamptz), (p_transport_date + 1)::timestamptz, '[)'),
+      'awaiting_driver', p_transport_date, p_estimated_cost_inr, p_road_distance_km,
       p_road_duration_min, p_notes, p_driver_id, p_idempotency_key
     )
     RETURNING * INTO v_pool;
@@ -167,7 +170,7 @@ BEGIN
     IF p_idempotency_key IS NOT NULL THEN
       SELECT * INTO v_existing
       FROM public.transport_pools
-      WHERE organizer_user_id = v_user_id AND idempotency_key = p_idempotency_key
+      WHERE creator_user_id = v_user_id AND idempotency_key = p_idempotency_key
       LIMIT 1;
       IF FOUND THEN
         RETURN v_existing;
@@ -187,13 +190,13 @@ BEGIN
     UPDATE public.crop_listings
     SET remaining_quantity_kg = COALESCE(remaining_quantity_kg, quantity_kg) - v_agg.req_qty,
         updated_at = now()
-    WHERE id = v_agg.listing_id
+    WHERE listing_id = v_agg.listing_id
       AND farmer_user_id = v_user_id;
 
     INSERT INTO public.listing_allocations (
       listing_id, pool_id, farmer_user_id, allocated_quantity_kg, status
     ) VALUES (
-      v_agg.listing_id, v_pool.id, v_user_id, v_agg.req_qty, 'ALLOCATED'
+      v_agg.listing_id, v_pool.pool_id, v_user_id, v_agg.req_qty, 'ALLOCATED'
     )
     ON CONFLICT (listing_id, pool_id) DO NOTHING;
   END LOOP;
@@ -237,38 +240,38 @@ BEGIN
     WHERE pool_id = p_pool_id AND user_id = v_user_id AND idempotency_key = p_idempotency_key
     LIMIT 1;
     IF FOUND THEN
-      SELECT * INTO v_pool FROM public.transport_pools WHERE id = p_pool_id;
+      SELECT * INTO v_pool FROM public.transport_pools WHERE pool_id = p_pool_id;
       RETURN v_pool;
     END IF;
   END IF;
 
   SELECT * INTO v_pool
   FROM public.transport_pools
-  WHERE id = p_pool_id
+  WHERE pool_id = p_pool_id
   FOR UPDATE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Pool not found' USING ERRCODE = 'no_data_found';
   END IF;
 
-  IF lower(COALESCE(v_pool.pool_status, '')) NOT IN ('open_for_joining', 'open', 'confirmed') THEN
-    RAISE EXCEPTION 'Pool is not open for capacity reservations (status: %)', v_pool.pool_status
+  IF lower(COALESCE(v_pool.status, '')) NOT IN ('open_for_joining', 'open', 'confirmed') THEN
+    RAISE EXCEPTION 'Pool is not open for capacity reservations (status: %)', v_pool.status
       USING ERRCODE = 'check_violation';
   END IF;
 
-  v_remaining := v_pool.target_quantity_kg - COALESCE(v_pool.current_quantity_kg, 0);
+  v_remaining := COALESCE(v_pool.available_capacity, 0);
   IF v_remaining < p_quantity_kg THEN
     RAISE EXCEPTION 'Insufficient remaining capacity (% kg available)', v_remaining USING ERRCODE = 'check_violation';
   END IF;
 
   UPDATE public.transport_pools
-  SET current_quantity_kg = COALESCE(current_quantity_kg, 0) + p_quantity_kg,
-      pool_status = CASE
-        WHEN COALESCE(current_quantity_kg, 0) + p_quantity_kg >= target_quantity_kg THEN 'full'
-        ELSE pool_status
+  SET available_capacity = available_capacity - p_quantity_kg,
+      status = CASE
+        WHEN available_capacity - p_quantity_kg <= 0 THEN 'full'
+        ELSE status
       END,
       updated_at = now()
-  WHERE id = p_pool_id
+  WHERE pool_id = p_pool_id
   RETURNING * INTO v_pool;
 
   INSERT INTO public.pool_capacity_reservations (
@@ -299,26 +302,26 @@ BEGIN
 
   SELECT * INTO v_pool
   FROM public.transport_pools
-  WHERE id = p_pool_id
+  WHERE pool_id = p_pool_id
   FOR UPDATE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Pool not found' USING ERRCODE = 'no_data_found';
   END IF;
 
-  IF v_pool.organizer_user_id <> v_user_id THEN
-    RAISE EXCEPTION 'Only the pool organizer can cancel this pool' USING ERRCODE = 'insufficient_privilege';
+  IF v_pool.creator_user_id <> v_user_id THEN
+    RAISE EXCEPTION 'Only the pool creator can cancel this pool' USING ERRCODE = 'insufficient_privilege';
   END IF;
 
   -- Idempotent: if already cancelled, return without double-restoration
-  IF lower(COALESCE(v_pool.pool_status, '')) = 'cancelled' THEN
+  IF lower(COALESCE(v_pool.status, '')) = 'cancelled' THEN
     RETURN v_pool;
   END IF;
 
   UPDATE public.transport_pools
-  SET pool_status = 'cancelled',
+  SET status = 'cancelled',
       updated_at = now()
-  WHERE id = p_pool_id
+  WHERE pool_id = p_pool_id
   RETURNING * INTO v_pool;
 
   FOR v_alloc IN
@@ -330,7 +333,7 @@ BEGIN
     UPDATE public.crop_listings
     SET remaining_quantity_kg = COALESCE(remaining_quantity_kg, 0) + v_alloc.allocated_quantity_kg,
         updated_at = now()
-    WHERE id = v_alloc.listing_id;
+    WHERE listing_id = v_alloc.listing_id;
 
     UPDATE public.listing_allocations
     SET status = 'RELEASED',

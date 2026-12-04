@@ -74,19 +74,18 @@ ALTER TABLE public.transport_pools
   ADD COLUMN IF NOT EXISTS idempotency_key TEXT,
   ADD COLUMN IF NOT EXISTS selected_driver_id UUID;
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_transport_pools_organizer_idempotency
-  ON public.transport_pools(organizer_user_id, idempotency_key)
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transport_pools_creator_idempotency
+  ON public.transport_pools(creator_user_id, idempotency_key)
   WHERE idempotency_key IS NOT NULL;
 
--- Capacity CHECK constraint: current_quantity_kg can never exceed target_quantity_kg
-ALTER TABLE public.transport_pools DROP CONSTRAINT IF EXISTS chk_transport_pools_capacity;
+-- Expand status CHECK constraint to include wizard states
+ALTER TABLE public.transport_pools DROP CONSTRAINT IF EXISTS transport_pools_status_check;
 ALTER TABLE public.transport_pools
-  ADD CONSTRAINT chk_transport_pools_capacity
-  CHECK (
-    COALESCE(current_quantity_kg, 0) >= 0
-    AND COALESCE(target_quantity_kg, 0) > 0
-    AND COALESCE(current_quantity_kg, 0) <= target_quantity_kg
-  );
+  ADD CONSTRAINT transport_pools_status_check
+  CHECK (status IN (
+    'DRAFT', 'OPEN', 'FULL', 'CONFIRMED', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED', 'EXPIRED',
+    'draft', 'awaiting_driver', 'confirmed', 'open_for_joining', 'full', 'in_transit', 'completed', 'cancelled', 'rejected'
+  ));
 
 -- 5. Status Transition Enforcement Trigger
 CREATE OR REPLACE FUNCTION public.enforce_transport_pool_status_transition()
@@ -96,8 +95,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  old_s TEXT := lower(COALESCE(OLD.pool_status, 'draft'));
-  new_s TEXT := lower(COALESCE(NEW.pool_status, 'draft'));
+  old_s TEXT := lower(COALESCE(OLD.status, 'draft'));
+  new_s TEXT := lower(COALESCE(NEW.status, 'draft'));
 BEGIN
   IF old_s = new_s THEN
     RETURN NEW;
@@ -113,14 +112,14 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  RAISE EXCEPTION 'Illegal transport_pools status transition from % to %', OLD.pool_status, NEW.pool_status
+  RAISE EXCEPTION 'Illegal transport_pools status transition from % to %', OLD.status, NEW.status
     USING ERRCODE = 'check_violation';
 END;
 $$;
 
 DROP TRIGGER IF EXISTS trg_enforce_transport_pool_status ON public.transport_pools;
 CREATE TRIGGER trg_enforce_transport_pool_status
-  BEFORE UPDATE OF pool_status ON public.transport_pools
+  BEFORE UPDATE OF status ON public.transport_pools
   FOR EACH ROW
   EXECUTE FUNCTION public.enforce_transport_pool_status_transition();
 
@@ -163,7 +162,7 @@ BEGIN
   IF p_idempotency_key IS NOT NULL THEN
     SELECT * INTO v_existing
     FROM public.transport_pools
-    WHERE organizer_user_id = v_user_id AND idempotency_key = p_idempotency_key
+    WHERE creator_user_id = v_user_id AND idempotency_key = p_idempotency_key
     LIMIT 1;
     IF FOUND THEN
       RETURN v_existing;
@@ -188,7 +187,7 @@ BEGIN
 
     SELECT * INTO v_listing
     FROM public.crop_listings
-    WHERE id = (v_item->>'listing_id')::UUID
+    WHERE listing_id = (v_item->>'listing_id')::UUID
       AND farmer_user_id = v_user_id
     FOR UPDATE;
 
@@ -214,17 +213,17 @@ BEGIN
   v_bulk_id := public.generate_bf_bulk_id();
 
   INSERT INTO public.transport_pools (
-    organizer_user_id,
+    creator_user_id,
     bulk_id,
     mandi_id,
-    crop_name,
-    destination_mandi,
-    destination_lat,
-    destination_lon,
+    origin_location,
+    destination_mandi_id,
+    commodity,
+    total_required_capacity,
+    available_capacity,
+    departure_window,
+    status,
     transport_date,
-    target_quantity_kg,
-    current_quantity_kg,
-    pool_status,
     estimated_cost_inr,
     road_distance_km,
     road_duration_min,
@@ -235,14 +234,14 @@ BEGIN
     v_user_id,
     v_bulk_id,
     p_mandi_id,
+    jsonb_build_object('mandi', trim(p_destination_mandi), 'lat', p_destination_lat, 'lon', p_destination_lon),
+    p_mandi_id,
     COALESCE(v_crop_name, 'Crop'),
-    trim(p_destination_mandi),
-    p_destination_lat,
-    p_destination_lon,
-    p_transport_date,
     p_vehicle_capacity_kg,
-    v_total_kg,
+    p_vehicle_capacity_kg - v_total_kg,
+    tstzrange(GREATEST(now(), p_transport_date::timestamptz), (p_transport_date + 1)::timestamptz, '[)'),
     'awaiting_driver',
+    p_transport_date,
     p_estimated_cost_inr,
     p_road_distance_km,
     p_road_duration_min,
@@ -259,7 +258,7 @@ BEGIN
     UPDATE public.crop_listings
     SET remaining_quantity_kg = COALESCE(remaining_quantity_kg, quantity_kg) - v_req_qty,
         updated_at = now()
-    WHERE id = (v_item->>'listing_id')::UUID;
+    WHERE listing_id = (v_item->>'listing_id')::UUID;
   END LOOP;
 
   RETURN v_pool;
@@ -286,26 +285,26 @@ BEGIN
 
   SELECT * INTO v_pool
   FROM public.transport_pools
-  WHERE id = p_pool_id
+  WHERE pool_id = p_pool_id
   FOR UPDATE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Pool not found' USING ERRCODE = 'no_data_found';
   END IF;
 
-  v_remaining := v_pool.target_quantity_kg - COALESCE(v_pool.current_quantity_kg, 0);
+  v_remaining := COALESCE(v_pool.available_capacity, 0);
   IF v_remaining < p_quantity_kg THEN
     RAISE EXCEPTION 'Insufficient remaining capacity (% kg available)', v_remaining USING ERRCODE = 'check_violation';
   END IF;
 
   UPDATE public.transport_pools
-  SET current_quantity_kg = COALESCE(current_quantity_kg, 0) + p_quantity_kg,
-      pool_status = CASE
-        WHEN COALESCE(current_quantity_kg, 0) + p_quantity_kg >= target_quantity_kg THEN 'full'
-        ELSE pool_status
+  SET available_capacity = available_capacity - p_quantity_kg,
+      status = CASE
+        WHEN available_capacity - p_quantity_kg <= 0 THEN 'full'
+        ELSE status
       END,
       updated_at = now()
-  WHERE id = p_pool_id
+  WHERE pool_id = p_pool_id
   RETURNING * INTO v_pool;
 
   RETURN v_pool;
