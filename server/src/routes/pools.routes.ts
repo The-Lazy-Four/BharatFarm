@@ -164,141 +164,46 @@ router.get('/recommended-drivers', asyncHandler(async (req: AuthenticatedRequest
  */
 router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user!.id;
-  const { listingIds, destinationMandi, destinationLat, destinationLon, vehicleCapacityKg } = req.body;
+  const idempotencyKey = String(req.headers['idempotency-key'] || req.body.idempotencyKey || '').trim();
+  if (!idempotencyKey) {
+    return ApiResponse.error(res, 'Idempotency-Key header is required', 'BAD_REQUEST', 400);
+  }
 
-  if (!Array.isArray(listingIds) || listingIds.length === 0 || !destinationMandi) {
-    return ApiResponse.error(res, 'listingIds (non-empty array) and destinationMandi are required', 'BAD_REQUEST', 400);
+  const { listingIds, allocations, destinationMandi, destinationLat, destinationLon, vehicleCapacityKg, transportDate, notes, driverId, estimatedCostInr, roadDistanceKm, roadDurationMin } = req.body;
+  const rawAllocations = Array.isArray(allocations) && allocations.length > 0
+    ? allocations
+    : Array.isArray(listingIds)
+      ? listingIds.map((id: string) => ({ listing_id: id, quantity_kg: Number(req.body.quantityKg ?? 100) }))
+      : [];
+
+  if (rawAllocations.length === 0 || !destinationMandi) {
+    return ApiResponse.error(res, 'allocations (or listingIds) and destinationMandi are required', 'BAD_REQUEST', 400);
   }
 
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
-  // Fetch the specified listings (live schema uses listing_id and status)
-  const { data: listings, error: listErr } = await db
-    .from('crop_listings')
-    .select('*')
-    .in('listing_id', listingIds)
-    .eq('farmer_user_id', userId)
-    .in('status', ['ACTIVE', 'AVAILABLE', 'PARTIALLY_ALLOCATED']);
-
-  if (listErr || !listings || listings.length === 0) {
-    return ApiResponse.error(res, 'No available listings found for the given IDs', 'NOT_FOUND', 404);
-  }
-
-  // Map to FarmerGroupingService format
-  const farmerListings = listings.map((r: Record<string, unknown>) => ({
-    id: String(r.listing_id ?? r.id),
-    farmerId: String(r.farmer_user_id),
-    crop: String(r.commodity ?? r.crop_name ?? 'Crop'),
-    quantityKg: Number(r.remaining_quantity_kg ?? r.available_quantity_kg ?? r.quantity_kg ?? 0),
-    location: {
-      district: String(r.location_district ?? ''),
-      village: String(r.location_village ?? ''),
-      postOffice: String(r.location_post_office ?? ''),
-      state: String(r.location_state ?? 'West Bengal'),
-      latitude: r.location_lat ? Number(r.location_lat) : undefined,
-      longitude: r.location_lon ? Number(r.location_lon) : undefined
-    },
-    availabilityDate: String(r.availability_date ?? r.pickup_window_start ?? ''),
-    expectedPricePerKg: Number(r.farmgate_offer_per_kg ?? r.expected_price_per_kg ?? 1)
-  }));
-
-  const capacity = vehicleCapacityKg ? Number(vehicleCapacityKg) : 5000;
-  // Assumed default minimum viable pool quantity (200 kg = 2 quintals); overridable via request body
-  const minViableKg = req.body.minViableQuantityKg !== undefined ? Number(req.body.minViableQuantityKg) : 200;
-  const groups = FarmerGroupingService.formBulkGroups(farmerListings as any, {
-    maxVehicleCapacityKg: capacity,
-    maxPickupRadiusKm: 50,
-    minViableQuantityKg: minViableKg
+  const { data: pool, error: rpcErr } = await db.rpc('create_transport_pool_atomic', {
+    p_idempotency_key: idempotencyKey,
+    p_mandi_id: req.body.mandiId || null,
+    p_destination_mandi: String(destinationMandi).trim(),
+    p_destination_lat: destinationLat ? Number(destinationLat) : null,
+    p_destination_lon: destinationLon ? Number(destinationLon) : null,
+    p_transport_date: transportDate || new Date().toISOString().split('T')[0],
+    p_vehicle_capacity_kg: Number(vehicleCapacityKg || 5000),
+    p_estimated_cost_inr: estimatedCostInr ? Number(estimatedCostInr) : null,
+    p_road_distance_km: roadDistanceKm ? Number(roadDistanceKm) : null,
+    p_road_duration_min: roadDurationMin ? Number(roadDurationMin) : null,
+    p_notes: notes || null,
+    p_driver_id: driverId || null,
+    p_allocations: rawAllocations,
   });
 
-  const fallbackQty = farmerListings.reduce((sum, l) => sum + (Number(l.quantityKg) || 0), 0);
-  const group = groups[0] ?? (fallbackQty > 0 ? {
-    commodity: farmerListings[0].crop,
-    totalQuantityKg: fallbackQty,
-    members: farmerListings,
-  } : null);
-
-  if (!group) {
-    return ApiResponse.error(res, 'No compatible groups could be formed from these listings', 'UNPROCESSABLE', 422);
+  if (rpcErr || !pool) {
+    return ApiResponse.error(res, rpcErr?.message || 'Failed to create pool', 'DB_ERROR', 400);
   }
 
-  const totalQty = group.totalQuantityKg;
-  const maxCap = Math.max(capacity, totalQty);
-
-  // Resolve or create mandi_locations row for destination_mandi_id
-  let resolvedMandiId: string | null = null;
-  const { data: existingMandi } = await db
-    .from('mandi_locations')
-    .select('mandi_id')
-    .ilike('market_name', destinationMandi.trim())
-    .limit(1)
-    .maybeSingle();
-
-  if (existingMandi?.mandi_id) {
-    resolvedMandiId = existingMandi.mandi_id;
-  } else {
-    const { data: createdMandi, error: mandiErr } = await db
-      .from('mandi_locations')
-      .insert({
-        market_name: destinationMandi.trim(),
-        district: farmerListings[0]?.location?.district || 'West Bengal',
-        state: farmerListings[0]?.location?.state || 'West Bengal',
-        latitude: destinationLat ? Number(destinationLat) : 22.9868,
-        longitude: destinationLon ? Number(destinationLon) : 87.8550,
-        coordinate_source: 'AGMARKNET_DEFAULT',
-        verification_status: 'VERIFIED',
-      })
-      .select('mandi_id')
-      .single();
-    if (mandiErr || !createdMandi) {
-      return ApiResponse.error(res, mandiErr?.message || 'Could not resolve destination mandi', 'DB_ERROR', 500);
-    }
-    resolvedMandiId = createdMandi.mandi_id;
-  }
-
-  const now = new Date();
-  const winStart = new Date(now.getTime() + 60 * 1000).toISOString();
-  const winEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-  const { data: pool, error: poolErr } = await db
-    .from('transport_pools')
-    .insert({
-      creator_user_id: userId,
-      origin_location: {
-        mandi: destinationMandi.trim(),
-        district: farmerListings[0]?.location?.district || '',
-      },
-      destination_mandi_id: resolvedMandiId,
-      commodity: group.commodity,
-      total_required_capacity: maxCap,
-      available_capacity: Math.max(0, maxCap - totalQty),
-      departure_window: `[${winStart},${winEnd})`,
-      status: 'OPEN',
-    })
-    .select()
-    .single();
-
-  if (poolErr || !pool) {
-    logger.error('[pools.routes] POST / pool insert error', { poolErr });
-    return ApiResponse.error(res, poolErr?.message ?? 'Failed to create pool', 'DB_ERROR', 500);
-  }
-
-  // Update listing statuses to GROUPED using live listing_id & status columns
-  await db.from('crop_listings')
-    .update({ status: 'GROUPED', updated_at: new Date().toISOString() })
-    .in('listing_id', group.members.map((m: any) => m.id));
-
-  return ApiResponse.success(res, {
-    pool: { ...pool, target_mandi: destinationMandi.trim() },
-    groupSummary: {
-      crop: group.commodity,
-      totalQuantityKg: group.totalQuantityKg,
-      memberCount: group.members.length,
-      meetsMinimumViable: group.meetsMinimumViable,
-      compatibilityScore: group.members.length > 1 ? 90 : 100
-    }
-  }, 'Transport pool created successfully', 201);
+  return ApiResponse.success(res, { pool }, 'Pool created', 201);
 }));
 
 // ──────────────────────────────────────────────────────────
