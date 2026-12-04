@@ -106,11 +106,28 @@ export const FarmerListingsPage: React.FC = () => {
         <form onSubmit={handleCreate} className="p-4 sm:p-6 bg-white rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="text-sm">
             <span className="font-medium text-slate-700">Crop</span>
-            <input value={cropName} onChange={(e) => setCropName(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
-          </label>
-          <label className="text-sm">
-            <span className="font-medium text-slate-700">Variety</span>
-            <input value={variety} onChange={(e) => setVariety(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+            <input
+              list="bf-crop-options"
+              value={cropName}
+              onChange={(e) => setCropName(e.target.value)}
+              placeholder="Type crop name (e.g. Tomato, Potato, Paddy)"
+              required
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+            />
+            <datalist id="bf-crop-options">
+              <option value="Tomato" />
+              <option value="Potato" />
+              <option value="Onion" />
+              <option value="Paddy (Dhan)" />
+              <option value="Wheat" />
+              <option value="Mustard" />
+              <option value="Cabbage" />
+              <option value="Cauliflower" />
+              <option value="Brinjal" />
+              <option value="Green Chilli" />
+              <option value="Mango" />
+              <option value="Banana" />
+            </datalist>
           </label>
           <label className="text-sm">
             <span className="font-medium text-slate-700">Quantity</span>
@@ -125,36 +142,16 @@ export const FarmerListingsPage: React.FC = () => {
             </select>
           </label>
           <label className="text-sm">
-            <span className="font-medium text-slate-700">Quality Grade</span>
-            <input value={grade} onChange={(e) => setGrade(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
-          </label>
-          <label className="text-sm">
-            <span className="font-medium text-slate-700">Preferred Mandi</span>
-            <input value={preferredMandi} onChange={(e) => setPreferredMandi(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
-          </label>
-          <label className="text-sm">
             <span className="font-medium text-slate-700">Harvest Date</span>
-            <input type="date" value={harvestDate} onChange={(e) => setHarvestDate(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+            <input type="date" value={harvestDate} onChange={(e) => setHarvestDate(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
           </label>
           <label className="text-sm">
-            <span className="font-medium text-slate-700">Availability Date</span>
-            <input type="date" value={availabilityDate} onChange={(e) => setAvailabilityDate(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+            <span className="font-medium text-slate-700">Available Date</span>
+            <input type="date" value={availabilityDate} onChange={(e) => setAvailabilityDate(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
           </label>
-          <label className="text-sm">
-            <span className="font-medium text-slate-700">Pickup Location / Village</span>
-            <input value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} placeholder="e.g. Haldia Block" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
-          </label>
-          <label className="text-sm">
-            <span className="font-medium text-slate-700">Expected Price (INR/kg, optional)</span>
-            <input type="number" min="0" step="0.1" value={expectedPrice} onChange={(e) => setExpectedPrice(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
-          </label>
-          <label className="text-sm">
-            <span className="font-medium text-slate-700">District</span>
-            <input value={district} onChange={(e) => setDistrict(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
-          </label>
-          <label className="text-sm">
-            <span className="font-medium text-slate-700">State</span>
-            <input value={stateName} onChange={(e) => setStateName(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+          <label className="text-sm sm:col-span-2">
+            <span className="font-medium text-slate-700">Village / Pickup Address</span>
+            <input value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} placeholder={`Auto-filled from ${district}, ${stateName} if left blank`} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
           </label>
           <div className="sm:col-span-2 flex justify-end">
             <button type="submit" className="px-5 py-2 rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700">
