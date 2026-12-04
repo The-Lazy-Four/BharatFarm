@@ -1,0 +1,48 @@
+/* ============================================================================
+   BharatFarm Desktop Pages & Shared Surface Polish
+   ============================================================================ */
+
+@media (min-width: 1024px) {
+  /* Consistent card & panel surfaces inside desktop workspace */
+  .desktop-main-inner .card,
+  .desktop-main-inner .bf-card,
+  .desktop-main-inner .sih-card {
+    background-color: var(--bf-pure-white);
+    border: 1px solid var(--bf-border);
+    border-radius: var(--bf-radius-lg);
+    box-shadow: var(--bf-shadow-sm);
+  }
+
+  /* Tables: clean horizontal scroll wrapper & readable spacing */
+  .desktop-main-inner table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  .desktop-main-inner th {
+    text-align: left;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--bf-muted-grey);
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--bf-border);
+    background-color: var(--bf-bg-subtle);
+  }
+
+  .desktop-main-inner td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--bf-border);
+    color: var(--bf-charcoal);
+  }
+
+  /* Reposition floating support controls so they never cover primary content */
+  .krishibot-fab,
+  .speak-to-ai-fab {
+    bottom: 24px !important;
+    right: 24px !important;
+    z-index: 30 !important;
+  }
+}

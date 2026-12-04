@@ -1,7 +1,7 @@
 import React from 'react';
-import { Sidebar } from './Sidebar.js';
-import { Header } from './Header.js';
-import { InstitutionalFooter } from './InstitutionalFooter.js';
+import { DesktopSidebar } from '../desktop/DesktopSidebar.js';
+import { DesktopTopbar } from '../desktop/DesktopTopbar.js';
+import { DesktopFooter } from '../desktop/DesktopFooter.js';
 import { MobileBottomNav } from '../mobile/MobileBottomNav.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 
@@ -9,9 +9,8 @@ import { FloatingKrishiBot, SpeakToAiControl } from '../../modules/basic-farmer-
 
 /**
  * AppLayout — Unified BharatFarm Layout.
- * On mobile viewports, the child page provides its own mobile headers and navigation,
- * so we avoid rendering the fixed desktop header, sidebar, and floating controls.
- * Desktop viewports display Header at top, Sidebar fixed left + main scrollable content + Institutional Footer.
+ * Mobile viewports preserve the existing mobile layout and bottom navigation.
+ * Desktop viewports use the fixed-sidebar + sticky-topbar + independent-scroll workspace shell.
  */
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const isMobile = useIsMobile();
@@ -28,15 +27,17 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   }
 
   return (
-    <div className="bf-desktop-shell">
-      <Header />
-      <div className="bf-shell-body">
-        <Sidebar />
-        <div className="bf-shell-main-column">
-          <main id="main-content" className="app-main bf-feature-content">
-            {children}
-          </main>
-          <InstitutionalFooter />
+    <div className="desktop-app-shell">
+      <DesktopSidebar />
+      <div className="desktop-workspace">
+        <DesktopTopbar />
+        <div className="desktop-content-scroll">
+          <div className="desktop-page-content">
+            <main id="main-content" className="desktop-main-inner">
+              {children}
+            </main>
+            <DesktopFooter />
+          </div>
         </div>
       </div>
 
@@ -45,4 +46,3 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     </div>
   );
 };
-

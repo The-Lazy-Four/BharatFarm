@@ -6,6 +6,60 @@ import { AiCache } from '../utils/aiCache.js';
 
 export class CentralAiController {
   /**
+   * POST /api/ai/chat
+   */
+  chat = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { message, history = [], language = 'en', context = {} } = req.body || {};
+      if (!message || typeof message !== 'string' || !message.trim()) {
+        ApiResponse.error(res, 'Message is required', 'VALIDATION_ERROR', 400);
+        return;
+      }
+
+      if (!AiClient.isConfigured()) {
+        ApiResponse.error(
+          res,
+          'AI advisor is not configured on the server right now.',
+          'AI_UNAVAILABLE',
+          503
+        );
+        return;
+      }
+
+      const langLabel = language === 'hi' ? 'Hindi' : language === 'bn' ? 'Bengali' : 'English';
+      const systemPrompt = `You are Sahayak, BharatFarm's helpful agricultural advisor for Indian farmers. Respond clearly and practically in ${langLabel}. Farmer context: ${JSON.stringify(context)}.`;
+      const messages = [
+        { role: 'system' as const, content: systemPrompt },
+        ...Array.isArray(history)
+          ? history
+              .filter((m: any) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'))
+              .slice(-8)
+          : [],
+        { role: 'user' as const, content: message.trim() },
+      ];
+
+      const reply = await AiClient.chat(messages);
+      if (!reply || !reply.trim()) {
+        ApiResponse.error(res, 'AI advisor returned an empty response.', 'AI_EMPTY', 502);
+        return;
+      }
+
+      ApiResponse.success(res, {
+        reply: reply.trim(),
+        source: 'LIVE_AI',
+      });
+    } catch (error: any) {
+      logger.error('Error in Sahayak AI chat:', error);
+      ApiResponse.error(
+        res,
+        error?.message || 'Unable to reach AI advisor. Please try again.',
+        'AI_ERROR',
+        503
+      );
+    }
+  };
+
+  /**
    * GET /api/ai/farm-advice
    */
   getDashboardAdvice = async (req: Request, res: Response): Promise<void> => {

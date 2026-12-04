@@ -21,4 +21,7 @@ router.post('/marketplace-explain', asyncHandler(controller.explainProduct));
 // POST /api/ai/groupbuying-assist — Group buying savings analysis & pool advisory
 router.post('/groupbuying-assist', asyncHandler(controller.assistGroupBuying));
 
+// POST /api/ai/chat — Sahayak / Talk to AI conversational endpoint
+router.post('/chat', asyncHandler(controller.chat));
+
 export default router;
