@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FarmerPoolingService, CropListingDto, QuantityUnit } from '../farmerPooling.service';
 
 export const FarmerListingsPage: React.FC = () => {
+  const navigate = useNavigate();
   const [listings, setListings] = useState<CropListingDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,32 +117,41 @@ export const FarmerListingsPage: React.FC = () => {
             <input value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} placeholder="Village" className="rounded-lg border border-amber-300 px-3 py-2 text-sm bg-white" />
             <input value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="District" className="rounded-lg border border-amber-300 px-3 py-2 text-sm bg-white" />
           </div>
-          <button
-            type="button"
-            disabled={savingFarm}
-            onClick={async () => {
-              setSavingFarm(true);
-              setError(null);
-              try {
-                await FarmerPoolingService.registerFarm({
-                  farmName: farmName.trim() || 'My Farm',
-                  village: pickupLocation.trim() || district,
-                  district,
-                  state: stateName,
-                  totalAreaAcres: 1,
-                });
-                setNeedsFarm(false);
-                setSuccess('Farm registered! Now click Save Listing again.');
-              } catch (e: any) {
-                setError(e?.message || 'Failed to register farm.');
-              } finally {
-                setSavingFarm(false);
-              }
-            }}
-            className="px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-medium hover:bg-amber-700"
-          >
-            {savingFarm ? 'Registering…' : 'Register Farm'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={savingFarm}
+              onClick={async () => {
+                setSavingFarm(true);
+                setError(null);
+                try {
+                  await FarmerPoolingService.registerFarm({
+                    farmName: farmName.trim() || 'My Farm',
+                    village: pickupLocation.trim() || district,
+                    district,
+                    state: stateName,
+                    totalAreaAcres: 1,
+                  });
+                  setNeedsFarm(false);
+                  setSuccess('Farm registered! Now click Save Listing again.');
+                } catch (e: any) {
+                  setError(e?.message || 'Failed to register farm.');
+                } finally {
+                  setSavingFarm(false);
+                }
+              }}
+              className="px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-medium hover:bg-amber-700"
+            >
+              {savingFarm ? 'Registering…' : 'Register Farm'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/profile')}
+              className="px-4 py-2 rounded-lg border border-amber-300 bg-white text-amber-900 text-sm font-medium hover:bg-amber-100"
+            >
+              Go to Profile Setup
+            </button>
+          </div>
         </div>
       )}
       {success && <div className="p-3 rounded-lg bg-emerald-50 text-emerald-700 text-sm border border-emerald-200">{success}</div>}
