@@ -24,7 +24,7 @@ const DEMO_VIDEOS: VideoOption[] = [
  description: 'Learn how to navigate SIH Innovations (Climate Risk, Aggregation Optimizer, Smart Mandi, Sahayak AI) and Basic Farmer Needs.',
  duration: '3m 45s',
  videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
- poster: 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=800&q=80',
+ poster: '/assets/images/unsplash/home-farmer-hero.jpg',
  topics: [
  '️ Climate Risk & Rain Warnings',
  ' Small-Farm Aggregation Pools',
@@ -41,7 +41,7 @@ const DEMO_VIDEOS: VideoOption[] = [
  description: 'जलवायु जोखिम, डिजिटल मंडी भाव, समूह बिक्री और सहायक AI वॉइस बॉट का उपयोग करने का आसान तरीका सीखें।',
  duration: '4m 10s',
  videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
- poster: 'https://images.unsplash.com/photo-1586771107445-d3ca888129ff?auto=format&fit=crop&w=800&q=80',
+ poster: '/assets/images/unsplash/farmer-essentials-seeds.jpg',
  topics: [
  '️ मौसम व जलवायु अलर्ट',
  ' किसान समूह बिक्री (Aggregator)',
@@ -58,7 +58,7 @@ const DEMO_VIDEOS: VideoOption[] = [
  description: 'আবহাওয়া পূর্বাভাস, ডিজিটাল মান্ডি দর, ক্ষুদ্র কৃষক সঙ্ঘ এবং সহায়ক AI চ্যাটবট ব্যবহারের সহজ নির্দেশিকা।',
  duration: '3m 50s',
  videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
- poster: 'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=800&q=80',
+ poster: '/assets/images/unsplash/field-mapping-aerial.jpg',
  topics: [
  '️ আবহাওয়া ও বৃষ্টিপাতের পূর্বাভাস',
  ' দলবদ্ধ ফসল বিক্রয় সুবিধা',

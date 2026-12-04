@@ -12,21 +12,21 @@ export const AggregationOptimizerPage: React.FC = () => {
       crop: 'Tomato',
       farmersCount: 245,
       price: '₹18/kg',
-      image: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=400&q=80'
+      image: '/assets/images/unsplash/mandi-produce.jpg'
     },
     {
       id: 'rice',
       crop: 'Rice',
       farmersCount: 320,
       price: '₹22/kg',
-      image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=400&q=80'
+      image: '/assets/images/unsplash/farmer-essentials-seeds.jpg'
     },
     {
       id: 'potato',
       crop: 'Potato',
       farmersCount: 189,
       price: '₹16/kg',
-      image: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=400&q=80'
+      image: '/assets/images/unsplash/farmer-essentials-seeds.jpg'
     }
   ];
 

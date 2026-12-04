@@ -6,7 +6,7 @@
  */
 :root {
   /* Brand */
-  --bf-forest-950: #123628;
+  --bf-forest-950: #153C2B;
   --bf-forest-900: #153C2B;
   --bf-forest-800: #1C5139;
   --bf-green-700: #246B48;
@@ -29,9 +29,9 @@
   /* Semantic states */
   --bf-success: #246B48;
   --bf-success-bg: #E7EFE4;
-  --bf-warning: #7A4C12;
+  --bf-warning: #9B681C;
   --bf-warning-bg: #F7EDD8;
-  --bf-danger: #A33D35;
+  --bf-danger: #B84036;
   --bf-danger-bg: #F7E6E2;
 
   /* Typography */

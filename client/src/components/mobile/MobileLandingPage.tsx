@@ -13,7 +13,7 @@ export const MobileLandingPage: React.FC = () => {
  eyebrow: 'BHARATFARM',
  title: t('landing.slide1Title'),
  description: t('landing.slide1Desc'),
- image: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=1080&q=85',
+ image: '/assets/images/unsplash/climate-weather-field.jpg',
  chips: [t('landing.chipSmartAgri'), t('landing.chipFarmerFirst')]
  },
  {
@@ -21,7 +21,7 @@ export const MobileLandingPage: React.FC = () => {
  eyebrow: t('landing.slide2Eyebrow'),
  title: t('landing.slide2Title'),
  description: t('landing.slide2Desc'),
- image: 'https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=1080&q=85',
+ image: '/assets/images/unsplash/farmer-essentials-seeds.jpg',
  chips: [t('landing.chipClimateRisk'), t('landing.chipCropHealth'), t('landing.chipSatelliteData')]
  },
  {
@@ -29,7 +29,7 @@ export const MobileLandingPage: React.FC = () => {
  eyebrow: t('landing.slide3Eyebrow'),
  title: t('landing.slide3Title'),
  description: t('landing.slide3Desc'),
- image: 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=1080&q=85',
+ image: '/assets/images/unsplash/home-farmer-hero.jpg',
  chips: [t('landing.chipSmartMandi'), t('landing.chipAggregation'), t('landing.chipBestValue')]
  },
  {
@@ -37,7 +37,7 @@ export const MobileLandingPage: React.FC = () => {
  eyebrow: t('landing.slide4Eyebrow'),
  title: t('landing.slide4Title'),
  description: t('landing.slide4Desc'),
- image: 'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=1080&q=85',
+ image: '/assets/images/unsplash/field-mapping-aerial.jpg',
  chips: [t('landing.chipClimateRisk'), t('landing.chipAggregation'), t('landing.chipSmartMandi'), t('landing.chipSahayak'), t('landing.chipFieldMapping')]
  }
  ];

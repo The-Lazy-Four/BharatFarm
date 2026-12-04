@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { SmartMandiService, MandiRoute } from '../smartMandi.service.js';
 import { LiveMandiPriceDashboard } from './LiveMandiPriceDashboard.js';
-import { FieldRecord } from '../../field-mapping/fieldMapping.service.js';
-import { useAuth } from '../../../../context/AuthContext.js';
 import { useLanguage } from '../../../../context/LanguageContext.js';
 import type {
- BuyerRequirement,
  FarmerSupply,
  SupplyPool,
  SmartCollectionPlan,
@@ -99,6 +97,7 @@ const POPULAR_CROPS = ['Potato', 'Tomato', 'Wheat', 'Paddy', 'Onion', 'Chilli', 
 
 export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props) => {
  const { t } = useLanguage();
+ const navigate = useNavigate();
 
  // Collapsible advanced location disclosure
  const [showAdvancedLocation, setShowAdvancedLocation] = useState(false);
@@ -115,7 +114,7 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  maxWidth: '500px',
  margin: '0 auto',
  boxSizing: 'border-box',
- fontFamily: 'Urbanist, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+ fontFamily: 'Manrope, "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
  }}>
 
  {/* ── 1. COMPACT PAGE HEADER & SUBTITLE ─────────────────────── */}
@@ -1134,6 +1133,9 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  <div style={{ fontSize: '0.74rem', color: '#14532D', lineHeight: 1.3, fontWeight: 600 }}>
  <strong>Why this Mandi?</strong> Best net realization after deducting transport freight from your village.
  </div>
+ <button type="button" onClick={() => navigate(`/farmer-pooling/pools?mandi=${encodeURIComponent(bestMandi.mandiName)}`)} style={{ minHeight: 44, border: 0, borderRadius: 999, background: '#246B48', color: '#fff', fontWeight: 800, padding: '0 16px', cursor: 'pointer' }}>
+ Find transport pools for {bestMandi.mandiName}
+ </button>
  </div>
  );
  })()}
@@ -1173,6 +1175,9 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  <div style={{ fontSize: '0.66rem', color: '#94A3B8' }}>
  Gross: ₹{mandi.grossPricePerQtl}
  </div>
+ <button type="button" onClick={() => navigate(`/farmer-pooling/pools?mandi=${encodeURIComponent(mandi.mandiName)}`)} style={{ width: '100%', minHeight: 42, marginTop: 10, border: '1px solid #DCE3D9', borderRadius: 999, background: '#FFFDF8', color: '#246B48', fontWeight: 800, cursor: 'pointer' }}>
+ Find transport to this mandi
+ </button>
  </div>
  </div>
  ))}

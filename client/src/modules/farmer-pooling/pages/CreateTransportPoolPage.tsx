@@ -1,225 +1,125 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MapPin, Truck, CheckCircle2, AlertTriangle, ArrowRight, Package } from 'lucide-react';
-import { MobilePageHeader, MobileStatusChip } from '../../../components/mobile/ui/MobilePrimitives.js';
+import { ArrowRight, CheckCircle2, MapPin, Package, Truck } from 'lucide-react';
+import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives.js';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
+import { CropListingDto, FarmerPoolingService } from '../farmerPooling.service.js';
 
-const STEPS = ['Route', 'Crop & Load', 'Transporter', 'Review'];
+const STEPS = ['Route', 'Crop & Load', 'Vehicle', 'Review'];
 
 export const CreateTransportPoolPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialMandi = searchParams.get('mandi') || '';
-
   const [step, setStep] = useState(0);
-  const [pickup, setPickup] = useState('');
   const [destination, setDestination] = useState(initialMandi);
-  const [roadValidated, setRoadValidated] = useState<boolean | null>(null);
-  const [crop, setCrop] = useState('Paddy');
-  const [quantityKg, setQuantityKg] = useState('1000');
-  const [transportDate, setTransportDate] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [listings, setListings] = useState<CropListingDto[]>([]);
+  const [listingIds, setListingIds] = useState<string[]>([]);
+  const [vehicleCapacity, setVehicleCapacity] = useState('5000');
+  const [loadingListings, setLoadingListings] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [createdPoolId, setCreatedPoolId] = useState('');
 
-  const handleValidateRoad = () => {
-    if (!pickup.trim()) {
-      setRoadValidated(false);
-      return;
+  useEffect(() => {
+    if (step !== 1 || listings.length) return;
+    let active = true;
+    setLoadingListings(true);
+    FarmerPoolingService.getMyListings()
+      .then((data) => { if (active) setListings(data.filter((item) => (item.status || item.listing_status || 'AVAILABLE') === 'AVAILABLE')); })
+      .catch((err: any) => { if (active) setError(err?.message || 'Could not load available crop listings.'); })
+      .finally(() => { if (active) setLoadingListings(false); });
+    return () => { active = false; };
+  }, [step, listings.length]);
+
+  const submit = async () => {
+    setSubmitting(true);
+    setError('');
+    try {
+      const result = await FarmerPoolingService.createPool(listingIds, destination.trim(), Number(vehicleCapacity));
+      setCreatedPoolId(result.pool.pool_id || result.pool.id || '');
+    } catch (err: any) {
+      setError(err?.message || 'The pool could not be created.');
+    } finally {
+      setSubmitting(false);
     }
-    setRoadValidated(pickup.trim().length >= 3);
   };
 
-  if (submitted) {
-    return (
-      <div className="bf-mobile-shell" style={{ paddingBottom: '88px' }}>
-        <MobilePageHeader title="Booking Request Sent" backTo="/farmer-pooling/pools" />
-        <main style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div className="bf-mobile-card" style={{ textAlign: 'center', padding: '24px 16px' }}>
-            <CheckCircle2 size={40} color="#246B48" style={{ margin: '0 auto 12px' }} />
-            <h2 style={{ margin: '0 0 8px', fontSize: '20px', fontWeight: 800, color: 'var(--bf-forest-950)' }}>
-              Awaiting Transporter Acceptance
-            </h2>
-            <p style={{ margin: '0 0 16px', fontSize: '15px', color: 'var(--bf-text-muted)', lineHeight: 1.45 }}>
-              Your pool request for {quantityKg} kg {crop} from {pickup} to {destination || 'selected mandi'} has been
-              recorded. It will become joinable once a verified transporter accepts.
-            </p>
-            <MobileStatusChip label="Awaiting Transporter Acceptance" tone="warning" />
-            <div style={{ marginTop: '20px' }}>
-              <button
-                type="button"
-                className="bf-mobile-btn-primary"
-                style={{ width: '100%' }}
-                onClick={() => navigate('/farmer-pooling/pools')}
-              >
-                Back to Transport Pools
-              </button>
-            </div>
-          </div>
-        </main>
-        <MobileBottomNav />
-      </div>
-    );
+  if (createdPoolId) {
+    return <div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 90 }}>
+      <MobilePageHeader title="Pool created" backTo="/farmer-pooling/pools" />
+      <main style={{ padding: 16 }}><section className="bf-mobile-card" style={{ textAlign: 'center', padding: 24 }}>
+        <CheckCircle2 size={42} color="#246B48" style={{ margin: '0 auto 12px' }} />
+        <h2 style={{ margin: '0 0 8px', color: '#153C2B', fontSize: 23 }}>Your pool is ready</h2>
+        <p style={{ color: '#59685F' }}>Share this Pool ID with farmers joining your trip.</p>
+        <strong style={{ display: 'block', padding: 14, background: '#E7EFE4', borderRadius: 12, fontSize: 19, overflowWrap: 'anywhere' }}>{createdPoolId}</strong>
+        <p style={{ fontSize: 13, color: '#59685F', lineHeight: 1.5 }}>Transporter quotations appear after the pool is confirmed. No fare is available until a transporter submits a quote.</p>
+        <button type="button" className="bf-mobile-btn-primary" style={{ width: '100%' }} onClick={() => navigate(`/farmer-pooling/pools/${encodeURIComponent(createdPoolId)}`)}>View pool details</button>
+      </section></main><MobileBottomNav />
+    </div>;
   }
 
-  return (
-    <div className="bf-mobile-shell" style={{ paddingBottom: '88px' }}>
-      <MobilePageHeader title="Create Transport Pool" subtitle={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`} backTo="/farmer-pooling/pools" />
+  const selected = listings.filter((item) => listingIds.includes(item.listing_id || item.id || ''));
+  const capacityKg = Number(vehicleCapacity) || 0;
+  const availableKg = selected.reduce((sum, item) => sum + Number(item.remaining_quantity_kg ?? item.quantity_kg ?? item.available_quantity_kg ?? 0), 0);
 
-      <main style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {/* Stepper */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
-          {STEPS.map((label, idx) => (
-            <div key={label} style={{ textAlign: 'center' }}>
-              <div
-                style={{
-                  height: '6px',
-                  borderRadius: '999px',
-                  backgroundColor: idx <= step ? 'var(--bf-green-600, #2F8056)' : 'var(--bf-border, #DCE3D9)',
-                  marginBottom: '4px',
-                }}
-              />
-              <span style={{ fontSize: '12px', fontWeight: idx === step ? 800 : 600, color: idx <= step ? 'var(--bf-forest-950)' : 'var(--bf-text-muted)' }}>
-                {label}
-              </span>
-            </div>
-          ))}
-        </div>
+  return <div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 90 }}>
+    <MobilePageHeader title="Create transport pool" subtitle={`Step ${step + 1} of ${STEPS.length} · ${STEPS[step]}`} backTo="/farmer-pooling/pools" />
+    <main style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }} aria-label={`Step ${step + 1} of 4`}>
+        {STEPS.map((label, index) => <div key={label}><div style={{ height: 6, borderRadius: 99, background: index <= step ? '#246B48' : '#DCE3D9', marginBottom: 5 }} /><span style={{ fontSize: 11, color: index === step ? '#153C2B' : '#59685F', fontWeight: index === step ? 800 : 600 }}>{label}</span></div>)}
+      </div>
+      {error && <div role="alert" className="bf-mobile-card" style={{ color: '#A33D35' }}>{error}</div>}
 
-        {step === 0 && (
-          <div className="bf-mobile-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Select Route &amp; Pickup</h2>
-            <div>
-              <label style={{ display: 'block', fontSize: '14px', fontWeight: 700, marginBottom: '6px' }}>
-                Pickup Location (Main Road Access Required)
-              </label>
-              <input
-                type="text"
-                value={pickup}
-                onChange={(e) => { setPickup(e.target.value); setRoadValidated(null); }}
-                placeholder="e.g. Khatra Main Road, Bankura"
-                style={{ width: '100%', height: '48px', padding: '0 14px', borderRadius: '12px', border: '1px solid var(--bf-border)', fontSize: '15px', boxSizing: 'border-box' }}
-              />
-            </div>
+      {step === 0 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 14 }}>
+        <div><MapPin color="#246B48" /><h2 style={{ margin: '5px 0', color: '#153C2B' }}>Where are you going?</h2><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>Choose the mandi your crop listing is headed to.</p></div>
+        <label style={{ fontWeight: 700, fontSize: 14 }}>Destination mandi<input autoComplete="off" value={destination} onChange={(event) => setDestination(event.target.value)} placeholder="e.g. Bankura Mandi" style={{ display: 'block', marginTop: 6, width: '100%', height: 48, padding: '0 12px', borderRadius: 12, border: '1px solid #DCE3D9', fontSize: 16, boxSizing: 'border-box' }} /></label>
+        <div style={{ padding: 12, background: '#F7EDD8', borderRadius: 12, color: '#7A4C12', fontSize: 13, lineHeight: 1.4 }}>Pickup points come from your saved crop listings. Add a listing first if it is not available in the next step.</div>
+        <button type="button" className="bf-mobile-btn-primary" disabled={!destination.trim()} onClick={() => setStep(1)}>Choose crop listings <ArrowRight size={17} /></button>
+      </section>}
 
-            <div>
-              <label style={{ display: 'block', fontSize: '14px', fontWeight: 700, marginBottom: '6px' }}>
-                Destination Mandi
-              </label>
-              <input
-                type="text"
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                placeholder="e.g. Bankura Mandi"
-                style={{ width: '100%', height: '48px', padding: '0 14px', borderRadius: '12px', border: '1px solid var(--bf-border)', fontSize: '15px', boxSizing: 'border-box' }}
-              />
-            </div>
+      {step === 1 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 12 }}>
+        <div><Package color="#246B48" /><h2 style={{ margin: '5px 0', color: '#153C2B' }}>Add your harvest</h2><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>Select available listings to build this pool.</p></div>
+        {loadingListings ? <p>Loading your listings…</p> : listings.length === 0 ? <div style={{ padding: 14, background: '#F0EEE5', borderRadius: 12 }}><p style={{ marginTop: 0 }}>No available crop listings were found.</p><button type="button" className="bf-mobile-btn-secondary" onClick={() => navigate('/farmer/listings')}>Create a crop listing</button></div> : listings.map((item) => {
+          const id = item.listing_id || item.id || '';
+          const active = listingIds.includes(id);
+          return <label key={id} style={{ display: 'flex', gap: 11, alignItems: 'center', padding: 12, borderRadius: 13, border: `1px solid ${active ? '#246B48' : '#DCE3D9'}`, background: active ? '#E7EFE4' : '#FFFDF8' }}><input type="checkbox" checked={active} onChange={(event) => {
+            if (event.target.checked) {
+              const selectedCrop = selected[0]?.commodity || selected[0]?.crop_name;
+              const listingCrop = item.commodity || item.crop_name;
+              if (selectedCrop && listingCrop && selectedCrop.toLocaleLowerCase() !== listingCrop.toLocaleLowerCase()) {
+                setError('A transport pool can carry one crop type. Create separate pools for other crops.');
+                return;
+              }
+              setError('');
+              setListingIds((current) => [...current, id]);
+            } else {
+              setListingIds((current) => current.filter((value) => value !== id));
+              setError('');
+            }
+          }} /><span><strong>{item.commodity || item.crop_name || 'Crop'}</strong><br /><small style={{ color: '#59685F' }}>{Number(item.remaining_quantity_kg ?? item.quantity_kg ?? item.available_quantity_kg ?? 0).toLocaleString()} kg · {item.pickup_location || 'Farm pickup'}</small></span></label>;
+        })}
+        {availableKg > 0 && <div style={{ fontSize: 14, color: '#59685F' }}>Selected load: <strong style={{ color: '#153C2B' }}>{availableKg.toLocaleString()} kg</strong></div>}
+        <div style={{ display: 'flex', gap: 9 }}><button type="button" className="bf-mobile-btn-secondary" onClick={() => setStep(0)}>Back</button><button type="button" className="bf-mobile-btn-primary" disabled={!listingIds.length} onClick={() => setStep(2)}>Next <ArrowRight size={17} /></button></div>
+      </section>}
 
-            <button type="button" className="bf-mobile-btn-secondary" onClick={handleValidateRoad}>
-              <MapPin size={18} />
-              <span>Check Main-Road Access</span>
-            </button>
+      {step === 2 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 14 }}>
+        <div><Truck color="#246B48" /><h2 style={{ margin: '5px 0', color: '#153C2B' }}>Set vehicle capacity</h2><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>This sets the maximum load for the shared vehicle.</p></div>
+        <label style={{ fontWeight: 700, fontSize: 14 }}>Capacity (kg)<input type="number" min={Math.max(availableKg, 200)} value={vehicleCapacity} onChange={(event) => setVehicleCapacity(event.target.value)} style={{ display: 'block', marginTop: 6, width: '100%', height: 48, padding: '0 12px', borderRadius: 12, border: '1px solid #DCE3D9', fontSize: 16, boxSizing: 'border-box' }} /></label>
+        {capacityKg > 0 && capacityKg < availableKg && <div role="alert" style={{ color: '#A33D35', fontSize: 13 }}>Vehicle capacity must cover selected listings ({availableKg.toLocaleString()} kg).</div>}
+        <div style={{ padding: 12, background: '#E7EFE4', borderRadius: 12, color: '#153C2B', fontSize: 13, lineHeight: 1.4 }}>Vehicle choices and freight quotes become available after a transporter responds to the confirmed pool.</div>
+        <div style={{ display: 'flex', gap: 9 }}><button type="button" className="bf-mobile-btn-secondary" onClick={() => setStep(1)}>Back</button><button type="button" className="bf-mobile-btn-primary" disabled={!capacityKg || capacityKg < availableKg} onClick={() => setStep(3)}>Review pool <ArrowRight size={17} /></button></div>
+      </section>}
 
-            {roadValidated === true && (
-              <MobileStatusChip label="Main-road pickup point entered" tone="success" icon={<CheckCircle2 size={14} />} />
-            )}
-            {roadValidated === false && (
-              <MobileStatusChip label="Enter a valid roadside pickup point" tone="error" icon={<AlertTriangle size={14} />} />
-            )}
-
-            <button
-              type="button"
-              className="bf-mobile-btn-primary"
-              disabled={!pickup.trim() || !destination.trim()}
-              onClick={() => setStep(1)}
-            >
-              <span>Next: Crop &amp; Load</span>
-              <ArrowRight size={18} />
-            </button>
-          </div>
-        )}
-
-        {step === 1 && (
-          <div className="bf-mobile-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Crop &amp; Quantity</h2>
-            <div>
-              <label style={{ display: 'block', fontSize: '14px', fontWeight: 700, marginBottom: '6px' }}>Crop</label>
-              <select
-                value={crop}
-                onChange={(e) => setCrop(e.target.value)}
-                style={{ width: '100%', height: '48px', padding: '0 12px', borderRadius: '12px', border: '1px solid var(--bf-border)', fontSize: '15px', backgroundColor: '#FFFFFF' }}
-              >
-                <option value="Paddy">Paddy</option>
-                <option value="Potato">Potato</option>
-                <option value="Wheat">Wheat</option>
-                <option value="Mustard">Mustard</option>
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '14px', fontWeight: 700, marginBottom: '6px' }}>Quantity (kg)</label>
-              <input
-                type="number"
-                min="50"
-                value={quantityKg}
-                onChange={(e) => setQuantityKg(e.target.value)}
-                style={{ width: '100%', height: '48px', padding: '0 14px', borderRadius: '12px', border: '1px solid var(--bf-border)', fontSize: '15px', boxSizing: 'border-box' }}
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '14px', fontWeight: 700, marginBottom: '6px' }}>Preferred Date</label>
-              <input
-                type="date"
-                value={transportDate}
-                onChange={(e) => setTransportDate(e.target.value)}
-                style={{ width: '100%', height: '48px', padding: '0 14px', borderRadius: '12px', border: '1px solid var(--bf-border)', fontSize: '15px', boxSizing: 'border-box' }}
-              />
-            </div>
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button type="button" className="bf-mobile-btn-secondary" style={{ flex: 1 }} onClick={() => setStep(0)}>Back</button>
-              <button type="button" className="bf-mobile-btn-primary" style={{ flex: 2 }} onClick={() => setStep(2)}>Next: Transporter</button>
-            </div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="bf-mobile-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Choose Transporter</h2>
-            <p style={{ margin: 0, fontSize: '14px', color: 'var(--bf-text-muted)', lineHeight: 1.45 }}>
-              Verified transporter matching and live quotes are dispatched upon request. No unverified ratings or placeholder quotes are shown.
-            </p>
-            <div style={{ padding: '14px', borderRadius: '14px', backgroundColor: 'var(--bf-green-100)', display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Truck size={24} color="#246B48" />
-              <div>
-                <div style={{ fontSize: '15px', fontWeight: 800 }}>Open Dispatch Request</div>
-                <div style={{ fontSize: '13px', color: 'var(--bf-text-muted)' }}>Notify verified nearby transporters for {quantityKg} kg {crop}</div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button type="button" className="bf-mobile-btn-secondary" style={{ flex: 1 }} onClick={() => setStep(1)}>Back</button>
-              <button type="button" className="bf-mobile-btn-primary" style={{ flex: 2 }} onClick={() => setStep(3)}>Review Request</button>
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="bf-mobile-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Review &amp; Submit</h2>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px' }}>
-              <MapPin size={16} color="#246B48" />
-              <span><strong>Route:</strong> {pickup} → {destination}</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px' }}>
-              <Package size={16} color="#246B48" />
-              <span><strong>Load:</strong> {quantityKg} kg {crop}</span>
-            </div>
-            <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }}>
-              <button type="button" className="bf-mobile-btn-secondary" style={{ flex: 1 }} onClick={() => setStep(2)}>Back</button>
-              <button type="button" className="bf-mobile-btn-primary" style={{ flex: 2 }} onClick={() => setSubmitted(true)}>
-                Submit Booking Request
-              </button>
-            </div>
-          </div>
-        )}
-      </main>
-      <MobileBottomNav />
-    </div>
-  );
+      {step === 3 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 12 }}>
+        <h2 style={{ margin: 0, color: '#153C2B' }}>Review your pool</h2>
+        <div><small style={{ color: '#59685F' }}>DESTINATION</small><div style={{ fontWeight: 700 }}>{destination}</div></div>
+        <div><small style={{ color: '#59685F' }}>CROP LISTINGS</small><div style={{ fontWeight: 700 }}>{selected.map((item) => item.commodity || item.crop_name || 'Crop').join(', ')}</div></div>
+        <div><small style={{ color: '#59685F' }}>LOAD / VEHICLE CAPACITY</small><div style={{ fontWeight: 700 }}>{availableKg.toLocaleString()} / {capacityKg.toLocaleString()} kg</div></div>
+        <p style={{ margin: 0, fontSize: 13, color: '#59685F', lineHeight: 1.4 }}>Pool details and a unique ID will be returned by the server. No transporter or price is selected until verified quotations arrive.</p>
+        <div style={{ display: 'flex', gap: 9 }}><button type="button" className="bf-mobile-btn-secondary" onClick={() => setStep(2)}>Back</button><button type="button" className="bf-mobile-btn-primary" disabled={submitting} onClick={() => void submit()}>{submitting ? 'Creating…' : 'Create pool'}</button></div>
+      </section>}
+    </main>
+    <MobileBottomNav />
+  </div>;
 };

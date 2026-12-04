@@ -4,8 +4,8 @@
    Natural surfaces · Accessible Indian Portal · Dual theme
    ============================================================ */
 
-/* ── Google Fonts (Noto Sans for GIGW compliance + Urbanist) ── */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Urbanist:wght@400;500;600;700;800&display=swap');
+/* ── BharatFarm type system: Manrope + Bengali/Devanagari Noto Sans ── */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
 @import './mobile-tokens.css';
 
 .material-symbols-outlined {
@@ -31,7 +31,7 @@
    ============================================================ */
 :root,
 [data-theme="light"] {
-  --font-family: 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Urbanist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-family: 'Manrope', 'Noto Sans Devanagari', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   /* Institutional Government Palette */
   --gov-navy: #12345A;

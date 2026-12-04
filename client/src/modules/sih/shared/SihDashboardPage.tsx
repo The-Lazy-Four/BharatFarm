@@ -27,7 +27,7 @@ export const SihDashboardPage: React.FC = () => {
  title: t('sihDashboard.climateRiskTitle'),
  subtitle: t('sihDashboard.climateRiskSubtitle'),
  icon: '️',
- imageUrl: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1000&q=85',
+ imageUrl: '/assets/images/unsplash/home-farmer-hero.jpg',
  path: '/sih/climate-risk',
  badge: t('sihDashboard.climateRiskBadge'),
  actionText: t('sihDashboard.openWorkspace')
@@ -37,7 +37,7 @@ export const SihDashboardPage: React.FC = () => {
  title: t('sihDashboard.aggregationTitle'),
  subtitle: t('sihDashboard.aggregationSubtitle'),
  icon: '',
- imageUrl: 'https://images.unsplash.com/photo-1586771107445-d3ca888129ff?auto=format&fit=crop&w=1000&q=85',
+ imageUrl: '/assets/images/unsplash/farmer-essentials-seeds.jpg',
  path: '/sih/smart-mandi?tab=sell',
  badge: t('sihDashboard.aggregationBadge'),
  actionText: t('sihDashboard.openWorkspace')
@@ -47,7 +47,7 @@ export const SihDashboardPage: React.FC = () => {
  title: t('sihDashboard.cropInsuranceTitle'),
  subtitle: t('sihDashboard.cropInsuranceSubtitle'),
  icon: '️',
- imageUrl: 'https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?auto=format&fit=crop&w=1000&q=85',
+ imageUrl: '/assets/images/unsplash/before-you-sow.jpg',
  path: '/sih/crop-insurance',
  badge: t('sihDashboard.cropInsuranceBadge'),
  actionText: t('sihDashboard.openWorkspace')
@@ -57,7 +57,7 @@ export const SihDashboardPage: React.FC = () => {
  title: t('sihDashboard.smartMandiTitle'),
  subtitle: t('sihDashboard.smartMandiSubtitle'),
  icon: '',
- imageUrl: 'https://images.unsplash.com/photo-1610348725531-843dff563e2c?auto=format&fit=crop&w=1000&q=85',
+ imageUrl: '/assets/images/unsplash/mandi-produce.jpg',
  path: '/sih/smart-mandi',
  badge: t('sihDashboard.smartMandiBadge'),
  actionText: t('sihDashboard.openWorkspace')
@@ -67,7 +67,7 @@ export const SihDashboardPage: React.FC = () => {
  title: t('sihDashboard.sahayakTitle'),
  subtitle: t('sihDashboard.sahayakSubtitle'),
  icon: '',
- imageUrl: 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=1000&q=85',
+ imageUrl: '/assets/images/unsplash/home-farmer-hero.jpg',
  path: '/sih/sahayak',
  badge: t('sihDashboard.sahayakBadge'),
  actionText: t('sihDashboard.openWorkspace')
@@ -77,7 +77,7 @@ export const SihDashboardPage: React.FC = () => {
  title: t('sihDashboard.priceRiskTitle'),
  subtitle: t('sihDashboard.priceRiskSubtitle'),
  icon: '',
- imageUrl: 'https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=1000&q=85',
+ imageUrl: '/assets/images/unsplash/farmer-essentials-seeds.jpg',
  path: '/sih/price-risk',
  badge: t('sihDashboard.priceRiskBadge'),
  actionText: t('sihDashboard.openAdvisor')

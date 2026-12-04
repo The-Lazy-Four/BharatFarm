@@ -117,7 +117,7 @@ export const MobileCropInsuranceView: React.FC<MobileCropInsuranceViewProps> = (
         boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
       }}>
         <img
-          src={satEvidence?.satelliteImage || "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80"}
+          src={satEvidence?.satelliteImage || "/assets/images/unsplash/crop-insurance.jpg"}
           alt="Satellite farm view"
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
         />

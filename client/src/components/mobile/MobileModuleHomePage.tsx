@@ -16,12 +16,24 @@ import {
   MessageSquare,
   Users,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
 import { usePWA } from '../../context/PWAContext.js';
 import { MobileBottomNav } from './MobileBottomNav.js';
 import { PriceRiskService } from '../../modules/sih/price-risk/priceRisk.service.js';
 import { ClimateRiskService } from '../../modules/sih/climate-risk/climateRisk.service.js';
+
+interface HomeAction {
+  title: string;
+  subtitle: string;
+  Icon: LucideIcon;
+  to: string;
+  bg: string;
+  iconColor: string;
+  image?: string;
+  alt?: string;
+}
 
 export const MobileModuleHomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -91,7 +103,7 @@ export const MobileModuleHomePage: React.FC = () => {
     }
   };
 
-  const primaryActions = [
+  const primaryActions: HomeAction[] = [
     {
       title: tr('mobileHome.liveMandi', 'Live Mandi Prices'),
       subtitle: tr('mobileHome.liveMandiSub', 'Official market rates & trends'),
@@ -119,6 +131,8 @@ export const MobileModuleHomePage: React.FC = () => {
       to: '/sih/price-risk',
       bg: '#EAF2FA',
       iconColor: '#2F5D8C',
+      image: '/assets/images/unsplash/before-you-sow.jpg',
+      alt: 'Young green crop seedlings in soil',
     },
     {
       title: 'Climate Risk',
@@ -127,10 +141,12 @@ export const MobileModuleHomePage: React.FC = () => {
       to: '/sih/climate-risk',
       bg: '#E9F0E7',
       iconColor: '#15372F',
+      image: '/assets/images/unsplash/climate-weather-field.jpg',
+      alt: 'Crop field under open sky',
     },
   ];
 
-  const farmAndSupportActions = [
+  const farmAndSupportActions: HomeAction[] = [
     {
       title: 'Field Mapping',
       subtitle: 'GPS & satellite plot registration',
@@ -138,6 +154,8 @@ export const MobileModuleHomePage: React.FC = () => {
       to: '/sih/field-mapping',
       bg: '#E9F0E7',
       iconColor: '#286B4B',
+      image: '/assets/images/unsplash/field-mapping-aerial.jpg',
+      alt: 'Aerial view of cultivated farmland',
     },
     {
       title: 'Crop Insurance',
@@ -146,6 +164,8 @@ export const MobileModuleHomePage: React.FC = () => {
       to: '/sih/crop-insurance',
       bg: '#EAF2FA',
       iconColor: '#2F5D8C',
+      image: '/assets/images/unsplash/crop-insurance.jpg',
+      alt: 'Healthy golden harvest field',
     },
     {
       title: 'Group Selling',
@@ -401,6 +421,8 @@ export const MobileModuleHomePage: React.FC = () => {
                   <img
                     src={image}
                     alt={alt || title}
+                    loading="lazy"
+                    decoding="async"
                     style={{
                       width: '100%',
                       height: '72px',
@@ -449,7 +471,7 @@ export const MobileModuleHomePage: React.FC = () => {
               gap: '12px',
             }}
           >
-            {farmAndSupportActions.map(({ title, subtitle, Icon, to, bg, iconColor }) => (
+            {farmAndSupportActions.map(({ title, subtitle, Icon, to, bg, iconColor, image, alt }) => (
               <button
                 key={to}
                 type="button"
@@ -461,24 +483,38 @@ export const MobileModuleHomePage: React.FC = () => {
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '10px',
-                  padding: '14px',
+                  padding: '12px',
                   justifyContent: 'space-between',
+                  overflow: 'hidden',
                 }}
               >
-                <div
-                  style={{
-                    width: '42px',
-                    height: '42px',
-                    borderRadius: '12px',
-                    backgroundColor: bg,
-                    color: iconColor,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Icon size={20} />
-                </div>
+                {image ? (
+                  <img
+                    src={image}
+                    alt={alt || title}
+                    style={{
+                      width: '100%',
+                      height: '68px',
+                      objectFit: 'cover',
+                      borderRadius: '12px',
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: '42px',
+                      height: '42px',
+                      borderRadius: '12px',
+                      backgroundColor: bg,
+                      color: iconColor,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Icon size={20} />
+                  </div>
+                )}
                 <div>
                   <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--bf-ink, #1C2923)', lineHeight: 1.25 }}>
                     {title}

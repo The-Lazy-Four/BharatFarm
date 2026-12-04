@@ -22,6 +22,28 @@ import { logger } from '../utils/logger.js';
 const router = Router();
 router.use(authenticateToken);
 
+/** List open pools, or pools the current farmer organizes/has joined. */
+router.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  let query = db.from('transport_pools').select('*').order('created_at', { ascending: false });
+  if (req.query.scope === 'mine') {
+    const userId = req.user!.id;
+    const { data: memberships } = await db.from('transport_pool_members').select('pool_id').eq('farmer_user_id', userId);
+    const ids = [...new Set((memberships ?? []).map((m: any) => String(m.pool_id)))];
+    query = ids.length
+      ? query.or(`organizer_user_id.eq.${userId},id.in.(${ids.join(',')})`)
+      : query.eq('organizer_user_id', userId);
+  } else {
+    query = query.eq('pool_status', 'OPEN');
+  }
+
+  const { data, error } = await query;
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  return ApiResponse.success(res, data ?? []);
+}));
+
 // ──────────────────────────────────────────────────────────
 // CREATE POOL
 // ──────────────────────────────────────────────────────────
@@ -95,9 +117,9 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
       destination_mandi: destinationMandi.trim(),
       destination_lat: destinationLat ? Number(destinationLat) : null,
       destination_lon: destinationLon ? Number(destinationLon) : null,
-      target_quantity_kg: totalQty,
+      target_quantity_kg: Math.max(capacity, totalQty),
       current_quantity_kg: totalQty,
-      fulfillment_percentage: 100,
+      fulfillment_percentage: Math.min(100, Math.round((totalQty / Math.max(capacity, totalQty)) * 100)),
       farmer_count: group.members.length,
       pool_status: 'OPEN'
     })
@@ -204,7 +226,7 @@ router.post('/:poolId/join', asyncHandler(async (req: AuthenticatedRequest, res:
   // Verify listing ownership
   const { data: listing } = await db
     .from('crop_listings')
-    .select('id, quantity_kg, listing_status')
+    .select('id, crop_name, quantity_kg, remaining_quantity_kg, listing_status')
     .eq('id', listingId)
     .eq('farmer_user_id', userId)
     .maybeSingle();
@@ -215,6 +237,14 @@ router.post('/:poolId/join', asyncHandler(async (req: AuthenticatedRequest, res:
   }
 
   const qty = Number(confirmedQuantityKg);
+  const remainingCapacity = Math.max(0, Number((pool as any).target_quantity_kg ?? 0) - Number((pool as any).current_quantity_kg ?? 0));
+  const listingCapacity = Number((listing as any).remaining_quantity_kg ?? (listing as any).quantity_kg ?? 0);
+  if (String((listing as any).crop_name ?? '').toLocaleLowerCase() !== String((pool as any).crop_name ?? '').toLocaleLowerCase()) {
+    return ApiResponse.error(res, 'Crop listing does not match this transport pool', 'CROP_MISMATCH', 409);
+  }
+  if (!Number.isFinite(qty) || qty <= 0 || qty > listingCapacity || qty > remainingCapacity) {
+    return ApiResponse.error(res, `Requested quantity exceeds available capacity (${remainingCapacity} kg)`, 'CAPACITY_EXCEEDED', 409);
+  }
   const { data, error } = await db
     .from('transport_pool_members')
     .insert({
@@ -235,9 +265,11 @@ router.post('/:poolId/join', asyncHandler(async (req: AuthenticatedRequest, res:
   }
 
   // Update pool current quantity
+  const updatedQuantity = Number((pool as any).current_quantity_kg ?? 0) + qty;
   await db.from('transport_pools')
     .update({
-      current_quantity_kg: (pool as any).current_quantity_kg + qty,
+      current_quantity_kg: updatedQuantity,
+      fulfillment_percentage: Math.min(100, Math.round((updatedQuantity / Math.max(Number((pool as any).target_quantity_kg ?? updatedQuantity), 1)) * 100)),
       farmer_count: (pool as any).farmer_count + 1,
       updated_at: new Date().toISOString()
     })

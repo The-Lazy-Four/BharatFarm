@@ -202,7 +202,7 @@ export const CropInsuranceVerificationPage: React.FC = () => {
           border: '1px solid #E2E8F0'
         }}>
           <img
-            src={satEvidence?.satelliteImage || "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80"}
+            src={satEvidence?.satelliteImage || "/assets/images/unsplash/crop-insurance.jpg"}
             alt="Satellite farm view"
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
@@ -305,7 +305,7 @@ export const CropInsuranceVerificationPage: React.FC = () => {
                 <span style={{ color: '#86EFAC' }}>{t('cropInsurance.ndviScore')}: 0.74</span>
               </div>
               <div style={{ height: '140px', position: 'relative' }}>
-                <img src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=80" alt="Pre-disaster satellite view" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img src="/assets/images/unsplash/crop-insurance.jpg" alt="Illustrative crop field photograph, not satellite evidence" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 <div style={{ position: 'absolute', top: '8px', right: '8px', background: 'rgba(22, 163, 74, 0.9)', color: '#FFFFFF', fontSize: '0.7rem', fontWeight: 800, padding: '0.2rem 0.5rem', borderRadius: '6px' }}>
                   {t('cropInsurance.healthyCanopy')}
                 </div>
@@ -324,7 +324,7 @@ export const CropInsuranceVerificationPage: React.FC = () => {
                 <span style={{ color: '#FCA5A5' }}>{t('cropInsurance.ndviScore')}: 0.28</span>
               </div>
               <div style={{ height: '140px', position: 'relative' }}>
-                <img src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=80" alt="Post-disaster satellite view" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'sepia(40%) hue-rotate(180deg) saturate(140%)' }} />
+                <img src="/assets/images/unsplash/crop-insurance.jpg" alt="Illustrative crop field photograph, not satellite evidence" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'sepia(40%) hue-rotate(180deg) saturate(140%)' }} />
                 <div style={{ position: 'absolute', top: '8px', right: '8px', background: 'rgba(220, 38, 38, 0.9)', color: '#FFFFFF', fontSize: '0.7rem', fontWeight: 800, padding: '0.2rem 0.5rem', borderRadius: '6px' }}>
                   {t('cropInsurance.severeDecline')}
                 </div>

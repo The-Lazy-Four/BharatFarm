@@ -23,14 +23,26 @@ export interface CropListingDto {
 export interface TransportPoolDto {
   pool_id?: string;
   id?: string;
-  commodity: string;
+  commodity?: string;
+  crop_name?: string;
   target_mandi?: string;
+  destination_mandi?: string;
   mandi_id?: string;
   total_required_capacity?: number;
+  target_quantity_kg?: number;
   available_capacity?: number;
+  current_quantity_kg?: number;
+  organizer_user_id?: string;
   pool_status?: string;
   departure_window_start?: string;
   departure_window_end?: string;
+  created_at?: string;
+}
+
+export interface TransportPoolDetailDto {
+  pool: TransportPoolDto;
+  members: Array<{ confirmed_quantity_kg?: number; membership_status?: string }>;
+  quotations: Array<Record<string, unknown>>;
 }
 
 export const FarmerPoolingService = {
@@ -67,8 +79,38 @@ export const FarmerPoolingService = {
     return res.data ?? [];
   },
 
-  async joinPool(poolId: string, quantityQuintals: number): Promise<unknown> {
-    return ApiClient.post(`/pools/${poolId}/join`, { quantityQuintals });
+  async getMyPools(): Promise<TransportPoolDto[]> {
+    const res = await ApiClient.get<TransportPoolDto[]>('/pools?scope=mine');
+    return res.data ?? [];
+  },
+
+  async getPool(poolId: string): Promise<TransportPoolDetailDto> {
+    const res = await ApiClient.get<TransportPoolDetailDto>(`/pools/${encodeURIComponent(poolId)}`);
+    if (!res.success || !res.data) throw new Error(res.error?.message || 'Could not load pool details.');
+    return res.data;
+  },
+
+  async createPool(listingIds: string[], destinationMandi: string, vehicleCapacityKg: number): Promise<{ pool: TransportPoolDto }> {
+    const res = await ApiClient.post<{ pool: TransportPoolDto }>('/pools', { listingIds, destinationMandi, vehicleCapacityKg });
+    if (!res.success || !res.data) throw new Error(res.error?.message || 'Could not create transport pool.');
+    return res.data;
+  },
+
+  async joinPool(poolId: string, listingId: string, confirmedQuantityKg: number): Promise<unknown> {
+    const res = await ApiClient.post(`/pools/${poolId}/join`, { listingId, confirmedQuantityKg });
+    if (!res.success) throw new Error(res.error?.message || 'Could not join pool.');
+    return res.data;
+  },
+
+  async confirmPool(poolId: string): Promise<void> {
+    const res = await ApiClient.post(`/pools/${encodeURIComponent(poolId)}/confirm`, {});
+    if (!res.success) throw new Error(res.error?.message || 'Could not confirm this pool.');
+  },
+
+  async bookTransporter(poolId: string, quotationId: string, vehicleCapacityKg: number): Promise<unknown> {
+    const res = await ApiClient.post(`/pools/${encodeURIComponent(poolId)}/book`, { quotationId, vehicleCapacityKg });
+    if (!res.success) throw new Error(res.error?.message || 'Could not book this transporter.');
+    return res.data;
   },
 
   async leavePool(poolId: string): Promise<unknown> {

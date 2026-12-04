@@ -81,7 +81,7 @@ export const MobileFarmerProfileView: React.FC<MobileFarmerProfileViewProps> = (
  width: '100vw',
  background: '#F8FAFC',
  paddingBottom: '82px',
- fontFamily: 'Urbanist, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+ fontFamily: 'Manrope, "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
  boxSizing: 'border-box',
  overflowX: 'hidden'
  }}>
@@ -538,7 +538,7 @@ export const MobileFarmerProfileView: React.FC<MobileFarmerProfileViewProps> = (
  flexShrink: 0
  }}>
  <img
- src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=400&q=80"
+ src="/assets/images/unsplash/home-farmer-hero.jpg"
  alt={fieldReg.fieldName}
  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
  />

@@ -9,10 +9,8 @@ import { ModuleHomePage } from './pages/ModuleHomePage.js';
 
 // SIH Launcher Dashboard & Feature Workspaces
 import {
-  SihDashboardPage,
   ClimateRiskPage,
   ActionPlannerPage,
-  AggregationOptimizerPage,
   CropInsuranceVerificationPage,
   SmartMandiPage,
   SahayakPage,
@@ -29,7 +27,6 @@ import {
   FarmRecordsPage,
   FarmCalculatorPage,
   OrdersDeliveryPage,
-  ProfileSettingsPage,
   LoanEligibilityPage,
   CropRoadmapPage
 } from '../modules/basic-farmer-needs/index.js';
@@ -40,6 +37,7 @@ import { FarmerListingsPage } from '../modules/farmer-pooling/pages/FarmerListin
 import { SharedPoolsPage } from '../modules/farmer-pooling/pages/SharedPoolsPage.js';
 import { CreateTransportPoolPage } from '../modules/farmer-pooling/pages/CreateTransportPoolPage.js';
 import { TransportPoolDetailPage } from '../modules/farmer-pooling/pages/TransportPoolDetailPage.js';
+import { MarketDetailsPage } from '../modules/sih/smart-mandi/pages/MarketDetailsPage.js';
 
 /**
  * ProtectedRoute component — Redirects unauthenticated users to /login
@@ -194,6 +192,14 @@ export const AppRouter: React.FC = () => {
         }
       />
       <Route
+        path="/sih/market/:marketName"
+        element={
+          <ProtectedRoute>
+            <MarketDetailsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/sih/sahayak"
         element={
           <ProtectedRoute>
@@ -235,13 +241,14 @@ export const AppRouter: React.FC = () => {
         }
       />
       <Route
-        path="/farmer/pools"
+        path="/farmer-pooling/pools"
         element={
           <ProtectedRoute>
             <SharedPoolsPage />
           </ProtectedRoute>
         }
       />
+      <Route path="/farmer/pools" element={<Navigate to="/farmer-pooling/pools" replace />} />
       <Route
         path="/farmer-pooling/create"
         element={
