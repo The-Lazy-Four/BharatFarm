@@ -1,0 +1,74 @@
+{
+  "Rule Baseline": {
+    "mean_net_realization_inr": 45182.25,
+    "median_net_realization_inr": 40095.21,
+    "p10_net_realization_inr": 18349.14,
+    "p25_net_realization_inr": 25519.27,
+    "p75_net_realization_inr": 57462.8,
+    "p90_net_realization_inr": 79964.3,
+    "std_net_realization_inr": 26171.67,
+    "iqr_net_realization_inr": 31943.53,
+    "jains_fairness_index": 0.7497,
+    "mean_episode_reward": 45.1743,
+    "mean_spoilage_kg": 0.0,
+    "mean_delay_days": 0.0,
+    "mean_cost_per_kg_inr": 0.613,
+    "pool_utilization_pct": 75.5,
+    "paired_mean_diff_vs_rule_inr": 0.0,
+    "paired_ci95_inr": [
+      0.0,
+      0.0
+    ],
+    "win_pct_vs_rule": 0.0,
+    "tie_pct_vs_rule": 100.0,
+    "loss_pct_vs_rule": 0.0
+  },
+  "LinUCB": {
+    "mean_net_realization_inr": 42656.13,
+    "median_net_realization_inr": 37946.28,
+    "p10_net_realization_inr": 16892.11,
+    "p25_net_realization_inr": 24214.78,
+    "p75_net_realization_inr": 51244.71,
+    "p90_net_realization_inr": 69719.54,
+    "std_net_realization_inr": 25103.15,
+    "iqr_net_realization_inr": 27029.94,
+    "jains_fairness_index": 0.7437,
+    "mean_episode_reward": 42.6487,
+    "mean_spoilage_kg": 0.0,
+    "mean_delay_days": 0.0,
+    "mean_cost_per_kg_inr": 0.641,
+    "pool_utilization_pct": 77.0,
+    "paired_mean_diff_vs_rule_inr": -2526.11,
+    "paired_ci95_inr": [
+      -3099.55,
+      -1999.3
+    ],
+    "win_pct_vs_rule": 0.0,
+    "tie_pct_vs_rule": 39.5,
+    "loss_pct_vs_rule": 60.5
+  },
+  "PPO": {
+    "mean_net_realization_inr": 42470.91,
+    "median_net_realization_inr": 37834.87,
+    "p10_net_realization_inr": 16693.12,
+    "p25_net_realization_inr": 24482.01,
+    "p75_net_realization_inr": 51244.71,
+    "p90_net_realization_inr": 69719.54,
+    "std_net_realization_inr": 25251.07,
+    "iqr_net_realization_inr": 26762.7,
+    "jains_fairness_index": 0.7398,
+    "mean_episode_reward": 42.4242,
+    "mean_spoilage_kg": 0.0,
+    "mean_delay_days": 0.0,
+    "mean_cost_per_kg_inr": 0.745,
+    "pool_utilization_pct": 73.0,
+    "paired_mean_diff_vs_rule_inr": -2711.34,
+    "paired_ci95_inr": [
+      -3285.85,
+      -2173.97
+    ],
+    "win_pct_vs_rule": 0.0,
+    "tie_pct_vs_rule": 37.0,
+    "loss_pct_vs_rule": 63.0
+  }
+}

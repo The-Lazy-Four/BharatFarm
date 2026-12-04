@@ -1,0 +1,3 @@
+policy,mean_diff_inr,ci95_low_inr,ci95_high_inr,win_pct,tie_pct,loss_pct
+LinUCB,-2526.11,-3099.55,-1999.3,0.0,39.5,60.5
+PPO,-2711.34,-3285.85,-2173.97,0.0,37.0,63.0

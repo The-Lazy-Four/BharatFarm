@@ -1,0 +1,22 @@
+{
+  "generated_at": "2026-12-04T19:59:32.431690+00:00",
+  "episodes": 200,
+  "seeds": "2000..2199",
+  "artifacts": {
+    "ppo_market_policy.zip": "143d8e9386f39de282fc99a76da93498a75d1402deb4d48b3efd7e9f0fae6b30",
+    "linucb_bandit.npz": "5b8715cc8533d4e90adba0c3685e8be38cc5523a2715696373c2fdd4fc301d4a",
+    "episode_results.csv": "7d29bcfb6f3f15582ef87bd821f99801d788a1ea8efcf312c87e43781964763a",
+    "metrics_summary.json": "30ca74b4393d651b6c68f1ec66993d84e8e758ae5422869e0a0022546b30e8c2"
+  },
+  "graphs": {
+    "01_farmer_net_realization.png": "a146c72d4f8b59dc0a53dad2e11a8076a671fabf7617ab2f771ee6f1290083c7",
+    "02_net_realization_distribution.png": "46e1d6f303afd022e581d510f402424dbe79c8489ec6d46972b1789304d9ef28",
+    "03_episode_reward_distribution.png": "d730baf25738d3c1ebec00e698ef9b4a29b74589777f7d5f0891caebf663085f",
+    "05_spoilage_comparison.png": "16d8e7effe1dae6e976fcc531bd9c71fd9d83dc07c5d177bffa14786ba14633a",
+    "06_delivery_delay_comparison.png": "d1360b9248c11bb8ab1cd0b98ea89d69e06f9fcbc8a2be23dba8f8e91e7ac078",
+    "07_transport_efficiency.png": "91cdc9d1eac903d5bf7af847c5aa9b163611d6c865e7967b1cbdb859b0e394ac",
+    "08_farmer_fairness.png": "0cd694bc3007693c39282759e88621c3955b0afad56946501725a90fee8a05b8",
+    "09_farmer_benefit_analysis.png": "f755dd5433092c5c201ed6283d3d18d94835d7088e89a53be87df88bcca27386",
+    "10_overall_performance_dashboard.png": "30170dd3336ab1b50a3102ed0db6605a4157f0121dbaebd70975525457c44093"
+  }
+}
