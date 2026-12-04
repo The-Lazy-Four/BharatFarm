@@ -20,6 +20,9 @@ export const FarmerListingsPage: React.FC = () => {
   const [expectedPrice, setExpectedPrice] = useState('24');
   const [district, setDistrict] = useState('Purba Medinipur');
   const [stateName, setStateName] = useState('West Bengal');
+  const [needsFarm, setNeedsFarm] = useState(false);
+  const [farmName, setFarmName] = useState('My Farm');
+  const [savingFarm, setSavingFarm] = useState(false);
 
   const loadListings = async () => {
     setLoading(true);
@@ -67,7 +70,11 @@ export const FarmerListingsPage: React.FC = () => {
       setShowForm(false);
       await loadListings();
     } catch (err: any) {
-      setError(err?.message || 'Failed to create listing.');
+      const msg = err?.message || 'Failed to create listing.';
+      setError(msg);
+      if (msg.toLowerCase().includes('farm setup is required')) {
+        setNeedsFarm(true);
+      }
     }
   };
 
@@ -100,6 +107,42 @@ export const FarmerListingsPage: React.FC = () => {
       </div>
 
       {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">{error}</div>}
+      {needsFarm && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-3">
+          <div className="text-sm font-semibold text-amber-900">Register your farm first (one-time setup)</div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input value={farmName} onChange={(e) => setFarmName(e.target.value)} placeholder="Farm name" className="rounded-lg border border-amber-300 px-3 py-2 text-sm bg-white" />
+            <input value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} placeholder="Village" className="rounded-lg border border-amber-300 px-3 py-2 text-sm bg-white" />
+            <input value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="District" className="rounded-lg border border-amber-300 px-3 py-2 text-sm bg-white" />
+          </div>
+          <button
+            type="button"
+            disabled={savingFarm}
+            onClick={async () => {
+              setSavingFarm(true);
+              setError(null);
+              try {
+                await FarmerPoolingService.registerFarm({
+                  farmName: farmName.trim() || 'My Farm',
+                  village: pickupLocation.trim() || district,
+                  district,
+                  state: stateName,
+                  totalAreaAcres: 1,
+                });
+                setNeedsFarm(false);
+                setSuccess('Farm registered! Now click Save Listing again.');
+              } catch (e: any) {
+                setError(e?.message || 'Failed to register farm.');
+              } finally {
+                setSavingFarm(false);
+              }
+            }}
+            className="px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-medium hover:bg-amber-700"
+          >
+            {savingFarm ? 'Registering…' : 'Register Farm'}
+          </button>
+        </div>
+      )}
       {success && <div className="p-3 rounded-lg bg-emerald-50 text-emerald-700 text-sm border border-emerald-200">{success}</div>}
 
       {showForm && (

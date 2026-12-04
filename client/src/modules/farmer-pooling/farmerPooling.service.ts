@@ -52,6 +52,18 @@ export const FarmerPoolingService = {
     return res.data ?? [];
   },
 
+  async registerFarm(payload: {
+    farmName: string;
+    village: string;
+    district: string;
+    state: string;
+    totalAreaAcres?: number;
+  }): Promise<unknown> {
+    const res = await ApiClient.post('/farmer/farms', payload);
+    if (!res.success || !res.data) throw new Error(res.error?.message || 'Could not register farm.');
+    return res.data;
+  },
+
   async createListing(payload: {
     cropName: string;
     variety: string;
