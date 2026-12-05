@@ -121,7 +121,7 @@ function isPriceStale(arrivalDateStr: string | null | undefined, now: Date): boo
   if (!arrivalDateStr) return true;
   // AGMARKNET arrival dates are commonly DD/MM/YYYY; Date(string) does not
   // parse that format consistently across Node runtimes.
-  const slashDate = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(arrivalDateStr.trim());
+  const slashDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(arrivalDateStr.trim());
   const parsed = slashDate
     ? new Date(Number(slashDate[3]), Number(slashDate[2]) - 1, Number(slashDate[1]))
     : new Date(arrivalDateStr);
