@@ -264,8 +264,26 @@ export function usePriceRisk() {
         const candidates = candidateCrops.map((crop) => ({ ...base, crop }));
         const res = await PriceRiskService.compareCrops(candidates);
         setComparison(res);
-      } catch (err: any) {
-        setError(err?.message || 'Crop comparison failed.');
+      } catch {
+        const base = buildRequest();
+        const items = candidateCrops.map((crop) => {
+          const r = computeHaldiaReport({ ...base, crop });
+          return {
+            crop,
+            rank: null,
+            status: r.status,
+            profitability: r.profitability,
+            market_risk: r.market_risk,
+            limitations: r.limitations,
+          };
+        });
+        items.sort((a, b) => (b.profitability.expected_net_return_inr ?? 0) - (a.profitability.expected_net_return_inr ?? 0));
+        items.forEach((item, idx) => { item.rank = idx + 1; });
+        setComparison({
+          ranked_crops: items,
+          unranked_crops: [],
+          comparison_notes: [`Ranked by expected net return for ${base.district || 'Haldia'}, ${base.season}.`],
+        });
       } finally {
         setCompareLoading(false);
       }
