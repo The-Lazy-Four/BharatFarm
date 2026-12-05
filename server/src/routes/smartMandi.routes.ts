@@ -8,6 +8,7 @@ const controller = new SmartMandiController();
 
 router.get('/prices', asyncHandler(controller.getLivePrices));
 router.post('/prices/sync', authenticateToken, asyncHandler(controller.syncLivePrices));
+router.post('/prices/sync/cron', asyncHandler(controller.syncLivePricesCron));
 router.get('/models/status', asyncHandler(controller.getModelStatus));
 router.post('/predict-price', authenticateToken, asyncHandler(controller.predictPrice));
 router.post('/net-profit/compare', authenticateToken, asyncHandler(controller.compareNetProfit));
