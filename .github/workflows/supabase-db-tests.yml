@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - 'supabase/**'
+      - 'scripts/check-supabase-migration-versions.mjs'
       - '.github/workflows/supabase-db-tests.yml'
   pull_request:
     paths:
       - 'supabase/**'
+      - 'scripts/check-supabase-migration-versions.mjs'
       - '.github/workflows/supabase-db-tests.yml'
 
 jobs:
@@ -16,12 +18,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
+
+      - name: Validate Supabase migration versions
+        env:
+          MIGRATION_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/check-supabase-migration-versions.mjs "$MIGRATION_BASE_REF"
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
