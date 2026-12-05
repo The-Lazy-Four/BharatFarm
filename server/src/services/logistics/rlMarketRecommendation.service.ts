@@ -20,6 +20,10 @@ export interface RlMarketCandidate {
   road_distance_km: number;
   road_duration_min: number;
   estimated_transport_cost_inr: number;
+  /** Sum of known non-transport costs (loading/unloading, market fees, packaging, etc.). */
+  additional_costs_inr?: number;
+  /** Expected quantity loss from spoilage/handling, 0-100. */
+  spoilage_percent?: number;
   pool_available?: boolean;
   pool_remaining_kg?: number;
   pool_utilization?: number;
