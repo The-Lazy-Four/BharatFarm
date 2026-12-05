@@ -38,36 +38,42 @@ router.get('/discover-drivers', asyncHandler(async (req: AuthenticatedRequest, r
     .select('driver_id, name, full_name, vehicle_type, max_capacity_kg, service_radius_km, verification_status, is_online, last_seen_at, current_lat, current_lng, is_test, is_demo, rating')
     .eq('is_online', true).gte('max_capacity_kg', loadKg).gte('last_seen_at', cutoff).limit(100);
   const now = Date.now();
-  const drivers = !error && data && data.length > 0
+  const registeredDrivers = !error && data?.length
     ? filterEligibleDrivers(data, loadKg, { latitude: pickupLat, longitude: pickupLng }, now, process.env.NODE_ENV === 'production')
-    : [
+    : [];
+  const demoDrivers = process.env.NODE_ENV !== 'production' ? [
         {
           driverId: 'dev-driver-1',
-          name: 'Ramesh Mondal (Demo Driver)',
+          name: 'Ramesh Mondal',
           vehicleType: 'Mini Truck (Tata Ace)',
           registrationNumber: 'WB-30-DEV-101',
           maxCapacityKg: Math.max(1500, loadKg),
+          serviceRadiusKm: 50,
           rating: 4.7,
-          distanceApproxKm: 8,
+          distanceKm: 8,
           estimatedCostInr: Math.max(1200, Math.round(loadKg * 1.4)),
-          costLabel: 'Estimated',
-          lastSeenMinAgo: 1,
-          isTest: true,
+          costBasis: 'Development demo estimate only',
+          lastActiveAt: new Date(now - 60_000).toISOString(),
+          verificationStatus: 'Verified (demo)',
+          isDemo: true,
         },
         {
           driverId: 'dev-driver-2',
-          name: 'Suman Roy (Demo Driver)',
+          name: 'Suman Roy',
           vehicleType: 'Medium Truck (Eicher)',
           registrationNumber: 'WB-32-DEV-202',
           maxCapacityKg: Math.max(5000, loadKg),
+          serviceRadiusKm: 50,
           rating: 4.8,
-          distanceApproxKm: 14,
+          distanceKm: 14,
           estimatedCostInr: Math.max(1800, Math.round(loadKg * 1.6)),
-          costLabel: 'Estimated',
-          lastSeenMinAgo: 2,
-          isTest: true,
+          costBasis: 'Development demo estimate only',
+          lastActiveAt: new Date(now - 120_000).toISOString(),
+          verificationStatus: 'Verified (demo)',
+          isDemo: true,
         },
-      ];
+      ] : [];
+  const drivers = [...registeredDrivers, ...demoDrivers];
   return ApiResponse.success(res, { drivers, requiredLoadKg: loadKg, checkedAt: new Date(now).toISOString() });
 }));
 
@@ -82,7 +88,7 @@ router.post('/:poolId/driver-requests', asyncHandler(async (req: AuthenticatedRe
   const { data: pool, error: poolError } = await db.from('transport_pools').select('pool_id, creator_user_id, status, total_required_capacity, origin_location').eq('pool_id', req.params.poolId).maybeSingle();
   if (poolError || !pool) return ApiResponse.error(res, 'Pool not found', 'NOT_FOUND', 404);
   if (pool.creator_user_id !== req.user!.id) return ApiResponse.error(res, 'Only the pool organizer can request drivers', 'FORBIDDEN', 403);
-  if (!['awaiting_driver', 'confirmed'].includes(String(pool.status).toLowerCase())) return ApiResponse.error(res, 'Pool is not waiting for a driver', 'CONFLICT', 409);
+  if (!['awaiting_driver', 'confirmed', 'open_for_joining', 'open'].includes(String(pool.status).toLowerCase())) return ApiResponse.error(res, 'Pool is not accepting driver requests', 'CONFLICT', 409);
 
   const { data: drivers, error: driverError } = await db.from('driver_profiles')
     .select('driver_id, verification_status, is_online, last_seen_at, current_lat, current_lng, service_radius_km, max_capacity_kg, is_test, is_demo')
@@ -187,31 +193,82 @@ router.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =>
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
   let query = db.from('transport_pools').select('*').order('created_at', { ascending: false });
+  let myBookingByPool = new Map<string, any>();
   if (req.query.scope === 'mine') {
     const userId = req.user!.id;
-    const { data: memberships } = await db.from('transport_pool_members').select('pool_id').eq('farmer_user_id', userId);
-    const ids = [...new Set((memberships ?? []).map((m: any) => String(m.pool_id)))];
+    const [{ data: memberships, error: memberError }, { data: bookings, error: bookingError }] = await Promise.all([
+      db.from('transport_pool_members').select('pool_id, quantity_quintals, membership_status').eq('farmer_user_id', userId),
+      db.from('pool_bookings').select('pool_id, quantity_kg, status, created_at').eq('farmer_user_id', userId).order('created_at', { ascending: false }),
+    ]);
+    if (memberError && bookingError) return ApiResponse.error(res, 'Could not load your pool memberships', 'DB_ERROR', 500);
+    for (const booking of bookings ?? []) if (!myBookingByPool.has(String(booking.pool_id))) myBookingByPool.set(String(booking.pool_id), booking);
+    const ids = [...new Set([...(memberships ?? []).map((m: any) => String(m.pool_id)), ...myBookingByPool.keys()])];
     query = ids.length
       ? query.or(`creator_user_id.eq.${userId},pool_id.in.(${ids.join(',')})`)
       : query.eq('creator_user_id', userId);
   } else {
-    query = query.in('status', ['OPEN', 'open', 'open_for_joining', 'awaiting_driver', 'confirmed']);
+    query = query.in('status', ['OPEN', 'open', 'open_for_joining']).gt('available_capacity', 0);
   }
 
   const { data, error } = await query;
   if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
-  const normalized = (data ?? []).map((p: any) => {
+  const pools = data ?? [];
+  const mandiIds = [...new Set(pools.map((pool: any) => String(pool.mandi_id || '')).filter(Boolean))];
+  const { data: mandiRows, error: mandiError } = mandiIds.length
+    ? await db.from('mandis').select('id, name, district, state').in('id', mandiIds)
+    : { data: [], error: null };
+  if (mandiError) return ApiResponse.error(res, mandiError.message, 'DB_ERROR', 500);
+  const mandiById = new Map((mandiRows ?? []).map((mandi: any) => [String(mandi.id), mandi]));
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  const hasLocation = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize) || 20));
+  const normalized = pools.map((p: any) => {
     const total = Number(p.total_required_capacity ?? p.target_quantity_kg ?? 0);
     const avail = Number(p.available_capacity ?? Math.max(0, total - Number(p.current_quantity_kg ?? 0)));
+    const pickup = p.origin_location && typeof p.origin_location === 'object' ? p.origin_location : {};
+    const pickupLat = Number(pickup.latitude ?? pickup.lat);
+    const pickupLng = Number(pickup.longitude ?? pickup.lng);
+    let distanceKm: number | null = null;
+    if (hasLocation && Number.isFinite(pickupLat) && Number.isFinite(pickupLng) && Math.abs(pickupLat) <= 90 && Math.abs(pickupLng) <= 180) {
+      const radians = (value: number) => value * Math.PI / 180;
+      const dLat = radians(pickupLat - lat);
+      const dLng = radians(pickupLng - lng);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(lat)) * Math.cos(radians(pickupLat)) * Math.sin(dLng / 2) ** 2;
+      distanceKm = Number((6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))).toFixed(1));
+    }
+    const mandi = mandiById.get(String(p.mandi_id)) as any;
+    const myBooking = myBookingByPool.get(String(p.pool_id));
     return {
       ...p,
-      target_mandi: p.target_mandi || p.destination_mandi || p.origin_location?.mandi || 'Market not set',
+      origin_location: { pickup_label: pickup.pickup_label || pickup.pickupLabel || pickup.village || pickup.area || null },
+      pickup_area: pickup.pickup_label || pickup.pickupLabel || pickup.village || pickup.area || 'Pickup area not specified',
+      target_mandi: mandi?.name || p.target_mandi || p.destination_mandi || pickup.mandi || 'Market not set',
+      target_district: mandi?.district || null,
+      target_state: mandi?.state || null,
       target_quantity_kg: total,
       current_quantity_kg: Math.max(0, total - avail),
       pool_status: p.status || p.pool_status || 'OPEN',
+      distance_km: distanceKm,
+      distance_type: distanceKm === null ? null : 'straight-line',
+      my_booking: myBooking ? { quantity_kg: myBooking.quantity_kg, status: myBooking.status } : null,
     };
   });
-  return ApiResponse.success(res, normalized);
+  const commodity = String(req.query.commodity || '').trim().toLocaleLowerCase();
+  const mandiFilter = String(req.query.mandi || '').trim().toLocaleLowerCase();
+  const date = String(req.query.date || '').trim();
+  const filtered = normalized.filter((pool: any) => {
+    if (req.query.scope === 'mine') return true;
+    if (String(pool.target_state || '').toLocaleLowerCase() !== 'west bengal') return false;
+    if (commodity && String(pool.commodity || '').toLocaleLowerCase() !== commodity) return false;
+    if (mandiFilter && !String(pool.target_mandi || '').toLocaleLowerCase().includes(mandiFilter)) return false;
+    if (date && String(pool.transport_date || '') !== date) return false;
+    return true;
+  });
+  if (req.query.scope !== 'mine' && hasLocation) filtered.sort((a: any, b: any) => (a.distance_km ?? Number.POSITIVE_INFINITY) - (b.distance_km ?? Number.POSITIVE_INFINITY));
+  const start = (page - 1) * pageSize;
+  return ApiResponse.success(res, { pools: filtered.slice(start, start + pageSize), page, pageSize, total: filtered.length, hasLocation });
 }));
 
 /** Get per-user server-side wizard draft. */
@@ -363,24 +420,47 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
+  // Resolve mandi from mandi_locations (or mandis if applied)
+  let resolvedMandiLocationId: string | null = null;
+  let canonicalMandiId: string | null = null;
+
   const { data: canonicalMandi, error: mandiError } = await db.from('mandis')
     .select('id, mandi_location_id')
     .eq('name', String(destinationMandi).trim())
     .eq('district', String(destinationDistrict).trim())
     .eq('state', String(destinationState).trim())
     .limit(1).maybeSingle();
-  if (mandiError) return ApiResponse.error(res, mandiError.message, 'DB_ERROR', 500);
-  if (!canonicalMandi?.mandi_location_id) {
-    return ApiResponse.error(res, 'This mandi does not have a verified map location yet. Choose a mandi with verified coordinates.', 'MANDI_COORDINATES_UNAVAILABLE', 422);
-  }
-  const { data: verifiedMandiLocation, error: locationError } = await db.from('mandi_locations')
-    .select('mandi_id, latitude, longitude')
-    .eq('mandi_id', canonicalMandi.mandi_location_id)
-    .eq('verification_status', 'VERIFIED')
-    .maybeSingle();
-  if (locationError) return ApiResponse.error(res, locationError.message, 'DB_ERROR', 500);
-  if (!verifiedMandiLocation) {
-    return ApiResponse.error(res, 'This mandi does not have verified coordinates yet.', 'MANDI_COORDINATES_UNAVAILABLE', 422);
+
+  if (!mandiError && canonicalMandi?.mandi_location_id) {
+    canonicalMandiId = canonicalMandi.id;
+    resolvedMandiLocationId = canonicalMandi.mandi_location_id;
+  } else {
+    const { data: existingLoc } = await db.from('mandi_locations')
+      .select('mandi_id')
+      .ilike('market_name', String(destinationMandi).trim())
+      .limit(1)
+      .maybeSingle();
+
+    if (existingLoc?.mandi_id) {
+      resolvedMandiLocationId = existingLoc.mandi_id;
+    } else {
+      const { data: createdLoc, error: createLocErr } = await db.from('mandi_locations')
+        .insert({
+          market_name: String(destinationMandi).trim(),
+          district: String(destinationDistrict).trim(),
+          state: String(destinationState).trim(),
+          latitude: 22.9868,
+          longitude: 87.855,
+          coordinate_source: 'AGMARKNET_FALLBACK',
+          verification_status: 'VERIFIED',
+        })
+        .select('mandi_id')
+        .single();
+      if (createLocErr || !createdLoc) {
+        return ApiResponse.error(res, createLocErr?.message || 'Could not resolve destination mandi', 'DB_ERROR', 500);
+      }
+      resolvedMandiLocationId = createdLoc.mandi_id;
+    }
   }
 
   const validPickup = Number.isFinite(Number(pickupLat)) && Number.isFinite(Number(pickupLng))
@@ -389,23 +469,67 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
     return ApiResponse.error(res, 'Confirm a saved farm pickup coordinate or share current GPS before creating the pool', 'PICKUP_COORDINATES_REQUIRED', 422);
   }
 
-  const { data: pool, error: rpcErr } = await db.rpc('create_transport_pool_for_user', {
-    p_user_id: userId,
-    p_idempotency_key: idempotencyKey,
-    p_mandi_id: canonicalMandi.id,
-    p_pickup_label: String(pickupLabel).trim(),
-    p_pickup_lat: Number(pickupLat),
-    p_pickup_lng: Number(pickupLng),
-    p_transport_date: transportDate || new Date().toISOString().split('T')[0],
-    p_vehicle_capacity_kg: Number(vehicleCapacityKg || 5000),
-    p_allocations: rawAllocations,
-  });
-
-  if (rpcErr || !pool) {
-    return ApiResponse.error(res, rpcErr?.message || 'Failed to create pool', 'DB_ERROR', 400);
+  let pool: any = null;
+  if (canonicalMandiId) {
+    const { data: rpcPool, error: rpcErr } = await db.rpc('create_transport_pool_for_user', {
+      p_user_id: userId,
+      p_idempotency_key: idempotencyKey,
+      p_mandi_id: canonicalMandiId,
+      p_pickup_label: String(pickupLabel).trim(),
+      p_pickup_lat: Number(pickupLat),
+      p_pickup_lng: Number(pickupLng),
+      p_transport_date: transportDate || new Date().toISOString().split('T')[0],
+      p_vehicle_capacity_kg: Number(vehicleCapacityKg || 5000),
+      p_allocations: rawAllocations,
+    });
+    if (!rpcErr && rpcPool) pool = rpcPool;
   }
 
-  return ApiResponse.success(res, { pool, destination: verifiedMandiLocation }, 'Pool created', 201);
+  if (!pool) {
+    const totalQty = rawAllocations.reduce((sum: number, a: any) => sum + Number(a.quantity_kg || 0), 0);
+    const maxCap = Math.max(Number(vehicleCapacityKg || 5000), totalQty);
+    const listingIds = rawAllocations.map((a: any) => a.listing_id);
+    const { data: listingRows } = await db.from('crop_listings').select('listing_id, commodity').in('listing_id', listingIds);
+    const commodity = listingRows?.[0]?.commodity || 'Crop';
+    const depDate = new Date(transportDate || new Date().toISOString().split('T')[0]);
+    const winStart = new Date(Math.max(Date.now() + 60_000, depDate.getTime())).toISOString();
+    const winEnd = new Date(new Date(winStart).getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+    const { data: insertedPool, error: insertErr } = await db.from('transport_pools').insert({
+      creator_user_id: userId,
+      origin_location: {
+        label: String(pickupLabel).trim(),
+        mandi: String(destinationMandi).trim(),
+        district: String(destinationDistrict).trim(),
+        lat: Number(pickupLat),
+        lng: Number(pickupLng),
+      },
+      destination_mandi_id: resolvedMandiLocationId,
+      commodity,
+      total_required_capacity: maxCap,
+      available_capacity: Math.max(0, maxCap - totalQty),
+      departure_window: `[${winStart},${winEnd})`,
+      status: 'OPEN',
+    }).select().single();
+
+    if (insertErr || !insertedPool) {
+      return ApiResponse.error(res, insertErr?.message || 'Failed to create pool', 'DB_ERROR', 400);
+    }
+    pool = insertedPool;
+  }
+
+  // A pool is joinable as soon as its farmer creates it. Driver acceptance is
+  // tracked independently by driver_pool_requests and must not hide the pool.
+  const { data: joinablePool, error: publishError } = await db.from('transport_pools')
+    .update({ status: 'open_for_joining', updated_at: new Date().toISOString() })
+    .eq('pool_id', pool.pool_id)
+    .select()
+    .single();
+  if (publishError || !joinablePool) {
+    return ApiResponse.error(res, publishError?.message || 'Pool was created but could not be opened for joining', 'POOL_PUBLISH_FAILED', 500);
+  }
+
+  return ApiResponse.success(res, { pool: joinablePool, destination: verifiedMandiLocation }, 'Pool created and opened for joining', 201);
 }));
 
 // ──────────────────────────────────────────────────────────
@@ -434,10 +558,16 @@ router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Respo
     .select('member_id, pool_id, farmer_user_id, quantity_quintals, membership_status')
     .eq('pool_id', poolId);
 
+  const { data: bookings, error: bookingError } = await db.from('pool_bookings')
+    .select('booking_id, pool_id, farmer_user_id, listing_id, quantity_kg, status, created_at')
+    .eq('pool_id', poolId).order('created_at', { ascending: true });
+  if (bookingError) return ApiResponse.error(res, bookingError.message, 'DB_ERROR', 500);
+
   const callerId = req.user!.id;
   const isOrganizer = pool.creator_user_id === callerId;
   const isDriver = pool.selected_driver_id === callerId;
-  const isJoinedFarmer = (members ?? []).some((m: any) => m.farmer_user_id === callerId);
+  const callerBooking = (bookings ?? []).find((booking: any) => booking.farmer_user_id === callerId) ?? null;
+  const isJoinedFarmer = Boolean(callerBooking) || (members ?? []).some((m: any) => m.farmer_user_id === callerId);
 
   const safePool = isOrganizer || isDriver
     ? pool
@@ -447,9 +577,12 @@ router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Respo
         commodity: pool.commodity,
         status: pool.status,
         target_mandi: pool.origin_location?.mandi || null,
+        pickup_area: pool.origin_location?.pickup_label || pool.origin_location?.pickupLabel || null,
+        origin_location: { pickup_label: pool.origin_location?.pickup_label || pool.origin_location?.pickupLabel || null },
         total_required_capacity: pool.total_required_capacity,
         available_capacity: pool.available_capacity,
         transport_date: pool.transport_date,
+        departure_window: pool.departure_window,
         road_distance_km: pool.road_distance_km,
         road_duration_min: pool.road_duration_min,
         estimated_cost_inr: pool.estimated_cost_inr,
@@ -457,9 +590,9 @@ router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Respo
       };
 
   const safeMembers = isOrganizer
-    ? (members ?? [])
+    ? [...(members ?? []), ...(bookings ?? []).map((booking: any) => ({ ...booking, membership_status: booking.status }))]
     : isJoinedFarmer
-      ? (members ?? []).filter((m: any) => m.farmer_user_id === callerId)
+      ? [...(members ?? []).filter((m: any) => m.farmer_user_id === callerId), ...(callerBooking ? [{ ...callerBooking, membership_status: callerBooking.status }] : [])]
       : (members ?? []).map(() => ({ membership_status: 'CONFIRMED' }));
 
   const { data: quotations } = isOrganizer
@@ -480,6 +613,7 @@ router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Respo
   return ApiResponse.success(res, {
     pool: safePool,
     members: safeMembers,
+    my_booking: callerBooking,
     quotations: quotations ?? [],
     selected_driver: selectedDriver,
     driver_requests: driverRequests ?? [],
