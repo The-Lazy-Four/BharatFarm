@@ -39,6 +39,7 @@ import { SharedPoolsPage } from '../modules/farmer-pooling/pages/SharedPoolsPage
 import { CreateTransportPoolPage } from '../modules/farmer-pooling/pages/CreateTransportPoolPage.js';
 import { TransportPoolDetailPage } from '../modules/farmer-pooling/pages/TransportPoolDetailPage.js';
 import { DriverDashboardPage } from '../modules/farmer-pooling/pages/DriverDashboardPage.js';
+import { MyBookingsPage } from '../modules/farmer-pooling/pages/MyBookingsPage.js';
 import { MarketDetailsPage } from '../modules/sih/smart-mandi/pages/MarketDetailsPage.js';
 import { GroupDetailsPage } from '../modules/basic-farmer-needs/group-buying/pages/GroupDetailsPage.js';
 
@@ -277,6 +278,7 @@ export const AppRouter: React.FC = () => {
         }
       />
       <Route path="/driver/dashboard" element={<ProtectedRoute><DriverDashboardPage /></ProtectedRoute>} />
+      <Route path="/farmer-pooling/bookings" element={<ProtectedRoute><MyBookingsPage /></ProtectedRoute>} />
 
       {/* Backward Compatibility Aliases for SIH Routes */}
       <Route path="/innovations/climate-risk" element={<Navigate to="/sih/climate-risk" replace />} />

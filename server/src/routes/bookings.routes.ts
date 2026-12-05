@@ -68,6 +68,20 @@ router.get('/bookings/:id', asyncHandler(async (req: AuthenticatedRequest, res: 
   return ApiResponse.success(res, data);
 }));
 
+/** POST /api/bookings/:id/cancel */
+router.post('/bookings/:id/cancel', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const { data, error } = await db.rpc('cancel_booking', {
+    p_booking_id: req.params.id,
+    p_reason: req.body?.reason ? String(req.body.reason) : 'USER_CANCELLED',
+  });
+
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 400);
+  return ApiResponse.success(res, data);
+}));
+
 /** POST /api/payments/create-order (TEST MODE) */
 router.post('/payments/create-order', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const { bookingId } = req.body ?? {};
