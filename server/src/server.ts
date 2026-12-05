@@ -2,10 +2,12 @@ import { createApp } from './app.js';
 import { config } from './config/env.js';
 import { connectDatabase } from './config/database.js';
 import { logger } from './utils/logger.js';
+import { startOptimizerProcess, stopOptimizerProcess } from './services/optimizerProcess.service.js';
 
 const startServer = async () => {
   try {
     await connectDatabase();
+    startOptimizerProcess();
 
     const app = createApp();
 
@@ -36,6 +38,18 @@ const startServer = async () => {
       }
       process.exit(1);
     });
+
+    const shutdown = (signal: string) => {
+      logger.info(`Received ${signal}. Shutting down gracefully...`);
+      stopOptimizerProcess();
+      server.close(() => {
+        logger.info('HTTP server closed.');
+        process.exit(0);
+      });
+    };
+
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('SIGINT', () => shutdown('SIGINT'));
   } catch (error) {
     logger.error(
       'Failed to start server:',

@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Home, Store, Truck, Sprout, MessageSquare } from 'lucide-react';
+import { Cpu, Home, Store, Truck, Sprout, MessageSquare } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext.js';
 
 interface MobileBottomNavProps {
@@ -19,6 +19,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = () => {
     { to: '/sih/smart-mandi', label: tr('mobileNav.markets', 'Markets'), Icon: Store },
     { to: '/farmer-pooling/pools', label: tr('mobileNav.transport', 'Transport'), Icon: Truck },
     { to: '/dashboard', label: tr('mobileNav.myFarm', 'My Farm'), Icon: Sprout },
+    { to: '/sih/models', label: tr('mobileNav.models', 'AI Models'), Icon: Cpu },
     { to: '/sih/sahayak', label: tr('mobileNav.help', 'Help'), Icon: MessageSquare },
   ];
 

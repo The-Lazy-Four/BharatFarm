@@ -17,6 +17,7 @@ import bookingsRoutes from './bookings.routes.js';
 import driverRoutes from './driver.routes.js';
 import salesRoutes from './sales.routes.js';
 import transportRoutes from './transport.routes.js';
+import modelsRoutes from './models.routes.js';
 import { whatsappRoutes, callRoutes } from '../modules/sahayak/index.js';
 
 const aggregateRouter = Router();
@@ -38,6 +39,7 @@ aggregateRouter.use('/pools', poolsRoutes);
 aggregateRouter.use('/driver', driverRoutes);
 aggregateRouter.use('/', bookingsRoutes);
 aggregateRouter.use('/transport', transportRoutes);
+aggregateRouter.use('/models', modelsRoutes);
 aggregateRouter.use('/sales', salesRoutes);
 aggregateRouter.use('/sahayak/whatsapp', whatsappRoutes);
 aggregateRouter.use('/sahayak/call', callRoutes);

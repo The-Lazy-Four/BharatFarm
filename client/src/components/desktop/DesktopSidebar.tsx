@@ -11,6 +11,7 @@ import {
   Truck,
   PackageCheck,
   Sprout,
+  Cpu,
   CloudSun,
   MapPin,
   ShieldCheck,
@@ -106,6 +107,11 @@ const NAV_GROUPS: NavGroup[] = [
         path: '/sih/price-risk',
         icon: Sprout,
         labels: { en: 'Before You Sow', hi: 'बुवाई से पहले', bn: 'বপনের আগে' },
+      },
+      {
+        path: '/sih/models',
+        icon: Cpu,
+        labels: { en: 'AI Model Hub', hi: 'एआई मॉडल हब', bn: 'এআই মডেল হাব' },
       },
       {
         path: '/sih/climate-risk',

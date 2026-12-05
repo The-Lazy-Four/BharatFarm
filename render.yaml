@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci && npm run build && (pip3 install -r optimizer/requirements.txt || true)
     startCommand: npm run start
     healthCheckPath: /api/health
     autoDeployTrigger: commit
