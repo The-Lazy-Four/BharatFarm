@@ -6,6 +6,7 @@ export const FarmerListingsPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnTo = searchParams.get('returnTo') || '';
+  const returnPoolId = searchParams.get('poolId') || '';
   const paramMandi = searchParams.get('mandi') || '';
   const paramDistrict = searchParams.get('district') || '';
   const paramState = searchParams.get('state') || '';
@@ -14,7 +15,7 @@ export const FarmerListingsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(returnTo === 'create-pool');
+  const [showForm, setShowForm] = useState(returnTo === 'create-pool' || returnTo === 'pool');
 
   const [cropName, setCropName] = useState('Tomato');
   const [variety, setVariety] = useState('Hybrid');
@@ -79,6 +80,8 @@ export const FarmerListingsPage: React.FC = () => {
       await loadListings();
       if (returnTo === 'create-pool') {
         navigate(`/farmer-pooling/create?mandi=${encodeURIComponent(preferredMandi)}&step=1`);
+      } else if (returnTo === 'pool' && returnPoolId) {
+        navigate(`/farmer-pooling/pools/${encodeURIComponent(returnPoolId)}`);
       }
     } catch (err: any) {
       const msg = err?.message || 'Failed to create listing.';

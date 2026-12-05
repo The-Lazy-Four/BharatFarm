@@ -16,6 +16,8 @@ export interface CropListingDto {
   harvest_date?: string;
   pickup_location?: string;
   preferred_mandi?: string;
+  latitude?: number;
+  longitude?: number;
   status?: string;
   listing_status?: string;
 }
@@ -43,6 +45,47 @@ export interface TransportPoolDetailDto {
   pool: TransportPoolDto;
   members: Array<{ confirmed_quantity_kg?: number; membership_status?: string }>;
   quotations: Array<Record<string, unknown>>;
+  selected_driver?: Record<string, unknown> | null;
+  driver_requests?: DriverRequestDto[];
+}
+
+export interface DriverCandidateDto {
+  driverId: string;
+  name: string;
+  vehicleType: string;
+  maxCapacityKg: number;
+  serviceRadiusKm: number;
+  lastActiveAt: string;
+  verificationStatus: string;
+  distanceKm: number;
+  estimatedCostInr: number;
+  costBasis: string;
+  rating: number;
+  isDemo: boolean;
+}
+
+export interface DriverRequestDto {
+  request_id: string;
+  pool_id: string;
+  driver_id: string;
+  status: 'pending' | 'accepted' | 'rejected' | 'taken' | 'expired';
+  expires_at: string;
+  pool?: Record<string, any> | null;
+  driver?: { name?: string; vehicle_type?: string; max_capacity_kg?: number; verification_status?: string };
+}
+
+export interface DriverProfileDto {
+  driver_id: string;
+  name?: string;
+  full_name?: string;
+  phone?: string;
+  vehicle_type?: string;
+  registration_number?: string;
+  max_capacity_kg?: number;
+  service_radius_km?: number;
+  verification_status?: string;
+  is_online?: boolean;
+  last_seen_at?: string;
 }
 
 export const FarmerPoolingService = {
@@ -104,21 +147,76 @@ export const FarmerPoolingService = {
     return res.data;
   },
 
-  async createPool(
-    listingIds: string[],
-    destinationMandi: string,
-    vehicleCapacityKg: number,
-    destinationMandiId?: string,
-    idempotencyKey?: string
-  ): Promise<{ pool: TransportPoolDto }> {
+  async createPool(payload: {
+    allocations: Array<{ listing_id: string; quantity_kg: number }>;
+    destinationMandi: string;
+    destinationDistrict: string;
+    destinationState: string;
+    vehicleCapacityKg: number;
+    pickupLabel: string;
+    pickupLat: number;
+    pickupLng: number;
+    idempotencyKey: string;
+  }): Promise<{ pool: TransportPoolDto }> {
     const res = await ApiClient.post<{ pool: TransportPoolDto }>('/pools', {
-      listingIds,
-      destinationMandi,
-      destinationMandiId,
-      vehicleCapacityKg,
-      idempotencyKey,
+      ...payload,
     });
     if (!res.success || !res.data) throw new Error(res.error?.message || 'Could not create transport pool.');
+    return res.data;
+  },
+
+  async discoverDrivers(loadKg: number, lat: number, lng: number): Promise<DriverCandidateDto[]> {
+    const query = new URLSearchParams({ loadKg: String(loadKg), lat: String(lat), lng: String(lng) });
+    const res = await ApiClient.get<{ drivers: DriverCandidateDto[] }>(`/pools/discover-drivers?${query.toString()}`);
+    if (!res.success) throw new Error(res.error?.message || 'Could not find nearby drivers.');
+    return res.data?.drivers ?? [];
+  },
+
+  async requestDrivers(poolId: string, driverIds: string[]): Promise<DriverRequestDto[]> {
+    const res = await ApiClient.post<{ requests: DriverRequestDto[] }>(`/pools/${encodeURIComponent(poolId)}/driver-requests`, { driverIds });
+    if (!res.success || !res.data) throw new Error(res.error?.message || 'Could not send driver requests.');
+    return res.data.requests ?? [];
+  },
+
+  async getDriverRequests(poolId: string): Promise<DriverRequestDto[]> {
+    const res = await ApiClient.get<DriverRequestDto[]>(`/pools/${encodeURIComponent(poolId)}/driver-requests`);
+    if (!res.success) throw new Error(res.error?.message || 'Could not load driver request statuses.');
+    return res.data ?? [];
+  },
+
+  async getDriverProfile(): Promise<DriverProfileDto | null> {
+    const res = await ApiClient.get<DriverProfileDto | null>('/driver/profile');
+    if (!res.success) throw new Error(res.error?.message || 'Could not load driver profile.');
+    return res.data ?? null;
+  },
+
+  async registerDriver(payload: { name: string; phone: string; vehicleType: string; registrationNumber: string; maxCapacityKg: number; serviceRadiusKm: number }): Promise<DriverProfileDto> {
+    const res = await ApiClient.post<DriverProfileDto>('/driver/register', payload);
+    if (!res.success || !res.data) throw new Error(res.error?.message || 'Could not save driver registration.');
+    return res.data;
+  },
+
+  async driverHeartbeat(isOnline: boolean, lat?: number, lng?: number): Promise<DriverProfileDto> {
+    const res = await ApiClient.post<DriverProfileDto>('/driver/heartbeat', { isOnline, lat, lng });
+    if (!res.success || !res.data) throw new Error(res.error?.message || 'Could not update driver availability.');
+    return res.data;
+  },
+
+  async getDriverInbox(): Promise<DriverRequestDto[]> {
+    const res = await ApiClient.get<DriverRequestDto[]>('/driver/requests');
+    if (!res.success) throw new Error(res.error?.message || 'Could not load driver requests.');
+    return res.data ?? [];
+  },
+
+  async getDriverTrips(): Promise<DriverRequestDto[]> {
+    const res = await ApiClient.get<DriverRequestDto[]>('/driver/trips');
+    if (!res.success) throw new Error(res.error?.message || 'Could not load accepted trips.');
+    return res.data ?? [];
+  },
+
+  async respondToDriverRequest(requestId: string, accept: boolean): Promise<DriverRequestDto> {
+    const res = await ApiClient.post<DriverRequestDto>(`/driver/requests/${encodeURIComponent(requestId)}/respond`, { accept });
+    if (!res.success || !res.data) throw new Error(res.error?.message || 'Could not update driver request.');
     return res.data;
   },
 

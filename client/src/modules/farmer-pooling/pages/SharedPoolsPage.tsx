@@ -120,7 +120,10 @@ export const SharedPoolsPage: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: '#E4EDD8' }}><Truck size={17} /> FARMER TRANSPORT</div>
           <h1 style={{ fontSize: 31, lineHeight: 1.08, margin: '15px 0 7px', fontWeight: 800 }}>Move together.<br />Spend less.</h1>
           <p style={{ margin: 0, fontSize: 14, color: '#F4F5E9' }}>Find an open pool or organize a shared trip.</p>
-          <button className="bf-mobile-btn-primary" style={{ marginTop: 15, background: '#D39A3C', color: '#1B2A21' }} onClick={() => navigate(mandi ? `/farmer-pooling/create?mandi=${encodeURIComponent(mandi)}` : '/farmer-pooling/create')}><Plus size={18} /> Create a pool</button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="bf-mobile-btn-primary" style={{ marginTop: 15, background: '#D39A3C', color: '#1B2A21' }} onClick={() => navigate(mandi ? `/farmer-pooling/create?mandi=${encodeURIComponent(mandi)}` : '/farmer-pooling/create')}><Plus size={18} /> Create a pool</button>
+            <button type="button" className="bf-mobile-btn-secondary" style={{ marginTop: 15, color: '#fff', borderColor: 'rgba(255,255,255,.7)', background: 'transparent' }} onClick={() => navigate('/driver/dashboard')}>Driver dashboard</button>
+          </div>
         </div>
       </header>
 

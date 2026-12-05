@@ -28,6 +28,10 @@ export interface DirectionsResult {
   profile: RoutingProfile;
 }
 
+export interface RouteAlternative extends DirectionsResult {
+  routeId: string;
+}
+
 export interface OptimizedRouteResult {
   status: 'OPTIMIZED' | 'INFEASIBLE' | 'MANUAL_REVIEW' | 'FAILED';
   optimizer: 'ortools' | 'heuristic-fallback';
@@ -45,6 +49,7 @@ export interface IRoadRoutingProvider {
   readonly name: string;
   fetchMatrix(points: RoutePoint[], profile?: RoutingProfile): Promise<RoadMatrix>;
   fetchDirections(points: RoutePoint[], profile?: RoutingProfile): Promise<DirectionsResult>;
+  fetchDirectionsAlternatives?(points: RoutePoint[], profile?: RoutingProfile): Promise<RouteAlternative[]>;
 }
 
 // ============================================================================
@@ -93,6 +98,7 @@ async function fetchWithRetry(url: string, init: RequestInit, retries = 2): Prom
 // ============================================================================
 const matrixCache = new Map<string, RoadMatrix>();
 const directionsCache = new Map<string, DirectionsResult>();
+const alternativesCache = new Map<string, RouteAlternative[]>();
 
 function buildCacheKey(points: RoutePoint[], profile: string): string {
   return `${profile}:${points.map((p) => `${p.longitude.toFixed(5)},${p.latitude.toFixed(5)}`).join(';')}`;
@@ -226,6 +232,40 @@ export class OrsRoutingProvider implements IRoadRoutingProvider {
     directionsCache.set(key, result);
     return result;
   }
+
+  async fetchDirectionsAlternatives(points: RoutePoint[], profile: RoutingProfile = 'driving-hgv'): Promise<RouteAlternative[]> {
+    validatePoints(points, 2);
+    const key = buildCacheKey(points, `ors-alternatives-${profile}`);
+    const cached = alternativesCache.get(key);
+    if (cached) return cached;
+    const baseUrl = config.orsBaseUrl.replace(/\/$/, '');
+    const coordinates = points.map((point) => [point.longitude, point.latitude]);
+    const res = await fetchWithRetry(`${baseUrl}/v2/directions/${profile}/geojson`, {
+      method: 'POST', headers: this.getHeaders(),
+      body: JSON.stringify({ coordinates, alternative_routes: { target_count: 3, weight_factor: 1.6, share_factor: 0.6 } }),
+    });
+    if (!res.ok) {
+      if (profile === 'driving-hgv') return this.fetchDirectionsAlternatives(points, 'driving-car');
+      throw new Error(`Routing unavailable: ORS alternative routes returned HTTP ${res.status}`);
+    }
+    const data = await res.json() as { features?: Array<{ geometry?: unknown; properties?: { summary?: { distance?: number; duration?: number } } }> };
+    const routes = (data.features ?? []).flatMap((feature, index) => {
+      const distance = feature.properties?.summary?.distance;
+      const duration = feature.properties?.summary?.duration;
+      if (typeof distance !== 'number' || typeof duration !== 'number' || !feature.geometry) return [];
+      return [{
+        routeId: `ors-${index + 1}`,
+        distanceKm: Number((distance / 1000).toFixed(2)),
+        durationMin: Number((duration / 60).toFixed(1)),
+        geometry: feature.geometry,
+        provider: this.name,
+        profile,
+      }];
+    }).sort((a, b) => a.distanceKm - b.distanceKm);
+    if (!routes.length) throw new Error('Routing unavailable: ORS returned no valid route alternatives.');
+    alternativesCache.set(key, routes);
+    return routes;
+  }
 }
 
 // ============================================================================
@@ -296,6 +336,32 @@ export class OsrmRoutingProvider implements IRoadRoutingProvider {
       profile: 'driving-car'
     };
   }
+
+  async fetchDirectionsAlternatives(points: RoutePoint[]): Promise<RouteAlternative[]> {
+    validatePoints(points, 2);
+    const key = buildCacheKey(points, 'osrm-directions-alternatives');
+    const cached = alternativesCache.get(key);
+    if (cached) return cached;
+    const coords = points.map((point) => `${point.longitude},${point.latitude}`).join(';');
+    const url = `${config.osrmBaseUrl.replace(/\/$/, '')}/route/v1/driving/${coords}?overview=full&geometries=geojson&alternatives=3`;
+    const res = await fetchWithRetry(url, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`Routing unavailable: OSRM alternative routes returned HTTP ${res.status}`);
+    const data = await res.json() as { code?: string; routes?: Array<{ distance: number; duration: number; geometry?: unknown }> };
+    const routes = (data.routes ?? []).flatMap((route, index) => {
+      if (!Number.isFinite(route.distance) || !Number.isFinite(route.duration) || !route.geometry) return [];
+      return [{
+        routeId: `osrm-${index + 1}`,
+        distanceKm: Number((route.distance / 1000).toFixed(2)),
+        durationMin: Number((route.duration / 60).toFixed(1)),
+        geometry: route.geometry,
+        provider: this.name,
+        profile: 'driving-car' as RoutingProfile,
+      }];
+    }).sort((a, b) => a.distanceKm - b.distanceKm);
+    if (data.code !== 'Ok' || !routes.length) throw new Error('Routing unavailable: OSRM returned no valid road routes.');
+    alternativesCache.set(key, routes);
+    return routes;
+  }
 }
 
 export class RoadRoutingService {
@@ -312,6 +378,13 @@ export class RoadRoutingService {
 
   static async fetchDirections(points: RoutePoint[], profile: RoutingProfile = 'driving-hgv'): Promise<DirectionsResult> {
     return this.getProvider().fetchDirections(points, profile);
+  }
+
+  static async fetchDirectionsAlternatives(points: RoutePoint[], profile: RoutingProfile = 'driving-hgv'): Promise<RouteAlternative[]> {
+    const provider = this.getProvider();
+    if (provider.fetchDirectionsAlternatives) return provider.fetchDirectionsAlternatives(points, profile);
+    const route = await provider.fetchDirections(points, profile);
+    return [{ ...route, routeId: `${route.provider}-1` }];
   }
 
   static optimizeMultiStopRoute(params: {

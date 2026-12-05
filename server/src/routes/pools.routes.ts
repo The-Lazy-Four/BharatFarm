@@ -17,10 +17,142 @@ import { RoadRoutingService } from '../services/logistics/roadRouting.service.js
 import { FarmerGroupingService } from '../services/logistics/farmerGrouping.service.js';
 import { CostAllocationService } from '../services/logistics/costAllocation.service.js';
 import { PoolCompatibilityService } from '../services/logistics/poolCompatibility.service.js';
+import { filterEligibleDrivers, selectShortestAvailableRoute } from '../services/logistics/driverDiscovery.service.js';
 import { logger } from '../utils/logger.js';
 
 const router = Router();
 router.use(authenticateToken);
+
+/** Discover online, recently active, verified drivers able to carry this entire load. */
+router.get('/discover-drivers', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const loadKg = Number(req.query.loadKg);
+  const pickupLat = Number(req.query.lat);
+  const pickupLng = Number(req.query.lng);
+  if (!Number.isFinite(loadKg) || loadKg <= 0 || !Number.isFinite(pickupLat) || !Number.isFinite(pickupLng) || Math.abs(pickupLat) > 90 || Math.abs(pickupLng) > 180) {
+    return ApiResponse.error(res, 'Positive loadKg and valid pickup GPS coordinates are required', 'BAD_REQUEST', 400);
+  }
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+  const cutoff = new Date(Date.now() - 5 * 60_000).toISOString();
+  const { data, error } = await db.from('driver_profiles')
+    .select('driver_id, name, full_name, vehicle_type, max_capacity_kg, service_radius_km, verification_status, is_online, last_seen_at, current_lat, current_lng, is_test, is_demo, rating')
+    .eq('is_online', true).gte('max_capacity_kg', loadKg).gte('last_seen_at', cutoff).limit(100);
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+
+  const now = Date.now();
+  const drivers = filterEligibleDrivers(data ?? [], loadKg, { latitude: pickupLat, longitude: pickupLng }, now, process.env.NODE_ENV === 'production');
+  return ApiResponse.success(res, { drivers, requiredLoadKg: loadKg, checkedAt: new Date(now).toISOString() });
+}));
+
+/** Send requests only to drivers revalidated against current server eligibility. */
+router.post('/:poolId/driver-requests', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const driverIds: string[] = Array.isArray(req.body?.driverIds)
+    ? Array.from(new Set<string>((req.body.driverIds as unknown[]).map((id) => String(id))) )
+    : [];
+  if (!driverIds.length || driverIds.length > 30) return ApiResponse.error(res, 'Choose between 1 and 30 drivers', 'BAD_REQUEST', 400);
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+  const { data: pool, error: poolError } = await db.from('transport_pools').select('pool_id, creator_user_id, status, total_required_capacity, origin_location').eq('pool_id', req.params.poolId).maybeSingle();
+  if (poolError || !pool) return ApiResponse.error(res, 'Pool not found', 'NOT_FOUND', 404);
+  if (pool.creator_user_id !== req.user!.id) return ApiResponse.error(res, 'Only the pool organizer can request drivers', 'FORBIDDEN', 403);
+  if (!['awaiting_driver', 'confirmed'].includes(String(pool.status).toLowerCase())) return ApiResponse.error(res, 'Pool is not waiting for a driver', 'CONFLICT', 409);
+
+  const { data: drivers, error: driverError } = await db.from('driver_profiles')
+    .select('driver_id, verification_status, is_online, last_seen_at, current_lat, current_lng, service_radius_km, max_capacity_kg, is_test, is_demo')
+    .in('driver_id', driverIds).eq('is_online', true).gte('last_seen_at', new Date(Date.now() - 5 * 60_000).toISOString()).gte('max_capacity_kg', Number(pool.total_required_capacity));
+  if (driverError) return ApiResponse.error(res, driverError.message, 'DB_ERROR', 500);
+  const nowMs = Date.now();
+  const pickup = (pool.origin_location || {}) as any;
+  const pickupLat = Number(pickup.latitude ?? pickup.lat);
+  const pickupLng = Number(pickup.longitude ?? pickup.lng);
+  const eligible = (drivers ?? []).filter((driver: any) => {
+    if (!['verified', 'approved'].includes(String(driver.verification_status || '').toLowerCase())) return false;
+    if (process.env.NODE_ENV === 'production' && (driver.is_test || driver.is_demo)) return false;
+    const lastSeenMs = driver.last_seen_at ? new Date(driver.last_seen_at).getTime() : Number.NaN;
+    if (!Number.isFinite(lastSeenMs) || nowMs - lastSeenMs > 5 * 60_000) return false;
+    if (Number.isFinite(pickupLat) && Number.isFinite(pickupLng)) {
+      if (!Number.isFinite(Number(driver.current_lat)) || !Number.isFinite(Number(driver.current_lng))) return false;
+      if (Math.abs(pickupLat) <= 90 && Math.abs(pickupLng) <= 180) {
+        const candidate = filterEligibleDrivers([driver], Number(pool.total_required_capacity), { latitude: pickupLat, longitude: pickupLng }, nowMs, process.env.NODE_ENV === 'production');
+        if (!candidate.length) return false;
+      }
+    }
+    return true;
+  });
+  if (!eligible.length) return ApiResponse.error(res, 'No selected drivers are currently eligible for this load', 'NO_ELIGIBLE_DRIVERS', 409);
+  const createdAt = new Date().toISOString();
+  const { data: requests, error } = await db.from('driver_pool_requests').upsert(
+    eligible.map((driver: any) => ({ pool_id: pool.pool_id, driver_id: driver.driver_id, status: 'pending', expires_at: new Date(Date.now() + 2 * 60 * 60_000).toISOString(), updated_at: createdAt })),
+    { onConflict: 'pool_id,driver_id', ignoreDuplicates: true }
+  ).select('request_id, pool_id, driver_id, status, expires_at');
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  if (requests?.length) {
+    await db.from('notifications').upsert(requests.map((request: any) => ({
+      user_id: request.driver_id,
+      type: 'DRIVER_POOL_REQUEST',
+      payload: { pool_id: pool.pool_id, request_id: request.request_id },
+      dedupe_key: `driver_request:${request.request_id}`,
+    })), { onConflict: 'dedupe_key', ignoreDuplicates: true });
+  }
+  return ApiResponse.success(res, { requests: requests ?? [], requestedCount: eligible.length }, 'Driver requests sent', 201);
+}));
+
+/** Pool organizer sees request outcomes, but not drivers' exact GPS locations. */
+router.get('/:poolId/driver-requests', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+  const { data: pool } = await db.from('transport_pools').select('creator_user_id').eq('pool_id', req.params.poolId).maybeSingle();
+  if (!pool) return ApiResponse.error(res, 'Pool not found', 'NOT_FOUND', 404);
+  if (pool.creator_user_id !== req.user!.id) return ApiResponse.error(res, 'Only the pool organizer can view driver requests', 'FORBIDDEN', 403);
+  const { data, error } = await db.from('driver_pool_requests')
+    .select('request_id, driver_id, status, expires_at, created_at, driver:driver_profiles(name, vehicle_type, max_capacity_kg, verification_status)')
+    .eq('pool_id', req.params.poolId).order('created_at', { ascending: false });
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  return ApiResponse.success(res, data ?? []);
+}));
+
+/** Calculate actual road routes for the pool owner or its selected driver. */
+router.get('/:poolId/route', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+  const { data: pool, error } = await db.from('transport_pools')
+    .select('pool_id, creator_user_id, selected_driver_id, origin_location, mandi_id')
+    .eq('pool_id', req.params.poolId).maybeSingle();
+  if (error || !pool) return ApiResponse.error(res, 'Pool not found', 'NOT_FOUND', 404);
+  if (pool.creator_user_id !== req.user!.id && pool.selected_driver_id !== req.user!.id) {
+    return ApiResponse.error(res, 'Only the pool organizer or selected driver can view exact route locations', 'FORBIDDEN', 403);
+  }
+  const pickup = (pool.origin_location || {}) as any;
+  const pickupLat = Number(pickup.latitude);
+  const pickupLng = Number(pickup.longitude);
+  if (!Number.isFinite(pickupLat) || !Number.isFinite(pickupLng)) {
+    return ApiResponse.error(res, 'The pool has no confirmed pickup coordinates. Edit the pickup before requesting a route.', 'PICKUP_COORDINATES_UNAVAILABLE', 422);
+  }
+  const { data: mandi } = await db.from('mandis').select('name, district, state, mandi_location_id').eq('id', pool.mandi_id).maybeSingle();
+  if (!mandi?.mandi_location_id) return ApiResponse.error(res, 'Verified destination coordinates are unavailable.', 'MANDI_COORDINATES_UNAVAILABLE', 422);
+  const { data: destination } = await db.from('mandi_locations').select('market_name, district, state, latitude, longitude')
+    .eq('mandi_id', mandi.mandi_location_id).eq('verification_status', 'VERIFIED').maybeSingle();
+  if (!destination) return ApiResponse.error(res, 'Verified destination coordinates are unavailable.', 'MANDI_COORDINATES_UNAVAILABLE', 422);
+  try {
+    const routes = selectShortestAvailableRoute(await RoadRoutingService.fetchDirectionsAlternatives([
+      { id: 'pickup', label: String(pickup.pickup_label || 'Confirmed pickup'), latitude: pickupLat, longitude: pickupLng },
+      { id: 'destination', label: destination.market_name, latitude: Number(destination.latitude), longitude: Number(destination.longitude) },
+    ]));
+    if (!routes.length) return ApiResponse.error(res, 'No road route was returned. Retry after checking both locations.', 'ROUTE_NOT_FOUND', 422);
+    return ApiResponse.success(res, {
+      provider: routes[0].provider,
+      objective: 'shortest_available_distance',
+      isGloballyOptimal: false,
+      pickup: { label: String(pickup.pickup_label || 'Confirmed pickup'), latitude: pickupLat, longitude: pickupLng },
+      destination: { label: `${destination.market_name}, ${destination.district}`, latitude: Number(destination.latitude), longitude: Number(destination.longitude) },
+      shortestRouteId: routes[0].routeId,
+      routes,
+    });
+  } catch (routeError: any) {
+    logger.warn('[pools.routes] road route preview failed', { message: routeError?.message });
+    return ApiResponse.error(res, routeError?.message || 'Road routing provider unavailable.', 'ROUTING_ERROR', 502);
+  }
+}));
 
 /** List open pools, or pools the current farmer organizes/has joined. */
 router.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -36,7 +168,7 @@ router.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =>
       ? query.or(`creator_user_id.eq.${userId},pool_id.in.(${ids.join(',')})`)
       : query.eq('creator_user_id', userId);
   } else {
-    query = query.in('status', ['OPEN', 'open_for_joining', 'awaiting_driver', 'confirmed']);
+    query = query.in('status', ['OPEN', 'open', 'open_for_joining', 'awaiting_driver', 'confirmed']);
   }
 
   const { data, error } = await query;
@@ -169,33 +301,51 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
     return ApiResponse.error(res, 'Idempotency-Key header is required', 'BAD_REQUEST', 400);
   }
 
-  const { listingIds, allocations, destinationMandi, destinationLat, destinationLon, vehicleCapacityKg, transportDate, notes, driverId, estimatedCostInr, roadDistanceKm, roadDurationMin } = req.body;
-  const rawAllocations = Array.isArray(allocations) && allocations.length > 0
-    ? allocations
-    : Array.isArray(listingIds)
-      ? listingIds.map((id: string) => ({ listing_id: id, quantity_kg: Number(req.body.quantityKg ?? 100) }))
-      : [];
+  const { allocations, destinationMandi, destinationDistrict, destinationState, pickupLabel, pickupLat, pickupLng, vehicleCapacityKg, transportDate, notes } = req.body;
+  const rawAllocations = Array.isArray(allocations) ? allocations : [];
 
-  if (rawAllocations.length === 0 || !destinationMandi) {
-    return ApiResponse.error(res, 'allocations (or listingIds) and destinationMandi are required', 'BAD_REQUEST', 400);
+  if (rawAllocations.length === 0 || !destinationMandi || !destinationDistrict || !destinationState) {
+    return ApiResponse.error(res, 'allocations, destinationMandi, district, and state are required', 'BAD_REQUEST', 400);
   }
 
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
-  const { data: pool, error: rpcErr } = await db.rpc('create_transport_pool_atomic', {
+  const { data: canonicalMandi, error: mandiError } = await db.from('mandis')
+    .select('id, mandi_location_id')
+    .eq('name', String(destinationMandi).trim())
+    .eq('district', String(destinationDistrict).trim())
+    .eq('state', String(destinationState).trim())
+    .limit(1).maybeSingle();
+  if (mandiError) return ApiResponse.error(res, mandiError.message, 'DB_ERROR', 500);
+  if (!canonicalMandi?.mandi_location_id) {
+    return ApiResponse.error(res, 'This mandi does not have a verified map location yet. Choose a mandi with verified coordinates.', 'MANDI_COORDINATES_UNAVAILABLE', 422);
+  }
+  const { data: verifiedMandiLocation, error: locationError } = await db.from('mandi_locations')
+    .select('mandi_id, latitude, longitude')
+    .eq('mandi_id', canonicalMandi.mandi_location_id)
+    .eq('verification_status', 'VERIFIED')
+    .maybeSingle();
+  if (locationError) return ApiResponse.error(res, locationError.message, 'DB_ERROR', 500);
+  if (!verifiedMandiLocation) {
+    return ApiResponse.error(res, 'This mandi does not have verified coordinates yet.', 'MANDI_COORDINATES_UNAVAILABLE', 422);
+  }
+
+  const validPickup = Number.isFinite(Number(pickupLat)) && Number.isFinite(Number(pickupLng))
+    && Math.abs(Number(pickupLat)) <= 90 && Math.abs(Number(pickupLng)) <= 180;
+  if (!validPickup || !String(pickupLabel || '').trim()) {
+    return ApiResponse.error(res, 'Confirm a saved farm pickup coordinate or share current GPS before creating the pool', 'PICKUP_COORDINATES_REQUIRED', 422);
+  }
+
+  const { data: pool, error: rpcErr } = await db.rpc('create_transport_pool_for_user', {
+    p_user_id: userId,
     p_idempotency_key: idempotencyKey,
-    p_mandi_id: req.body.mandiId || null,
-    p_destination_mandi: String(destinationMandi).trim(),
-    p_destination_lat: destinationLat ? Number(destinationLat) : null,
-    p_destination_lon: destinationLon ? Number(destinationLon) : null,
+    p_mandi_id: canonicalMandi.id,
+    p_pickup_label: String(pickupLabel).trim(),
+    p_pickup_lat: Number(pickupLat),
+    p_pickup_lng: Number(pickupLng),
     p_transport_date: transportDate || new Date().toISOString().split('T')[0],
     p_vehicle_capacity_kg: Number(vehicleCapacityKg || 5000),
-    p_estimated_cost_inr: estimatedCostInr ? Number(estimatedCostInr) : null,
-    p_road_distance_km: roadDistanceKm ? Number(roadDistanceKm) : null,
-    p_road_duration_min: roadDurationMin ? Number(roadDurationMin) : null,
-    p_notes: notes || null,
-    p_driver_id: driverId || null,
     p_allocations: rawAllocations,
   });
 
@@ -203,7 +353,7 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
     return ApiResponse.error(res, rpcErr?.message || 'Failed to create pool', 'DB_ERROR', 400);
   }
 
-  return ApiResponse.success(res, { pool }, 'Pool created', 201);
+  return ApiResponse.success(res, { pool, destination: verifiedMandiLocation }, 'Pool created', 201);
 }));
 
 // ──────────────────────────────────────────────────────────
@@ -264,7 +414,24 @@ router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Respo
     ? await db.from('transport_quotations').select('*').eq('pool_id', poolId).order('total_fare_inr', { ascending: true })
     : { data: [] };
 
-  return ApiResponse.success(res, { pool: safePool, members: safeMembers, quotations: quotations ?? [] });
+  const { data: selectedDriver } = isOrganizer && pool.selected_driver_id
+    ? await db.from('driver_profiles')
+      .select('driver_id, name, full_name, phone, vehicle_type, registration_number, max_capacity_kg, verification_status')
+      .eq('driver_id', pool.selected_driver_id).maybeSingle()
+    : { data: null };
+  const { data: driverRequests } = isOrganizer
+    ? await db.from('driver_pool_requests')
+      .select('request_id, driver_id, status, expires_at, created_at, driver:driver_profiles(name, full_name, vehicle_type, max_capacity_kg, verification_status)')
+      .eq('pool_id', poolId).order('created_at', { ascending: false })
+    : { data: [] };
+
+  return ApiResponse.success(res, {
+    pool: safePool,
+    members: safeMembers,
+    quotations: quotations ?? [],
+    selected_driver: selectedDriver,
+    driver_requests: driverRequests ?? [],
+  });
 }));
 
 // ──────────────────────────────────────────────────────────
@@ -350,6 +517,35 @@ router.post('/:poolId/join', asyncHandler(async (req: AuthenticatedRequest, res:
     .eq('id', listingId);
 
   return ApiResponse.success(res, data, 'Joined pool successfully', 201);
+}));
+
+/** POST /api/pools/:poolId/join-test-payment — clearly simulated payment, then atomic join. */
+router.post('/:poolId/join-test-payment', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { listingId, quantityKg, pickupLabel, note, idempotencyKey, testPaymentConfirmed } = req.body ?? {};
+  if (testPaymentConfirmed !== true) {
+    return ApiResponse.error(res, 'Complete the simulated test payment before joining', 'PAYMENT_REQUIRED', 400);
+  }
+  if (!listingId || !Number.isFinite(Number(quantityKg)) || Number(quantityKg) <= 0) {
+    return ApiResponse.error(res, 'listingId and a positive quantityKg are required', 'BAD_REQUEST', 400);
+  }
+
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const { data, error } = await db.rpc('join_pool_test_payment_for_user', {
+    p_farmer_user_id: req.user!.id,
+    p_pool_id: req.params.poolId,
+    p_listing_id: listingId,
+    p_quantity_kg: Number(quantityKg),
+    p_pickup_label: String(pickupLabel || ''),
+    p_note: note ? String(note) : null,
+    p_idempotency_key: idempotencyKey ? String(idempotencyKey) : null,
+  });
+  if (error) {
+    const status = error.code === '23505' ? 409 : error.code === '23503' ? 404 : 400;
+    return ApiResponse.error(res, error.message, 'POOL_JOIN_FAILED', status);
+  }
+  return ApiResponse.success(res, data, 'Test payment recorded and pool joined', 201);
 }));
 
 // ──────────────────────────────────────────────────────────

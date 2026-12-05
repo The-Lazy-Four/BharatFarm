@@ -6,6 +6,7 @@ import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { FarmerPoolingService, TransportPoolDetailDto } from '../farmerPooling.service.js';
 import { usePoolRealtime } from '../hooks/usePoolRealtime.js';
 import { JoinPoolSheet } from '../components/JoinPoolSheet.js';
+import { TransportRouteMap } from '../components/TransportRouteMap.js';
 
 const TIMELINE_STEPS = [
   { key: 'created', label: 'Created' },
@@ -40,6 +41,11 @@ export const TransportPoolDetailPage: React.FC = () => {
 
   useEffect(() => {
     void loadDetail();
+  }, [loadDetail]);
+
+  useEffect(() => {
+    const poll = window.setInterval(() => { if (document.visibilityState === 'visible') void loadDetail(); }, 10_000);
+    return () => window.clearInterval(poll);
   }, [loadDetail]);
 
   const handleRtUpdate = useCallback(
@@ -93,6 +99,7 @@ export const TransportPoolDetailPage: React.FC = () => {
   const p: any = detail.pool;
   const bulkId: string = p.bulk_id || '';
   const isLegacy = !bulkId;
+  const poolUniqueId: string = String(p.pool_id || p.id || id);
   const status = String(p.status || p.pool_status || 'awaiting_driver').toLowerCase();
   const totalKg = Number(p.total_required_capacity ?? p.target_quantity_kg ?? 0);
   const remainingKg = Number(p.available_capacity ?? Math.max(0, totalKg - Number(p.current_quantity_kg ?? 0)));
@@ -101,21 +108,20 @@ export const TransportPoolDetailPage: React.FC = () => {
   const estCostInr = Number(p.estimated_cost_inr || Math.max(1200, totalKg * 2));
   const estPerKg = totalKg > 0 ? Number((estCostInr / totalKg).toFixed(2)) : 2;
   const exampleAdvance = Math.round(500 * estPerKg * 0.25);
+  const selectedDriver: any = detail.selected_driver;
+  const driverRequests: any[] = detail.driver_requests ?? [];
 
   const copyBulkId = () => {
-    if (!bulkId) return;
-    void navigator.clipboard?.writeText(bulkId);
+    if (!poolUniqueId) return;
+    void navigator.clipboard?.writeText(poolUniqueId);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
-  const isJoinable = !isLegacy && status === 'open_for_joining' && remainingKg > 0;
+  const isJoinable = ['open_for_joining', 'open'].includes(status) && remainingKg > 0;
   let actionLabel = 'Join pool';
   let actionDisabled = false;
-  if (isLegacy) {
-    actionLabel = 'Legacy pool - cannot be joined';
-    actionDisabled = true;
-  } else if (status === 'awaiting_driver') {
+  if (status === 'awaiting_driver') {
     actionLabel = 'Waiting for a driver to accept';
     actionDisabled = true;
   } else if (status === 'full' || remainingKg <= 0) {
@@ -134,12 +140,12 @@ export const TransportPoolDetailPage: React.FC = () => {
         {/* Header Summary */}
         <section className="bf-mobile-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ fontSize: 12, color: '#59685F', fontWeight: 700 }}>BULK ID</div>
+            <div style={{ fontSize: 12, color: '#59685F', fontWeight: 700 }}>{isLegacy ? 'LEGACY POOL ID' : 'BULK ID'}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
-              <strong style={{ fontSize: 18, color: '#153C2B' }}>{bulkId || 'Legacy pool (no Bulk ID)'}</strong>
-              {bulkId && (
+              <strong style={{ fontSize: 18, color: '#153C2B' }}>{bulkId || `Legacy pool · ${poolUniqueId}`}</strong>
+              {poolUniqueId && (
                 <button type="button" onClick={copyBulkId} aria-label="Copy Bulk ID" style={{ border: '1px solid #DCE3D9', background: '#fff', borderRadius: 8, padding: '4px 8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
-                  {copied ? <Check size={14} color="#246B48" /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
+                  {copied ? <Check size={14} color="#246B48" /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy pool ID'}
                 </button>
               )}
             </div>
@@ -210,12 +216,22 @@ export const TransportPoolDetailPage: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, color: '#153C2B' }}>
             <Truck size={18} color="#246B48" /> Driver & Vehicle
           </div>
-          {status === 'awaiting_driver' ? (
-            <div style={{ fontSize: 14, color: '#7A4C12' }}>Waiting for a nearby driver to accept.</div>
-          ) : (
-            <div style={{ fontSize: 14, color: '#1B2A21' }}>Driver assigned · Vehicle capacity {totalKg.toLocaleString()} kg</div>
-          )}
+          {selectedDriver ? <>
+            <strong style={{ color: '#153C2B' }}>{selectedDriver.name || selectedDriver.full_name}</strong>
+            <div style={{ fontSize: 14, color: '#1B2A21' }}>{selectedDriver.vehicle_type} · {selectedDriver.registration_number}</div>
+            <div style={{ fontSize: 14, color: '#59685F' }}>Capacity {Number(selectedDriver.max_capacity_kg || 0).toLocaleString()} kg · {selectedDriver.verification_status}</div>
+            {selectedDriver.phone && <div style={{ fontSize: 14, color: '#59685F' }}>Contact: {selectedDriver.phone}</div>}
+          </> : <div style={{ fontSize: 14, color: '#7A4C12' }}>{status === 'awaiting_driver' ? 'Waiting for a nearby driver to accept.' : 'No driver has been assigned.'}</div>}
+          {driverRequests.length > 0 && <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+            <strong style={{ color: '#153C2B', fontSize: 14 }}>Driver request status</strong>
+            {driverRequests.map((request) => <div key={request.request_id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, color: '#59685F' }}>
+              <span>{request.driver?.name || request.driver?.full_name || 'Driver'} · {request.driver?.vehicle_type || 'Vehicle'}</span>
+              <strong style={{ color: request.status === 'accepted' ? '#246B48' : '#59685F' }}>{({ pending: 'Pending', accepted: 'Accepted', rejected: 'Rejected', taken: 'Already taken', expired: 'Expired' } as Record<string, string>)[request.status] || request.status}</strong>
+            </div>)}
+          </div>}
         </section>
+
+        {p.origin_location?.latitude != null && p.origin_location?.longitude != null && <TransportRouteMap poolId={id} />}
 
         {/* Timeline */}
         <section className="bf-mobile-card" style={{ display: 'grid', gap: 8 }}>

@@ -9,6 +9,15 @@ router.use(authenticateToken);
 
 const lastHeartbeatMap = new Map<string, number>();
 
+/** GET /api/driver/profile */
+router.get('/profile', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+  const { data, error } = await db.from('driver_profiles').select('*').eq('driver_id', req.user!.id).maybeSingle();
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  return ApiResponse.success(res, data);
+}));
+
 /** POST /api/driver/register */
 router.post('/register', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user!.id;
@@ -21,20 +30,27 @@ router.post('/register', asyncHandler(async (req: AuthenticatedRequest, res: Res
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
   const autoApprove = process.env.NODE_ENV !== 'production' && process.env.DEV_AUTO_APPROVE_DRIVERS === 'true';
+  const maxCapacity = Number(maxCapacityKg);
+  const radius = Number(serviceRadiusKm || 50);
+  if (!Number.isFinite(maxCapacity) || maxCapacity <= 0 || !Number.isFinite(radius) || radius <= 0 || radius > 500) {
+    return ApiResponse.error(res, 'Capacity and service radius must be valid positive numbers', 'BAD_REQUEST', 400);
+  }
 
   const { data, error } = await db
     .from('driver_profiles')
     .upsert({
       driver_id: userId,
+      user_id: userId,
+      full_name: String(name).trim(),
       name: String(name).trim(),
       phone: String(phone).trim(),
       vehicle_type: String(vehicleType).trim(),
       registration_number: String(registrationNumber).trim(),
-      max_capacity_kg: Number(maxCapacityKg),
-      service_radius_km: Number(serviceRadiusKm || 50),
-      verification_status: autoApprove ? 'approved' : 'pending',
+      max_capacity_kg: maxCapacity,
+      service_radius_km: radius,
+      verification_status: autoApprove ? 'VERIFIED' : 'PENDING',
       updated_at: new Date().toISOString(),
-    })
+    }, { onConflict: 'driver_id' })
     .select()
     .single();
 
@@ -53,8 +69,22 @@ router.post('/heartbeat', asyncHandler(async (req: AuthenticatedRequest, res: Re
   lastHeartbeatMap.set(userId, now);
 
   const { isOnline, lat, lng } = req.body ?? {};
+  if (isOnline && (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180)) {
+    return ApiResponse.error(res, 'Share a valid GPS position before going online', 'BAD_REQUEST', 400);
+  }
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+  if (isOnline) {
+    const { data: profile } = await db.from('driver_profiles')
+      .select('verification_status, is_test, is_demo').eq('driver_id', userId).maybeSingle();
+    if (!profile) return ApiResponse.error(res, 'Register as a driver before going online', 'NOT_FOUND', 404);
+    if (!['verified', 'approved'].includes(String(profile.verification_status || '').toLowerCase())) {
+      return ApiResponse.error(res, 'Driver verification must be approved before going online', 'PRECONDITION_FAILED', 422);
+    }
+    if (process.env.NODE_ENV === 'production' && ((profile as any).is_test || (profile as any).is_demo)) {
+      return ApiResponse.error(res, 'Demo drivers cannot go online in production', 'FORBIDDEN', 403);
+    }
+  }
 
   const { data, error } = await db
     .from('driver_profiles')
@@ -79,14 +109,39 @@ router.get('/requests', asyncHandler(async (req: AuthenticatedRequest, res: Resp
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
+  await db.from('driver_pool_requests')
+    .update({ status: 'expired', updated_at: new Date().toISOString() })
+    .eq('driver_id', req.user!.id).eq('status', 'pending').lte('expires_at', new Date().toISOString());
+
   const { data, error } = await db
     .from('driver_pool_requests')
-    .select('*, pool:pool_public_summary(*)')
+    .select('request_id, pool_id, status, expires_at, created_at, updated_at')
     .eq('driver_id', req.user!.id)
     .order('created_at', { ascending: false });
 
   if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
-  return ApiResponse.success(res, data ?? []);
+  const poolIds = [...new Set((data ?? []).map((request: any) => request.pool_id))];
+  const { data: pools } = poolIds.length
+    ? await db.from('pool_public_summary').select('*').in('pool_id', poolIds)
+    : { data: [] };
+  const poolById = new Map((pools ?? []).map((pool: any) => [pool.pool_id, pool]));
+  return ApiResponse.success(res, (data ?? []).map((request: any) => ({ ...request, pool: poolById.get(request.pool_id) ?? null })));
+}));
+
+/** GET /api/driver/trips */
+router.get('/trips', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+  const { data, error } = await db.from('driver_pool_requests')
+    .select('request_id, pool_id, status, expires_at, created_at, updated_at')
+    .eq('driver_id', req.user!.id).eq('status', 'accepted').order('updated_at', { ascending: false });
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  const poolIds = [...new Set((data ?? []).map((request: any) => request.pool_id))];
+  const { data: pools } = poolIds.length
+    ? await db.from('pool_public_summary').select('*').in('pool_id', poolIds)
+    : { data: [] };
+  const poolById = new Map((pools ?? []).map((pool: any) => [pool.pool_id, pool]));
+  return ApiResponse.success(res, (data ?? []).map((request: any) => ({ ...request, pool: poolById.get(request.pool_id) ?? null })));
 }));
 
 /** POST /api/driver/requests/:id/respond */
@@ -95,13 +150,18 @@ router.post('/requests/:id/respond', asyncHandler(async (req: AuthenticatedReque
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
   const accept = Boolean(req.body?.accept);
-  const { data, error } = await db.rpc('respond_driver_request', {
+  const { data, error } = await db.rpc('respond_driver_request_for_user', {
     p_request_id: req.params.id,
     p_accept: accept,
+    p_driver_id: req.user!.id,
+    p_production: process.env.NODE_ENV === 'production',
   });
 
   if (error) {
     return ApiResponse.error(res, error.message, 'CONFLICT', 409);
+  }
+  if ((data as any)?.status === 'taken') {
+    return ApiResponse.success(res, data, 'Already taken by another driver');
   }
   return ApiResponse.success(res, data);
 }));

@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, MapPin, Package, Truck } from 'lucide-react';
 import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives.js';
 import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
-import { CropListingDto, FarmerPoolingService } from '../farmerPooling.service.js';
+import { CropListingDto, DriverCandidateDto, FarmerPoolingService } from '../farmerPooling.service.js';
 import { MandiAutocomplete, MandiOption } from '../components/MandiAutocomplete.js';
 
 const STEPS = ['Route', 'Crop & Load', 'Vehicle', 'Review'];
@@ -28,10 +28,19 @@ export const CreateTransportPoolPage: React.FC = () => {
   const [listings, setListings] = useState<CropListingDto[]>([]);
   const [listingIds, setListingIds] = useState<string[]>([]);
   const [vehicleCapacity, setVehicleCapacity] = useState('5000');
+  const [vehicleType, setVehicleType] = useState('Medium truck');
   const [loadingListings, setLoadingListings] = useState(false);
+  const [drivers, setDrivers] = useState<DriverCandidateDto[]>([]);
+  const [loadingDrivers, setLoadingDrivers] = useState(false);
+  const [selectedDriverIds, setSelectedDriverIds] = useState<string[]>([]);
+  const [driverSearchError, setDriverSearchError] = useState('');
+  const [gpsCandidate, setGpsCandidate] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
+  const [pickupSource, setPickupSource] = useState<'saved' | 'gps' | ''>('');
+  const [creationNotice, setCreationNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [createdPoolId, setCreatedPoolId] = useState('');
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   useEffect(() => {
     if (step !== 1 || listings.length) return;
@@ -52,6 +61,51 @@ export const CreateTransportPoolPage: React.FC = () => {
     return () => { active = false; };
   }, [step, listings.length]);
 
+  const selected = useMemo(() => listings.filter((item) => listingIds.includes(item.listing_id || item.id || '')), [listings, listingIds]);
+  const availableKg = selected.reduce((sum, item) => sum + Number(item.remaining_quantity_kg ?? item.quantity_kg ?? item.available_quantity_kg ?? 0), 0);
+  const savedPickup = selected.find((item) => item.latitude !== undefined && item.latitude !== null
+    && item.longitude !== undefined && item.longitude !== null
+    && Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude)));
+  useEffect(() => {
+    if (savedPickup && pickupSource !== 'gps') setPickupSource('saved');
+    else if (!savedPickup && pickupSource === 'saved') setPickupSource('');
+  }, [savedPickup?.listing_id, savedPickup?.id, pickupSource]);
+
+  const selectedPickup = pickupSource === 'gps' && gpsCandidate
+    ? { lat: gpsCandidate.lat, lng: gpsCandidate.lng, label: 'Current GPS (confirmed)' }
+    : savedPickup
+      ? { lat: Number(savedPickup.latitude), lng: Number(savedPickup.longitude), label: savedPickup.pickup_location || 'Saved farm pickup' }
+      : null;
+
+  const requestCurrentGps = () => {
+    if (!navigator.geolocation) {
+      setDriverSearchError('This device does not support GPS location.');
+      return;
+    }
+    setDriverSearchError('');
+    navigator.geolocation.getCurrentPosition(
+      (position) => setGpsCandidate({ lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy }),
+      (err) => setDriverSearchError(err.code === err.PERMISSION_DENIED ? 'Location permission was declined.' : 'Could not read the current GPS position. Retry or use a saved pickup.'),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  };
+
+  const findDrivers = async () => {
+    if (!selectedPickup || availableKg <= 0) {
+      setDriverSearchError('Select crop listings and confirm a saved pickup coordinate or current GPS first.');
+      return;
+    }
+    setLoadingDrivers(true);
+    setDriverSearchError('');
+    try {
+      setDrivers(await FarmerPoolingService.discoverDrivers(availableKg, selectedPickup.lat, selectedPickup.lng));
+    } catch (err: any) {
+      setDriverSearchError(err?.message || 'Nearby driver search failed.');
+    } finally {
+      setLoadingDrivers(false);
+    }
+  };
+
   const submit = async () => {
     if (!selectedMandi) {
       setError('Please select a valid destination mandi from the dropdown.');
@@ -60,13 +114,32 @@ export const CreateTransportPoolPage: React.FC = () => {
     setSubmitting(true);
     setError('');
     try {
-      const result = await FarmerPoolingService.createPool(
-        listingIds,
-        selectedMandi.market,
-        Number(vehicleCapacity),
-        selectedMandi.id
-      );
-      setCreatedPoolId(result.pool.pool_id || result.pool.id || '');
+      if (!selectedPickup) throw new Error('Confirm a saved farm pickup coordinate or current GPS before creating the pool.');
+      const result = await FarmerPoolingService.createPool({
+        allocations: selected.map((item) => ({
+          listing_id: item.listing_id || item.id || '',
+          quantity_kg: Number(item.remaining_quantity_kg ?? item.quantity_kg ?? item.available_quantity_kg ?? 0),
+        })),
+        destinationMandi: selectedMandi.market,
+        destinationDistrict: selectedMandi.district,
+        destinationState: selectedMandi.state,
+        vehicleCapacityKg: Number(vehicleCapacity),
+        pickupLabel: selectedPickup.label,
+        pickupLat: selectedPickup.lat,
+        pickupLng: selectedPickup.lng,
+        idempotencyKey,
+      });
+      const id = result.pool.pool_id || result.pool.id || '';
+      if (!id) throw new Error('The server created a pool without returning its ID.');
+      setCreatedPoolId(id);
+      if (selectedDriverIds.length) {
+        try {
+          const requests = await FarmerPoolingService.requestDrivers(id, selectedDriverIds);
+          setCreationNotice(`${requests.length} driver request(s) sent. The first verified driver to accept will be assigned.`);
+        } catch (requestError: any) {
+          setCreationNotice(`Pool created, but driver requests were not sent: ${requestError?.message || 'Please retry from the pool details.'}`);
+        }
+      }
     } catch (err: any) {
       setError(err?.message || 'The pool could not be created.');
     } finally {
@@ -81,6 +154,7 @@ export const CreateTransportPoolPage: React.FC = () => {
         <CheckCircle2 size={42} color="#246B48" style={{ margin: '0 auto 12px' }} />
         <h2 style={{ margin: '0 0 8px', color: '#153C2B', fontSize: 23 }}>Your pool is ready</h2>
         <p style={{ color: '#59685F' }}>Share this Pool ID with farmers joining your trip.</p>
+        {creationNotice && <p role="status" style={{ padding: 12, borderRadius: 10, background: '#E7EFE4', color: '#153C2B' }}>{creationNotice}</p>}
         <strong style={{ display: 'block', padding: 14, background: '#E7EFE4', borderRadius: 12, fontSize: 19, overflowWrap: 'anywhere' }}>{createdPoolId}</strong>
         <p style={{ fontSize: 13, color: '#59685F', lineHeight: 1.5 }}>Transporter quotations appear after the pool is confirmed. No fare is available until a transporter submits a quote.</p>
         <button type="button" className="bf-mobile-btn-primary" style={{ width: '100%' }} onClick={() => navigate(`/farmer-pooling/pools/${encodeURIComponent(createdPoolId)}`)}>View pool details</button>
@@ -88,9 +162,7 @@ export const CreateTransportPoolPage: React.FC = () => {
     </div></DesktopPageFrame>;
   }
 
-  const selected = listings.filter((item) => listingIds.includes(item.listing_id || item.id || ''));
   const capacityKg = Number(vehicleCapacity) || 0;
-  const availableKg = selected.reduce((sum, item) => sum + Number(item.remaining_quantity_kg ?? item.quantity_kg ?? item.available_quantity_kg ?? 0), 0);
 
   return <DesktopPageFrame className="bf-transport-shell"><div className="bf-mobile-shell bf-transport-page" style={{ minHeight: '100vh', paddingBottom: 90 }}>
     <MobilePageHeader title="Create transport pool" subtitle={`Step ${step + 1} of ${STEPS.length} · ${STEPS[step]}`} backTo="/farmer-pooling/pools" />
@@ -150,10 +222,54 @@ export const CreateTransportPoolPage: React.FC = () => {
       </section>}
 
       {step === 2 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 14 }}>
-        <div><Truck color="#246B48" /><h2 style={{ margin: '5px 0', color: '#153C2B' }}>Set vehicle capacity</h2><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>This sets the maximum load for the shared vehicle.</p></div>
-        <label style={{ fontWeight: 700, fontSize: 14 }}>Capacity (kg)<input type="number" min={Math.max(availableKg, 200)} value={vehicleCapacity} onChange={(event) => setVehicleCapacity(event.target.value)} style={{ display: 'block', marginTop: 6, width: '100%', height: 48, padding: '0 12px', borderRadius: 12, border: '1px solid #DCE3D9', fontSize: 16, boxSizing: 'border-box' }} /></label>
-        {capacityKg > 0 && capacityKg < availableKg && <div role="alert" style={{ color: '#A33D35', fontSize: 13 }}>Vehicle capacity must cover selected listings ({availableKg.toLocaleString()} kg).</div>}
-        <div style={{ padding: 12, background: '#E7EFE4', borderRadius: 12, color: '#153C2B', fontSize: 13, lineHeight: 1.4 }}>Vehicle choices and freight quotes become available after a transporter responds to the confirmed pool.</div>
+        <div><Truck color="#246B48" /><h2 style={{ margin: '5px 0', color: '#153C2B' }}>Vehicle & driver discovery</h2><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>Choose capacity for the complete load, then search nearby verified drivers.</p></div>
+        <div style={{ padding: 12, background: '#E7EFE4', borderRadius: 12, color: '#153C2B', fontSize: 15 }}>Required load: <strong>{availableKg.toLocaleString()} kg</strong></div>
+        <label style={{ fontWeight: 700, fontSize: 14 }}>Vehicle type
+          <select value={vehicleType} onChange={(event) => {
+            const type = event.target.value;
+            setVehicleType(type);
+            const presets: Record<string, string> = { 'Small goods vehicle': '1000', Pickup: '2500', 'Medium truck': '5000', 'Large truck': '10000' };
+            if (presets[type]) setVehicleCapacity(presets[type]);
+          }} style={{ display: 'block', marginTop: 6, width: '100%', height: 48, padding: '0 12px', borderRadius: 12, border: '1px solid #DCE3D9', fontSize: 16, boxSizing: 'border-box', background: '#fff' }}>
+            {['Small goods vehicle', 'Pickup', 'Medium truck', 'Large truck', 'Custom'].map((type) => <option key={type}>{type}</option>)}
+          </select>
+        </label>
+        <label style={{ fontWeight: 700, fontSize: 14 }}>Required vehicle capacity (kg)
+          <input type="number" min={Math.max(availableKg, 200)} value={vehicleCapacity} onChange={(event) => { setVehicleType('Custom'); setVehicleCapacity(event.target.value); }} style={{ display: 'block', marginTop: 6, width: '100%', height: 48, padding: '0 12px', borderRadius: 12, border: '1px solid #DCE3D9', fontSize: 16, boxSizing: 'border-box' }} />
+        </label>
+        {capacityKg > 0 && capacityKg < availableKg && <div role="alert" style={{ color: '#A33D35', fontSize: 13 }}>Capacity must cover the complete selected load ({availableKg.toLocaleString()} kg).</div>}
+
+        <div style={{ display: 'grid', gap: 8, padding: 12, background: '#F7F6F0', borderRadius: 12 }}>
+          <strong style={{ color: '#153C2B' }}>Pickup location used for driver search</strong>
+          {savedPickup && <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}><input type="radio" name="pickup-source" checked={pickupSource === 'saved'} onChange={() => setPickupSource('saved')} /> Saved pickup: {savedPickup.pickup_location || 'Farm listing location'}</label>}
+          {gpsCandidate && <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}><input type="radio" name="pickup-source" checked={pickupSource === 'gps'} onChange={() => setPickupSource('gps')} /> Current GPS: {gpsCandidate.lat.toFixed(5)}, {gpsCandidate.lng.toFixed(5)} (±{Math.round(gpsCandidate.accuracy)} m)</label>}
+          <button type="button" className="bf-mobile-btn-secondary" onClick={requestCurrentGps}>Use current GPS (asks permission)</button>
+          {!selectedPickup && <div style={{ fontSize: 13, color: '#7A4C12' }}>No saved pickup coordinates are available. Share and select current GPS to search and create the pool.</div>}
+        </div>
+
+        {driverSearchError && <div role="alert" style={{ color: '#A33D35', padding: 10, background: '#FDECEC', borderRadius: 10 }}>{driverSearchError}</div>}
+        <button type="button" className="bf-mobile-btn-secondary" disabled={loadingDrivers || !selectedPickup || !capacityKg || capacityKg < availableKg} onClick={() => void findDrivers()}>
+          {loadingDrivers ? 'Finding eligible drivers…' : 'Find nearby verified drivers'}
+        </button>
+        {drivers.map((driver) => {
+          const selectedForRequest = selectedDriverIds.includes(driver.driverId);
+          return <article key={driver.driverId} style={{ display: 'grid', gap: 6, border: '1px solid #DCE3D9', borderRadius: 12, padding: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><strong>{driver.name}</strong><span style={{ color: '#246B48', fontSize: 12 }}>Verified</span></div>
+            <div style={{ color: '#59685F', fontSize: 13 }}>{driver.vehicleType} · {driver.maxCapacityKg.toLocaleString()} kg · {driver.serviceRadiusKm} km service radius</div>
+            <div style={{ color: '#59685F', fontSize: 13 }}>About {driver.distanceKm} km from pickup (straight-line estimate) · Active {new Date(driver.lastActiveAt).toLocaleString()}</div>
+            <div style={{ color: '#59685F', fontSize: 13 }}>Indicative travel cost ₹{driver.estimatedCostInr.toLocaleString()} · {driver.costBasis}</div>
+            {driver.isDemo && <span style={{ width: 'fit-content', borderRadius: 999, padding: '4px 8px', background: '#FFF0D5', color: '#7A4C12', fontSize: 11, fontWeight: 800 }}>DEMO DRIVER</span>}
+            <button type="button" className={selectedForRequest ? 'bf-mobile-btn-primary' : 'bf-mobile-btn-secondary'} onClick={() => setSelectedDriverIds((current) => selectedForRequest ? current.filter((id) => id !== driver.driverId) : [...current, driver.driverId])}>
+              {selectedForRequest ? 'Selected for request' : 'Request this driver'}
+            </button>
+          </article>;
+        })}
+        {drivers.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="bf-mobile-btn-secondary" onClick={() => setSelectedDriverIds(drivers.map((driver) => driver.driverId))}>Request nearby drivers ({drivers.length})</button>
+          <button type="button" className="bf-mobile-btn-secondary" onClick={() => setSelectedDriverIds([])}>Skip driver selection</button>
+        </div>}
+        {selectedDriverIds.length > 0 && <div style={{ fontSize: 13, color: '#59685F' }}>{selectedDriverIds.length} driver(s) receive a real request after pool creation. Status will appear on the pool page.</div>}
+        <div style={{ padding: 12, background: '#F7EDD8', borderRadius: 12, color: '#7A4C12', fontSize: 13, lineHeight: 1.4 }}>Any shown cost is only an indicative estimate based on approximate straight-line distance. Final fare comes from the driver's quote.</div>
         <div style={{ display: 'flex', gap: 9 }}><button type="button" className="bf-mobile-btn-secondary" onClick={() => setStep(1)}>Back</button><button type="button" className="bf-mobile-btn-primary" disabled={!capacityKg || capacityKg < availableKg} onClick={() => setStep(3)}>Review pool <ArrowRight size={17} /></button></div>
       </section>}
 
@@ -161,9 +277,11 @@ export const CreateTransportPoolPage: React.FC = () => {
         <h2 style={{ margin: 0, color: '#153C2B' }}>Review your pool</h2>
         <div><small style={{ color: '#59685F' }}>DESTINATION</small><div style={{ fontWeight: 700 }}>{selectedMandi ? `${selectedMandi.market}${selectedMandi.district ? ` (${selectedMandi.district})` : ''}` : ''}</div></div>
         <div><small style={{ color: '#59685F' }}>CROP LISTINGS</small><div style={{ fontWeight: 700 }}>{selected.map((item) => item.commodity || item.crop_name || 'Crop').join(', ')}</div></div>
-        <div><small style={{ color: '#59685F' }}>LOAD / VEHICLE CAPACITY</small><div style={{ fontWeight: 700 }}>{availableKg.toLocaleString()} / {capacityKg.toLocaleString()} kg</div></div>
+        <div><small style={{ color: '#59685F' }}>LOAD / VEHICLE</small><div style={{ fontWeight: 700 }}>{availableKg.toLocaleString()} kg · {vehicleType} / {capacityKg.toLocaleString()} kg</div></div>
+        <div><small style={{ color: '#59685F' }}>PICKUP</small><div style={{ fontWeight: 700 }}>{selectedPickup?.label || 'GPS confirmation required'}</div></div>
+        <div><small style={{ color: '#59685F' }}>DRIVER REQUEST</small><div style={{ fontWeight: 700 }}>{selectedDriverIds.length ? `${selectedDriverIds.length} driver(s) after pool creation` : 'Skipped'}</div></div>
         <p style={{ margin: 0, fontSize: 13, color: '#59685F', lineHeight: 1.4 }}>Pool details and a unique ID will be returned by the server. No transporter or price is selected until verified quotations arrive.</p>
-        <div style={{ display: 'flex', gap: 9 }}><button type="button" className="bf-mobile-btn-secondary" onClick={() => setStep(2)}>Back</button><button type="button" className="bf-mobile-btn-primary" disabled={submitting} onClick={() => void submit()}>{submitting ? 'Creating…' : 'Create pool'}</button></div>
+        <div style={{ display: 'flex', gap: 9 }}><button type="button" className="bf-mobile-btn-secondary" onClick={() => setStep(2)}>Back</button><button type="button" className="bf-mobile-btn-primary" disabled={submitting || !selectedPickup} onClick={() => void submit()}>{submitting ? 'Creating…' : 'Create pool'}</button></div>
       </section>}
     </main>
     <MobileBottomNav />
