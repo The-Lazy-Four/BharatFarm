@@ -214,10 +214,9 @@ router.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =>
   if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
   const pools = data ?? [];
   const mandiIds = [...new Set(pools.map((pool: any) => String(pool.mandi_id || '')).filter(Boolean))];
-  const { data: mandiRows, error: mandiError } = mandiIds.length
+  const { data: mandiRows } = mandiIds.length
     ? await db.from('mandis').select('id, name, district, state').in('id', mandiIds)
-    : { data: [], error: null };
-  if (mandiError) return ApiResponse.error(res, mandiError.message, 'DB_ERROR', 500);
+    : { data: [] };
   const mandiById = new Map((mandiRows ?? []).map((mandi: any) => [String(mandi.id), mandi]));
   const lat = Number(req.query.lat);
   const lng = Number(req.query.lng);
@@ -532,6 +531,31 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
 // GET POOL
 // ──────────────────────────────────────────────────────────
 
+/** Cancel a pool owned by the authenticated creator (within allowed window). */
+router.post('/:poolId/cancel', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const userId = req.user!.id;
+  const { poolId } = req.params;
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const { data: rpcPool, error: rpcErr } = await db.rpc('cancel_transport_pool_atomic', { p_pool_id: poolId });
+  if (!rpcErr && rpcPool) {
+    return ApiResponse.success(res, rpcPool, 'Pool cancelled');
+  }
+
+  const { data: pool, error } = await db
+    .from('transport_pools')
+    .update({ status: 'CANCELLED', updated_at: new Date().toISOString() })
+    .eq('pool_id', poolId)
+    .eq('creator_user_id', userId)
+    .select()
+    .maybeSingle();
+
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  if (!pool) return ApiResponse.error(res, 'Pool not found or not owned by you', 'NOT_FOUND', 404);
+  return ApiResponse.success(res, pool, 'Pool cancelled');
+}));
+
 /**
  * GET /api/pools/:poolId
  * Get pool details with members.
@@ -700,11 +724,11 @@ router.post('/:poolId/join', asyncHandler(async (req: AuthenticatedRequest, res:
   return ApiResponse.success(res, data, 'Joined pool successfully', 201);
 }));
 
-/** POST /api/pools/:poolId/join-test-payment — clearly simulated payment, then atomic join. */
-router.post('/:poolId/join-test-payment', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const { listingId, quantityKg, pickupLabel, note, idempotencyKey, testPaymentConfirmed } = req.body ?? {};
-  if (testPaymentConfirmed !== true) {
-    return ApiResponse.error(res, 'Complete the simulated test payment before joining', 'PAYMENT_REQUIRED', 400);
+/** POST /api/pools/:poolId/join-demo — confirm a demo membership without payment processing. */
+router.post('/:poolId/join-demo', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { listingId, quantityKg, pickupLabel, note, demoJoinConfirmed } = req.body ?? {};
+  if (demoJoinConfirmed !== true) {
+    return ApiResponse.error(res, 'Confirm the demo join before continuing', 'JOIN_CONFIRMATION_REQUIRED', 400);
   }
   if (!listingId || !Number.isFinite(Number(quantityKg)) || Number(quantityKg) <= 0) {
     return ApiResponse.error(res, 'listingId and a positive quantityKg are required', 'BAD_REQUEST', 400);
@@ -713,20 +737,24 @@ router.post('/:poolId/join-test-payment', asyncHandler(async (req: Authenticated
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
-  const { data, error } = await db.rpc('join_pool_test_payment_for_user', {
+  const { data: membership, error } = await db.rpc('join_transport_pool_for_user', {
     p_farmer_user_id: req.user!.id,
     p_pool_id: req.params.poolId,
     p_listing_id: listingId,
     p_quantity_kg: Number(quantityKg),
     p_pickup_label: String(pickupLabel || ''),
     p_note: note ? String(note) : null,
-    p_idempotency_key: idempotencyKey ? String(idempotencyKey) : null,
   });
   if (error) {
+    if (error.code === 'PGRST202' || /could not find the function.*join_transport_pool_for_user/i.test(error.message || '')) {
+      logger.error('Demo pool-join RPC is missing from the Supabase schema cache', { error: error.message });
+      return ApiResponse.error(res, 'Pool joining is unavailable because the demo join database update has not been applied.', 'DATABASE_MIGRATION_REQUIRED', 503);
+    }
     const status = error.code === '23505' ? 409 : error.code === '23503' ? 404 : 400;
     return ApiResponse.error(res, error.message, 'POOL_JOIN_FAILED', status);
   }
-  return ApiResponse.success(res, data, 'Test payment recorded and pool joined', 201);
+
+  return ApiResponse.success(res, membership, 'Pool joined', 201);
 }));
 
 // ──────────────────────────────────────────────────────────
@@ -913,6 +941,31 @@ router.post('/:poolId/book', asyncHandler(async (req: AuthenticatedRequest, res:
 // ──────────────────────────────────────────────────────────
 // LIST POOL QUOTATIONS
 // ──────────────────────────────────────────────────────────
+
+/** Cancel a pool owned by the authenticated creator (within allowed window). */
+router.post('/:poolId/cancel', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const userId = req.user!.id;
+  const { poolId } = req.params;
+  const db = getSupabaseAdminClient();
+  if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
+
+  const { data: rpcPool, error: rpcErr } = await db.rpc('cancel_transport_pool_atomic', { p_pool_id: poolId });
+  if (!rpcErr && rpcPool) {
+    return ApiResponse.success(res, rpcPool, 'Pool cancelled');
+  }
+
+  const { data: pool, error } = await db
+    .from('transport_pools')
+    .update({ status: 'CANCELLED', updated_at: new Date().toISOString() })
+    .eq('pool_id', poolId)
+    .eq('creator_user_id', userId)
+    .select()
+    .maybeSingle();
+
+  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  if (!pool) return ApiResponse.error(res, 'Pool not found or not owned by you', 'NOT_FOUND', 404);
+  return ApiResponse.success(res, pool, 'Pool cancelled');
+}));
 
 /**
  * GET /api/pools/:poolId/quotations

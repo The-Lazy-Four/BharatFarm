@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, MapPin, Plus, Search, Truck, RefreshCw } from 'lucide-react';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { getSupabaseBrowserClient } from '../../../core/api/supabaseClient.js';
+import { ApiClient } from '../../../services/apiClient.js';
 import { FarmerPoolingService, TransportPoolDto } from '../farmerPooling.service.js';
 import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
 
@@ -106,9 +107,10 @@ export const SharedPoolsPage: React.FC = () => {
   }, [tab, loadPools]);
 
   const visiblePools = useMemo(() => {
+    if (tab === 'mine') return pools;
     const q = mandiFilter.trim().toLocaleLowerCase();
     return pools.filter((pool) => !q || getMarket(pool).toLocaleLowerCase().includes(q));
-  }, [pools, mandiFilter]);
+  }, [pools, mandiFilter, tab]);
   const nearbyPools = visiblePools.filter((pool) => pool.distance_km !== null && pool.distance_km !== undefined && pool.distance_km <= 50);
   const otherPools = location ? visiblePools.filter((pool) => pool.distance_km !== null && pool.distance_km !== undefined && pool.distance_km > 50) : visiblePools;
 
@@ -137,6 +139,26 @@ export const SharedPoolsPage: React.FC = () => {
       <div style={{ display: 'flex', gap: 9 }}>
         <button type="button" className="bf-mobile-btn-secondary" style={{ flex: 1 }} onClick={() => navigate(`/farmer-pooling/pools/${encodeURIComponent(id)}`)}>Details</button>
         {tab === 'nearby' && <button type="button" className="bf-mobile-btn-primary" disabled={!isOpen} style={{ flex: 1, padding: '0 10px', whiteSpace: 'nowrap', opacity: isOpen ? 1 : .55 }} onClick={() => void joinPool(id)}>{isOpen ? 'Join pool' : cap.remaining <= 0 ? 'Full' : 'Not open'} <ArrowRight size={16} /></button>}
+        {tab === 'mine' && !['cancelled', 'completed'].includes(String(pool.pool_status || '').toLowerCase()) && (
+          <button
+            type="button"
+            className="bf-mobile-btn-secondary"
+            style={{ flex: 1, color: '#A33D35', borderColor: '#E5B4B0' }}
+            onClick={async () => {
+              setError('');
+              setSuccess('');
+              const res = await ApiClient.post(`/pools/${encodeURIComponent(id)}/cancel`, {});
+              if (!res.success) {
+                setError(res.error?.message || 'Could not cancel pool.');
+                return;
+              }
+              setSuccess('Pool cancelled and capacity released.');
+              void loadPools();
+            }}
+          >
+            Cancel pool
+          </button>
+        )}
       </div>
     </article>;
   };
