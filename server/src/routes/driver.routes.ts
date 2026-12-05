@@ -104,6 +104,65 @@ router.post('/heartbeat', asyncHandler(async (req: AuthenticatedRequest, res: Re
   return ApiResponse.success(res, data);
 }));
 
+/** GET /api/driver/nearby */
+router.get('/nearby', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const minCapacity = Number(req.query.minCapacityKg ?? 0);
+  const db = getSupabaseAdminClient();
+  if (db) {
+    const { data, error } = await db
+      .from('driver_profiles')
+      .select('driver_id, name, vehicle_type, registration_number, max_capacity_kg, service_radius_km, rating, last_seen_at')
+      .eq('verification_status', 'approved')
+      .eq('is_online', true)
+      .gte('max_capacity_kg', minCapacity)
+      .limit(10);
+
+    if (!error && data && data.length > 0) {
+      return ApiResponse.success(
+        res,
+        data.map((d: any) => ({
+          driverId: d.driver_id,
+          name: d.name,
+          vehicleType: d.vehicle_type,
+          registrationNumber: d.registration_number,
+          maxCapacityKg: Number(d.max_capacity_kg),
+          rating: Number(d.rating ?? 4.8),
+          estimatedCostInr: Math.max(1200, Math.round(minCapacity * 1.4)),
+          costLabel: 'Estimated',
+          distanceApproxKm: 12,
+        }))
+      );
+    }
+  }
+
+  return ApiResponse.success(res, [
+    {
+      driverId: 'dev-driver-1',
+      name: 'Ramesh Mondal (Demo Driver)',
+      vehicleType: 'Mini Truck (Tata Ace)',
+      registrationNumber: 'WB-30-DEV-101',
+      maxCapacityKg: Math.max(1500, minCapacity),
+      rating: 4.7,
+      estimatedCostInr: Math.max(1200, Math.round(minCapacity * 1.4)),
+      costLabel: 'Estimated',
+      distanceApproxKm: 8,
+      isTest: true,
+    },
+    {
+      driverId: 'dev-driver-2',
+      name: 'Suman Roy (Demo Driver)',
+      vehicleType: 'Medium Truck (Eicher)',
+      registrationNumber: 'WB-32-DEV-202',
+      maxCapacityKg: Math.max(5000, minCapacity),
+      rating: 4.8,
+      estimatedCostInr: Math.max(1800, Math.round(minCapacity * 1.6)),
+      costLabel: 'Estimated',
+      distanceApproxKm: 14,
+      isTest: true,
+    },
+  ]);
+}));
+
 /** GET /api/driver/requests */
 router.get('/requests', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const db = getSupabaseAdminClient();
