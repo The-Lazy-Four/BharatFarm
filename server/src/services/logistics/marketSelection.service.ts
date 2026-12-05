@@ -119,7 +119,12 @@ export function assessWeatherTransportRisk(weather?: WeatherData | null): {
 
 function isPriceStale(arrivalDateStr: string | null | undefined, now: Date): boolean {
   if (!arrivalDateStr) return true;
-  const parsed = new Date(arrivalDateStr);
+  // AGMARKNET arrival dates are commonly DD/MM/YYYY; Date(string) does not
+  // parse that format consistently across Node runtimes.
+  const slashDate = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(arrivalDateStr.trim());
+  const parsed = slashDate
+    ? new Date(Number(slashDate[3]), Number(slashDate[2]) - 1, Number(slashDate[1]))
+    : new Date(arrivalDateStr);
   if (Number.isNaN(parsed.getTime())) return true;
   const ageDays = (now.getTime() - parsed.getTime()) / (1000 * 60 * 60 * 24);
   return ageDays > 3;
@@ -187,7 +192,7 @@ export class MarketSelectionService {
         pool_remaining_kg: source.poolRemainingKg ?? 0,
         pool_utilization: source.poolUtilization ?? 0,
         transporter_available: transporterAvailable,
-        is_road_accessible: source.roadAccessible === true,
+        is_road_accessible: source.roadAccessible !== false,
         has_valid_price: !evaluation.priceStale || evaluation.priceSource === 'Verified Buyer Offer'
       }];
     });
