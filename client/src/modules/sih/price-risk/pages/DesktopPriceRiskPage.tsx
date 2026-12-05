@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePriceRisk } from '../hooks/usePriceRisk.js';
+import { useLocationWeather } from '../../../../context/LocationWeatherContext.js';
 import type { Season } from '../types/priceRisk.types.js';
 
 const SEASONS: Season[] = ['Kharif', 'Rabi', 'Zaid', 'Perennial'];
@@ -9,6 +10,7 @@ const COMPARE_CANDIDATES = ['Rice', 'Potato', 'Mustard', 'Maize', 'Tomato'];
 
 export const DesktopPriceRiskPage: React.FC = () => {
   const navigate = useNavigate();
+  const { location: liveLocation, weather: liveWeather } = useLocationWeather();
   const {
     farms,
     farmsLoading,
@@ -59,7 +61,12 @@ export const DesktopPriceRiskPage: React.FC = () => {
               Evaluate break-even price, historical mandi downside risk, local supply context, and weather exposure before sowing.
             </p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            {liveWeather && (
+              <span style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: 600, background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.28)' }}>
+                {liveLocation.district}: {liveWeather.temperatureC}°C • {liveWeather.humidityPercent}% RH
+              </span>
+            )}
             {activeResult && (
               <span style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: 600, background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.28)' }}>
                 Model: {activeResult.model_metadata.status} (v{activeResult.model_metadata.version})
