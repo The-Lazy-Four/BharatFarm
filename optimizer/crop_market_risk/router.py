@@ -34,6 +34,7 @@ def crop_risk_analyze(req: CropRiskAnalyzeRequest):
     return analyze_crop_risk(req)
 
 
+@router.post("/compare", response_model=CropComparisonResponse)
 @router.post("/compare-crops", response_model=CropComparisonResponse)
 def crop_risk_compare(req: CropCompareRequest):
     return compare_crops(req)

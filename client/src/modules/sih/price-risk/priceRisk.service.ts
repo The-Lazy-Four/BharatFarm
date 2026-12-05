@@ -15,7 +15,55 @@ const FIELD_REGISTRATION_KEY_PREFIX = 'bf_field_registration_';
 export class PriceRiskService {
 
   // ─────────────────────────────────────────────────────────
-  // FARMER FIELD REGISTRATION (localStorage — Phase 1)
+  // FARMER FIELD REGISTRATION (Persistent DB via /api/farmer/farms)
+  // ─────────────────────────────────────────────────────────
+
+  static async saveFieldRegistrationAsync(
+    userId: string,
+    data: Omit<FarmerFieldRegistration, 'userId' | 'registeredAt'>
+  ): Promise<FarmerFieldRegistration> {
+    const payload = {
+      name: data.fieldName,
+      district: data.district,
+      state: data.state,
+      areaAcres: data.landSizeAcres,
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null,
+      primaryCrops: data.crop ? [data.crop] : [],
+    };
+    const res = await ApiClient.post<{ farm: any }>('/farmer/farms', payload);
+    const farm = res?.data?.farm;
+    return {
+      ...data,
+      userId,
+      registeredAt: farm?.created_at || new Date().toISOString(),
+    };
+  }
+
+  static async getFieldRegistrationAsync(userId: string): Promise<FarmerFieldRegistration | null> {
+    try {
+      const res = await ApiClient.get<{ farms: any[] }>('/farmer/farms');
+      const farms = res?.data?.farms || [];
+      if (farms.length === 0) return null;
+      const f = farms[0];
+      return {
+        userId,
+        fieldName: f.farm_name || 'Registered Farm',
+        crop: Array.isArray(f.primary_crops) && f.primary_crops.length > 0 ? f.primary_crops[0] : '',
+        landSizeAcres: Number(f.area_acres || 0),
+        district: f.district || '',
+        state: f.state || '',
+        latitude: f.latitude ?? undefined,
+        longitude: f.longitude ?? undefined,
+        registeredAt: f.created_at || new Date().toISOString(),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // FARMER FIELD REGISTRATION (localStorage — Legacy fallback)
   // ─────────────────────────────────────────────────────────
 
   static saveFieldRegistration(userId: string, data: Omit<FarmerFieldRegistration, 'userId' | 'registeredAt'>): FarmerFieldRegistration {

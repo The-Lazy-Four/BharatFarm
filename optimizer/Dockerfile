@@ -16,6 +16,7 @@ COPY ml/ ./ml/
 COPY rl/ ./rl/
 COPY data_pipeline/ ./data_pipeline/
 COPY crop_market_risk/ ./crop_market_risk/
+COPY artifacts/ ./artifacts/
 
 RUN mkdir -p /app/artifacts /app/reports && chown -R appuser:appuser /app
 

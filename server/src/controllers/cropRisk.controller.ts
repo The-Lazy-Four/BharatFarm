@@ -456,7 +456,7 @@ export class CropRiskController {
 
       const allowDemoFixtures = process.env.NODE_ENV === 'test' || process.env.ENABLE_DEMO_FIXTURES === 'true';
       const dbKey = `${district.toLowerCase().replace(/\s+/g, '_')}|${crop.toLowerCase()}|${season.toLowerCase()}`;
-      const record = allowDemoFixtures ? (MOCK_INTENTION_DB[dbKey] || buildFallbackMock(crop, season)) : MOCK_INTENTION_DB[dbKey];
+      const record = allowDemoFixtures ? (MOCK_INTENTION_DB[dbKey] || buildFallbackMock(crop, season)) : undefined;
 
       if (!record) {
         ApiResponse.success(res, {

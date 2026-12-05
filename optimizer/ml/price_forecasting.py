@@ -123,8 +123,23 @@ def walk_forward_evaluate(prices: np.ndarray, min_train: int = 20) -> Validation
 
 
 def forecast_price_baseline(req: PriceForecastRequest) -> PriceForecastResponse:
-    prices = [p for p in req.historical_modal_prices if np.isfinite(p) and p > 0]
-    last_date = req.historical_dates[-1] if req.historical_dates else date.today()
+    if req.historical_dates and len(req.historical_dates) == len(req.historical_modal_prices):
+        paired = [
+            (d, float(p))
+            for d, p in zip(req.historical_dates, req.historical_modal_prices)
+            if np.isfinite(p) and p > 0
+        ]
+        # Sort chronologically and deduplicate by keeping the latest observation per date
+        dedup: Dict[date, float] = {}
+        for d, p in sorted(paired, key=lambda x: x[0]):
+            dedup[d] = p
+        sorted_dates = sorted(dedup.keys())
+        prices = [dedup[d] for d in sorted_dates]
+        last_date = sorted_dates[-1] if sorted_dates else date.today()
+    else:
+        prices = [float(p) for p in req.historical_modal_prices if np.isfinite(p) and p > 0]
+        last_date = req.historical_dates[-1] if req.historical_dates else date.today()
+
     forecast_dt = (last_date + timedelta(days=req.horizon_days)).isoformat()
 
     if len(prices) < 3:
