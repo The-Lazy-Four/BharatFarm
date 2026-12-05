@@ -42,7 +42,9 @@ export function filterEligibleDrivers(
     const lat = Number(driver.current_lat);
     const lng = Number(driver.current_lng);
     if (driver.current_lat === null || driver.current_lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
-    const radiusKm = Number(driver.service_radius_km || 0);
+    // Keep discovery local to the requested 50 km maximum, even when a
+    // driver's configured service area is larger.
+    const radiusKm = Math.min(Number(driver.service_radius_km || 0), 50);
     const approxDistanceKm = distanceKm(pickup, { latitude: lat, longitude: lng });
     if (!radiusKm || approxDistanceKm > radiusKm) return [];
     return [{

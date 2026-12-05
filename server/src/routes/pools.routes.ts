@@ -37,11 +37,22 @@ router.get('/discover-drivers', asyncHandler(async (req: AuthenticatedRequest, r
   const { data, error } = await db.from('driver_profiles')
     .select('driver_id, name, full_name, vehicle_type, max_capacity_kg, service_radius_km, verification_status, is_online, last_seen_at, current_lat, current_lng, is_test, is_demo, rating')
     .eq('is_online', true).gte('max_capacity_kg', loadKg).gte('last_seen_at', cutoff).limit(100);
+  if (error) {
+    logger.error('Driver discovery database query failed', { code: error.code, message: error.message });
+    const missingSchema = error.code === 'PGRST205' || error.code === '42P01'
+      || /schema cache|does not exist/i.test(error.message || '');
+    return ApiResponse.error(
+      res,
+      missingSchema ? 'Driver registration is not set up yet. Apply the latest Supabase migrations, then retry.' : 'Could not search registered drivers. Please try again.',
+      missingSchema ? 'DRIVER_SCHEMA_NOT_READY' : 'DB_ERROR',
+      missingSchema ? 503 : 500,
+    );
+  }
   const now = Date.now();
-  const registeredDrivers = !error && data?.length
+  const registeredDrivers = data?.length
     ? filterEligibleDrivers(data, loadKg, { latitude: pickupLat, longitude: pickupLng }, now, process.env.NODE_ENV === 'production')
     : [];
-  const demoDrivers = process.env.NODE_ENV !== 'production' ? [
+  const demoDrivers = process.env.NODE_ENV !== 'production' && registeredDrivers.length === 0 ? [
         {
           driverId: 'dev-driver-1',
           name: 'Ramesh Mondal',

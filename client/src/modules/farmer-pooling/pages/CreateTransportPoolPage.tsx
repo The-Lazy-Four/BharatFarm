@@ -245,6 +245,9 @@ export const CreateTransportPoolPage: React.FC = () => {
 
       {step === 2 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 14 }}>
         <div><Truck color="#246B48" /><h2 style={{ margin: '5px 0', color: '#153C2B' }}>Vehicle & driver discovery</h2><p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>Choose capacity for the complete load, then search nearby verified drivers.</p></div>
+        <div style={{ padding: 12, border: '1px solid #DCE3D9', borderRadius: 12, color: '#33463B', fontSize: 14, lineHeight: 1.5 }}>
+          Are you a driver? <a href="/driver/dashboard" target="_blank" rel="noreferrer" style={{ color: '#176B42', fontWeight: 700 }}>Register or sign in as a driver</a>. Once your registration is approved and you share GPS while online, farmers can request your vehicle within 50 km of pickup.
+        </div>
         <div style={{ padding: 12, background: '#E7EFE4', borderRadius: 12, color: '#153C2B', fontSize: 15 }}>Required load: <strong>{availableKg.toLocaleString()} kg</strong></div>
         <label style={{ fontWeight: 700, fontSize: 14 }}>Vehicle type
           <select value={vehicleType} onChange={(event) => {
@@ -276,7 +279,7 @@ export const CreateTransportPoolPage: React.FC = () => {
         {drivers.map((driver) => {
           const selectedForRequest = selectedDriverIds.includes(driver.driverId);
           return <article key={driver.driverId} style={{ display: 'grid', gap: 6, border: '1px solid #DCE3D9', borderRadius: 12, padding: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><strong>{driver.name}</strong><span style={{ color: '#246B48', fontSize: 12 }}>Verified</span></div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><strong>{driver.name}</strong><span style={{ color: driver.isDemo ? '#7A4C12' : '#246B48', fontSize: 12 }}>{driver.isDemo ? 'Demo only' : 'Verified driver'}</span></div>
             <div style={{ color: '#59685F', fontSize: 13 }}>{driver.vehicleType} · {driver.maxCapacityKg.toLocaleString()} kg · {driver.serviceRadiusKm} km service radius</div>
             <div style={{ color: '#59685F', fontSize: 13 }}>About {driver.distanceKm} km from pickup (straight-line estimate) · Active {new Date(driver.lastActiveAt).toLocaleString()}</div>
             <div style={{ color: '#59685F', fontSize: 13 }}>Indicative travel cost ₹{driver.estimatedCostInr.toLocaleString()} · {driver.costBasis}</div>

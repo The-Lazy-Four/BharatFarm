@@ -9,12 +9,23 @@ router.use(authenticateToken);
 
 const lastHeartbeatMap = new Map<string, number>();
 
+function driverDbError(res: Response, error: { code?: string; message?: string }) {
+  const missingSchema = error.code === 'PGRST205' || error.code === '42P01'
+    || /schema cache|does not exist/i.test(error.message || '');
+  return ApiResponse.error(
+    res,
+    missingSchema ? 'Driver registration is not set up yet. Apply the latest Supabase migrations, then retry.' : 'Could not load driver data. Please try again.',
+    missingSchema ? 'DRIVER_SCHEMA_NOT_READY' : 'DB_ERROR',
+    missingSchema ? 503 : 500,
+  );
+}
+
 /** GET /api/driver/profile */
 router.get('/profile', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
   const { data, error } = await db.from('driver_profiles').select('*').eq('driver_id', req.user!.id).maybeSingle();
-  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  if (error) return driverDbError(res, error);
   return ApiResponse.success(res, data);
 }));
 
@@ -54,7 +65,7 @@ router.post('/register', asyncHandler(async (req: AuthenticatedRequest, res: Res
     .select()
     .single();
 
-  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  if (error) return driverDbError(res, error);
   return ApiResponse.success(res, data, 'Driver profile saved', 201);
 }));
 
@@ -75,8 +86,9 @@ router.post('/heartbeat', asyncHandler(async (req: AuthenticatedRequest, res: Re
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
   if (isOnline) {
-    const { data: profile } = await db.from('driver_profiles')
+    const { data: profile, error: profileError } = await db.from('driver_profiles')
       .select('verification_status, is_test, is_demo').eq('driver_id', userId).maybeSingle();
+    if (profileError) return driverDbError(res, profileError);
     if (!profile) return ApiResponse.error(res, 'Register as a driver before going online', 'NOT_FOUND', 404);
     if (!['verified', 'approved'].includes(String(profile.verification_status || '').toLowerCase())) {
       return ApiResponse.error(res, 'Driver verification must be approved before going online', 'PRECONDITION_FAILED', 422);
@@ -99,7 +111,7 @@ router.post('/heartbeat', asyncHandler(async (req: AuthenticatedRequest, res: Re
     .select()
     .maybeSingle();
 
-  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  if (error) return driverDbError(res, error);
   if (!data) return ApiResponse.error(res, 'Driver profile not found', 'NOT_FOUND', 404);
   return ApiResponse.success(res, data);
 }));
@@ -117,7 +129,8 @@ router.get('/nearby', asyncHandler(async (req: AuthenticatedRequest, res: Respon
       .gte('max_capacity_kg', minCapacity)
       .limit(10);
 
-    if (!error && data && data.length > 0) {
+    if (error) return driverDbError(res, error);
+    if (data && data.length > 0) {
       return ApiResponse.success(
         res,
         data.map((d: any) => ({
@@ -133,6 +146,11 @@ router.get('/nearby', asyncHandler(async (req: AuthenticatedRequest, res: Respon
         }))
       );
     }
+    // Demo fixtures are available only after a successful query returned no
+    // real drivers. A database/schema failure must never look like live data.
+    if (process.env.NODE_ENV === 'production') return ApiResponse.success(res, []);
+  } else {
+    return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
   }
 
   return ApiResponse.success(res, [
@@ -178,7 +196,7 @@ router.get('/requests', asyncHandler(async (req: AuthenticatedRequest, res: Resp
     .eq('driver_id', req.user!.id)
     .order('created_at', { ascending: false });
 
-  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  if (error) return driverDbError(res, error);
   const poolIds = [...new Set((data ?? []).map((request: any) => request.pool_id))];
   const { data: pools } = poolIds.length
     ? await db.from('pool_public_summary').select('*').in('pool_id', poolIds)
@@ -194,7 +212,7 @@ router.get('/trips', asyncHandler(async (req: AuthenticatedRequest, res: Respons
   const { data, error } = await db.from('driver_pool_requests')
     .select('request_id, pool_id, status, expires_at, created_at, updated_at')
     .eq('driver_id', req.user!.id).eq('status', 'accepted').order('updated_at', { ascending: false });
-  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
+  if (error) return driverDbError(res, error);
   const poolIds = [...new Set((data ?? []).map((request: any) => request.pool_id))];
   const { data: pools } = poolIds.length
     ? await db.from('pool_public_summary').select('*').in('pool_id', poolIds)
