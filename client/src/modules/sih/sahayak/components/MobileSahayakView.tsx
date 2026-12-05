@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { useLanguage } from '../../../../context/LanguageContext';
 import { WhatsAppSimulatorModal } from './WhatsAppSimulatorModal';
 import { CallSimulatorModal } from './CallSimulatorModal';
@@ -11,6 +13,7 @@ interface Message {
 }
 
 export const MobileSahayakView: React.FC = () => {
+ const navigate = useNavigate();
  const { t, language } = useLanguage();
  const [activeTab, setActiveTab] = useState<'chat' | 'channels' | 'experts'>('chat');
  const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
@@ -97,6 +100,7 @@ export const MobileSahayakView: React.FC = () => {
  display: 'flex',
  flexDirection: 'column',
  gap: '0.75rem',
+ paddingBottom: '5.5rem',
  fontFamily: 'Inter, system-ui, sans-serif'
  }}>
  {/* 1. Header Banner & Status Strip */}
@@ -111,6 +115,26 @@ export const MobileSahayakView: React.FC = () => {
  boxShadow: '0 4px 14px rgba(30, 58, 36, 0.15)'
  }}>
  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+ <button
+ type="button"
+ aria-label="Go back"
+ onClick={() => navigate(-1)}
+ style={{
+ width: '36px',
+ height: '36px',
+ borderRadius: '10px',
+ border: '1px solid rgba(255,255,255,0.25)',
+ background: 'rgba(255,255,255,0.12)',
+ color: '#FFFFFF',
+ display: 'flex',
+ alignItems: 'center',
+ justifyContent: 'center',
+ cursor: 'pointer',
+ flexShrink: 0,
+ }}
+ >
+ <ArrowLeft size={18} />
+ </button>
  <div style={{
  width: '40px',
  height: '40px',
