@@ -6,7 +6,7 @@
 -- persistence layer required by a future transport workflow.
 -- ============================================================================
 
-CREATE TABLE public.transport_provider_profiles (
+CREATE TABLE IF NOT EXISTS public.transport_provider_profiles (
   provider_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL UNIQUE REFERENCES public.profiles(id) ON DELETE RESTRICT,
   business_name TEXT NOT NULL CHECK (char_length(trim(business_name)) BETWEEN 2 AND 160),
