@@ -458,6 +458,31 @@ export const BeforeYouSowPage: React.FC = () => {
  )}
  </div>
 
+ {loading && (
+ <div style={{
+ background: 'linear-gradient(135deg, #F0FDF4 0%, #ECFDF5 100%)',
+ border: '1px solid #BBF7D0',
+ borderRadius: '14px',
+ padding: '1.1rem 1.25rem',
+ marginBottom: '1.25rem',
+ display: 'flex',
+ alignItems: 'center',
+ gap: '0.9rem',
+ }}>
+ <span className="material-symbols-outlined" style={{ fontSize: '26px', color: '#15803D', animation: 'spin 1s linear infinite' }}>
+ model_training
+ </span>
+ <div>
+ <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#14532D' }}>
+ Running Crop Market Risk Model…
+ </div>
+ <div style={{ fontSize: '0.82rem', color: '#166534', marginTop: '0.2rem' }}>
+ Analyzing historical mandi prices, nearby farmer supply, and seasonal weather exposure for {crop} in {district}.
+ </div>
+ </div>
+ </div>
+ )}
+
  {/* ── ANALYSIS RESULTS SECTION ─────────────────────────────── */}
  {analysis && (
  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>

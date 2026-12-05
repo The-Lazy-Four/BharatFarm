@@ -183,6 +183,15 @@ export const SharedPoolsPage: React.FC = () => {
       </header>
 
       <main style={{ padding: '17px 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <section className="bf-mobile-card" style={{ padding: '12px 14px', background: '#F2F7F3', border: '1px solid #CFE0D4' }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#153C2B', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+            AI Logistics &amp; Route Optimizer
+          </div>
+          <p style={{ margin: '4px 0 0', fontSize: 13, lineHeight: 1.45, color: '#354A3E' }}>
+            Analyzes farmer crop loads, transport costs, spoilage risk, and vehicle capacity to match you with the best mandi and shared transport pool.
+          </p>
+        </section>
+
         <form onSubmit={(event) => { event.preventDefault(); openPool(); }} className="bf-mobile-card" style={{ display: 'flex', gap: 9, padding: 10 }}>
           <Search size={20} color="#59685F" style={{ flex: 'none', alignSelf: 'center', marginLeft: 4 }} />
           <input aria-label="Search by Pool ID" value={poolId} onChange={(event) => setPoolId(event.target.value)} placeholder="Enter Pool ID" style={{ border: 0, outline: 0, minWidth: 0, flex: 1, background: 'transparent', fontSize: 15 }} />
