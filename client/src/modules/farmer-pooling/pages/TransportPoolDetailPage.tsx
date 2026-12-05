@@ -7,7 +7,6 @@ import { FarmerPoolingService, TransportPoolDetailDto } from '../farmerPooling.s
 import { usePoolRealtime } from '../hooks/usePoolRealtime.js';
 import { JoinPoolSheet } from '../components/JoinPoolSheet.js';
 import { TransportRouteMap } from '../components/TransportRouteMap.js';
-import { TransportRouteMap } from '../components/TransportRouteMap.js';
 
 const TIMELINE_STEPS = [
   { key: 'created', label: 'Created' },
