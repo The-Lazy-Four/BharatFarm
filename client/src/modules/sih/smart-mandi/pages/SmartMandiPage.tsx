@@ -410,15 +410,15 @@ export const SmartMandiPage: React.FC = () => {
 
  return (
  <SihLayout activeModuleId="smart-mandi" moduleTitle={t('sih.smartMandiTitle')} moduleIcon="bar_chart">
- <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem', paddingBottom: '3rem' }}>
+ <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '0.9rem', paddingBottom: '1.5rem' }}>
 
  {/* ── HEADER & SEGMENTED TABS ─────────────────────────────── */}
- <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+ <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
  <div>
- <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
- <span style={{ fontSize: '1.8rem' }}></span>
+ <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+ <span style={{ fontSize: '1.5rem' }}></span>
  <div>
- <h1 style={{ fontSize: '1.65rem', fontWeight: 900, color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>
+ <h1 style={{ fontSize: '1.35rem', fontWeight: 900, color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>
  {t('sih.smartMandiTitle')}
  </h1>
  <p style={{ fontSize: '0.86rem', color: '#64748B', margin: '0.15rem 0 0' }}>
