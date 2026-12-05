@@ -9,7 +9,7 @@
     "training_timesteps": 8000,
     "seed": 42,
     "trained_at": "2026-12-04T19:45:37.853912+00:00",
-    "artifact_path": "D:\\Development\\Projects\\TEAM PROJECTS\\BF\\BharatFarm\\optimizer\\artifacts\\ppo_market_policy.zip",
+    "artifact_path": "artifacts/ppo_market_policy.zip",
     "artifact_sha256": "143d8e9386f39de282fc99a76da93498a75d1402deb4d48b3efd7e9f0fae6b30",
     "evaluation_metrics": {
       "mean_reward": 42.4242,
@@ -31,7 +31,7 @@
     "training_episodes": 400,
     "seed": 42,
     "trained_at": "2026-12-04T19:45:37.853912+00:00",
-    "artifact_path": "D:\\Development\\Projects\\TEAM PROJECTS\\BF\\BharatFarm\\optimizer\\artifacts\\linucb_bandit.npz",
+    "artifact_path": "artifacts/linucb_bandit.npz",
     "artifact_sha256": "5b8715cc8533d4e90adba0c3685e8be38cc5523a2715696373c2fdd4fc301d4a",
     "evaluation_metrics": {
       "mean_reward": 42.6487,

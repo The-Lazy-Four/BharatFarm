@@ -1,14 +1,17 @@
 import hmac
+import logging
 import os
 import time
 import uuid
 from typing import List, Literal, Optional, Tuple
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from ml.data_quality import validate_market_observations, DataQualityReport
 from ml.model_registry import DEFAULT_MODEL_REGISTRY
 from ml.price_forecasting import PriceForecastRequest, PriceForecastResponse, forecast_price_baseline
+from crop_market_risk.router import router as crop_market_risk_router
 from rl.inference import (
     ARTIFACTS_DIR,
     MarketRecommendationRequest,
@@ -16,19 +19,55 @@ from rl.inference import (
     recommend_market,
 )
 
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO"),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger("bharatfarm.optimizer")
+
 app = FastAPI(title="BharatFarm OR-Tools Route Optimizer", version="2.0.0")
 ALGORITHM_VERSION = "ortools-vrp-v2.0.0"
+MAX_VRP_NODES = 100
+MAX_VALIDATE_RECORDS = 5000
+
+
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+    t0 = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        logger.exception("Unhandled error request_id=%s path=%s", request_id, request.url.path)
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"detail": "Internal optimizer error", "request_id": request_id},
+            headers={"X-Request-ID": request_id},
+        )
+    elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+    response.headers["X-Request-ID"] = request_id
+    logger.info("%s %s status=%s duration_ms=%s request_id=%s", request.method, request.url.path, response.status_code, elapsed_ms, request_id)
+    return response
 
 
 def verify_internal_token(x_internal_token: Optional[str] = Header(default=None)):
-    expected = os.environ.get("OPTIMIZER_INTERNAL_TOKEN", "")
+    expected = os.environ.get("OPTIMIZER_INTERNAL_TOKEN", "").strip()
+    is_prod = os.environ.get("ENVIRONMENT", "").lower() == "production" or os.environ.get("NODE_ENV", "").lower() == "production"
     if not expected:
+        if is_prod:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="OPTIMIZER_INTERNAL_TOKEN must be configured in production.",
+            )
         return
     if not x_internal_token or not hmac.compare_digest(x_internal_token, expected):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing internal service token",
         )
+
+
+app.include_router(crop_market_risk_router, dependencies=[Depends(verify_internal_token)])
 
 
 class OptimizeRequest(BaseModel):
@@ -122,6 +161,11 @@ def recommendations_markets(req: MarketRecommendationRequest):
 
 @app.post("/data/validate", response_model=DataQualityReport, dependencies=[Depends(verify_internal_token)])
 def data_validate(records: List[dict]):
+    if len(records) > MAX_VALIDATE_RECORDS:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Maximum {MAX_VALIDATE_RECORDS} records allowed per request.",
+        )
     return validate_market_observations(records)
 
 
@@ -137,12 +181,38 @@ def optimize_vrp(req: MultiVehicleVRPRequest) -> MultiVehicleVRPResponse:
     n = len(req.distances_km)
     k = len(req.vehicles)
 
-    if n < 2 or len(req.durations_min) != n or len(req.demands_kg) != n:
+    if n < 2 or n > MAX_VRP_NODES or len(req.durations_min) != n or len(req.demands_kg) != n:
         return MultiVehicleVRPResponse(
             request_id=request_id,
             status="INFEASIBLE",
             runtime_ms=round((time.perf_counter() - t0) * 1000, 2),
-            reason="Matrix dimensions and demands_kg length must match and be >= 2.",
+            reason=f"Matrix dimensions and demands_kg length must match and be between 2 and {MAX_VRP_NODES}.",
+        )
+
+    if req.depot_index < 0 or req.depot_index >= n:
+        return MultiVehicleVRPResponse(
+            request_id=request_id,
+            status="INFEASIBLE",
+            runtime_ms=round((time.perf_counter() - t0) * 1000, 2),
+            reason=f"depot_index ({req.depot_index}) out of bounds [0, {n - 1}].",
+        )
+
+    if req.pickup_delivery_pairs:
+        for p_node, d_node in req.pickup_delivery_pairs:
+            if not (0 <= p_node < n and 0 <= d_node < n):
+                return MultiVehicleVRPResponse(
+                    request_id=request_id,
+                    status="INFEASIBLE",
+                    runtime_ms=round((time.perf_counter() - t0) * 1000, 2),
+                    reason=f"pickup_delivery_pairs ({p_node}, {d_node}) out of bounds [0, {n - 1}].",
+                )
+
+    if req.time_windows_min and len(req.time_windows_min) != n:
+        return MultiVehicleVRPResponse(
+            request_id=request_id,
+            status="INFEASIBLE",
+            runtime_ms=round((time.perf_counter() - t0) * 1000, 2),
+            reason=f"time_windows_min length ({len(req.time_windows_min)}) must match node count ({n}).",
         )
 
     total_demand = sum(max(0.0, d) for d in req.demands_kg)
@@ -158,19 +228,20 @@ def optimize_vrp(req: MultiVehicleVRPRequest) -> MultiVehicleVRPResponse:
     manager = pywrapcp.RoutingIndexManager(n, k, req.depot_index)
     routing = pywrapcp.RoutingModel(manager)
 
-    def transit_cb(from_idx: int, to_idx: int) -> int:
-        i = manager.IndexToNode(from_idx)
-        j = manager.IndexToNode(to_idx)
-        d = req.distances_km[i][j]
-        t = req.durations_min[i][j]
-        if d is None or t is None:
-            return 10**9
-        return int(round((req.alpha_distance * d + req.beta_time * t) * 100))
-
-    transit_idx = routing.RegisterTransitCallback(transit_cb)
-    routing.SetArcCostEvaluatorOfAllVehicles(transit_idx)
-
     for v_idx, veh in enumerate(req.vehicles):
+        def make_v_transit(cost_per_km: float):
+            def v_transit_cb(from_idx: int, to_idx: int) -> int:
+                i = manager.IndexToNode(from_idx)
+                j = manager.IndexToNode(to_idx)
+                d = req.distances_km[i][j]
+                t = req.durations_min[i][j]
+                if d is None or t is None:
+                    return 10**9
+                return int(round((req.alpha_distance * d * (cost_per_km / 15.0) + req.beta_time * t) * 100))
+            return v_transit_cb
+
+        v_transit_idx = routing.RegisterTransitCallback(make_v_transit(veh.cost_per_km_inr))
+        routing.SetArcCostEvaluatorOfVehicle(v_transit_idx, v_idx)
         if veh.fixed_cost_inr > 0:
             routing.SetFixedCostOfVehicle(int(round(veh.fixed_cost_inr * 100)), v_idx)
 
@@ -196,6 +267,8 @@ def optimize_vrp(req: MultiVehicleVRPRequest) -> MultiVehicleVRPResponse:
     max_horizon = max(v.max_duration_min for v in req.vehicles)
     routing.AddDimension(time_idx, 60, max_horizon, False, "Time")
     time_dim = routing.GetDimensionOrDie("Time")
+    for v_idx, veh in enumerate(req.vehicles):
+        time_dim.CumulVar(routing.End(v_idx)).SetMax(int(veh.max_duration_min))
 
     if req.time_windows_min and len(req.time_windows_min) == n:
         for node_idx, (tw_start, tw_end) in enumerate(req.time_windows_min):
@@ -256,13 +329,18 @@ def optimize_vrp(req: MultiVehicleVRPRequest) -> MultiVehicleVRPResponse:
                 )
             )
 
+    visited_nodes = {req.depot_index}
+    for r in routes:
+        visited_nodes.update(r.ordered_indices)
+    unserved_nodes = [i for i in range(n) if i not in visited_nodes]
+
     return MultiVehicleVRPResponse(
         request_id=request_id,
         status="OPTIMIZED",
         objective_value=round(solution.ObjectiveValue() / 100.0, 2),
         runtime_ms=runtime_ms,
         routes=routes,
-        unserved_nodes=[],
+        unserved_nodes=unserved_nodes,
     )
 
 

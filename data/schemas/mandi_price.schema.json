@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bharatfarm.in/schemas/mandi_price.schema.json",
+  "title": "MandiPriceRecord",
+  "type": "object",
+  "required": [
+    "date",
+    "state",
+    "district",
+    "market",
+    "commodity",
+    "min_price_inr_per_quintal",
+    "max_price_inr_per_quintal",
+    "modal_price_inr_per_quintal",
+    "source",
+    "source_record_id",
+    "retrieved_at"
+  ],
+  "properties": {
+    "date": { "type": "string", "format": "date" },
+    "state": { "type": "string", "minLength": 1 },
+    "district": { "type": "string", "minLength": 1 },
+    "market": { "type": "string", "minLength": 1 },
+    "commodity": { "type": "string", "minLength": 1 },
+    "variety": { "type": ["string", "null"] },
+    "grade": { "type": ["string", "null"] },
+    "min_price_inr_per_quintal": { "type": "number", "minimum": 0 },
+    "max_price_inr_per_quintal": { "type": "number", "minimum": 0 },
+    "modal_price_inr_per_quintal": { "type": "number", "minimum": 0 },
+    "arrival_quantity": { "type": ["number", "null"], "minimum": 0 },
+    "source": { "type": "string", "minLength": 1 },
+    "source_record_id": { "type": "string", "minLength": 1 },
+    "retrieved_at": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

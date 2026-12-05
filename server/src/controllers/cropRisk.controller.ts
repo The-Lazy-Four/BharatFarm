@@ -454,9 +454,29 @@ export class CropRiskController {
         return;
       }
 
-      // -- Look up mock intention data
+      const allowDemoFixtures = process.env.NODE_ENV === 'test' || process.env.ENABLE_DEMO_FIXTURES === 'true';
       const dbKey = `${district.toLowerCase().replace(/\s+/g, '_')}|${crop.toLowerCase()}|${season.toLowerCase()}`;
-      const record = MOCK_INTENTION_DB[dbKey] || buildFallbackMock(crop, season);
+      const record = allowDemoFixtures ? (MOCK_INTENTION_DB[dbKey] || buildFallbackMock(crop, season)) : MOCK_INTENTION_DB[dbKey];
+
+      if (!record) {
+        ApiResponse.success(res, {
+          status: 'INSUFFICIENT_LOCAL_DATA',
+          crop,
+          season,
+          district,
+          state,
+          modelStatus: 'BASELINE_ONLY',
+          dataSource: 'supabase_farm_crops',
+          dataFreshness: new Date().toISOString(),
+          observationsCount: 0,
+          geographicResolution: 'district',
+          limitations: [
+            `No verified local cultivation or historical mandi records found for ${crop} (${season}) in ${district}.`,
+            'Synthetic fallback data is disabled in production.',
+          ],
+        });
+        return;
+      }
 
       // -- DETERMINISTIC CALCULATIONS (no LLM involvement)
       const farmerIntention = buildFarmerIntention(record);
