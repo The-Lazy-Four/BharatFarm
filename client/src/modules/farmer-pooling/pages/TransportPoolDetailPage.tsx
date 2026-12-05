@@ -182,7 +182,9 @@ export const TransportPoolDetailPage: React.FC = () => {
           )}
         </section>
 
-        {!isLegacy && <TransportRouteMap poolId={id} />}
+        {!isLegacy && (status === 'confirmed' || status === 'open_for_joining' || status === 'full' || status === 'in_transit') && (
+          <TransportRouteMap poolId={id} />
+        )}
 
         {/* Capacity Card */}
         <section className="bf-mobile-card" style={{ display: 'grid', gap: 10 }}>
