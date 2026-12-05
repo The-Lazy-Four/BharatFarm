@@ -41,6 +41,56 @@ CREATE TABLE IF NOT EXISTS public.driver_profiles (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Migration 027 already creates driver_profiles, but with its older schema:
+-- id/user_id/full_name/transporter_id and no driver_id or vehicle capacity.
+-- CREATE TABLE IF NOT EXISTS does not add columns to that existing table, so
+-- reconcile both table shapes here before any policy or FK refers to driver_id.
+ALTER TABLE public.driver_profiles
+  ADD COLUMN IF NOT EXISTS driver_id UUID,
+  ADD COLUMN IF NOT EXISTS user_id UUID,
+  ADD COLUMN IF NOT EXISTS name TEXT,
+  ADD COLUMN IF NOT EXISTS full_name TEXT,
+  ADD COLUMN IF NOT EXISTS vehicle_type TEXT,
+  ADD COLUMN IF NOT EXISTS registration_number TEXT,
+  ADD COLUMN IF NOT EXISTS max_capacity_kg NUMERIC(12, 2),
+  ADD COLUMN IF NOT EXISTS service_radius_km NUMERIC(8, 2) NOT NULL DEFAULT 50,
+  ADD COLUMN IF NOT EXISTS is_online BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS current_lat DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS current_lng DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+
+DO $$
+BEGIN
+  -- The legacy table requires a transporter_id which driver onboarding does
+  -- not collect. Keep the column for old records, but allow new driver rows.
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'driver_profiles' AND column_name = 'transporter_id'
+  ) THEN
+    ALTER TABLE public.driver_profiles ALTER COLUMN transporter_id DROP NOT NULL;
+  END IF;
+END $$;
+
+-- Some old installations may have multiple driver rows attached to one user.
+-- Assign one canonical driver_id per user so the unique index/FK can be built;
+-- other legacy rows remain readable by their user_id ownership policy.
+WITH ranked_profiles AS (
+  SELECT ctid, user_id,
+         row_number() OVER (PARTITION BY user_id ORDER BY created_at, ctid) AS user_row
+  FROM public.driver_profiles
+  WHERE driver_id IS NULL AND user_id IS NOT NULL
+)
+UPDATE public.driver_profiles AS profile
+SET driver_id = ranked_profiles.user_id
+FROM ranked_profiles
+WHERE profile.ctid = ranked_profiles.ctid
+  AND ranked_profiles.user_row = 1;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_driver_profiles_driver_id_unique
+  ON public.driver_profiles(driver_id);
+
 ALTER TABLE public.driver_profiles ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "driver_profiles_owner_all" ON public.driver_profiles;
@@ -48,8 +98,12 @@ CREATE POLICY "driver_profiles_owner_all"
   ON public.driver_profiles
   FOR ALL
   TO authenticated
-  USING (auth.uid() = driver_id)
-  WITH CHECK (auth.uid() = driver_id);
+  USING (auth.uid() = driver_id OR auth.uid() = user_id)
+  WITH CHECK (
+    (auth.uid() = driver_id OR auth.uid() = user_id)
+    AND (driver_id IS NULL OR driver_id = auth.uid())
+    AND (user_id IS NULL OR user_id = auth.uid())
+  );
 
 -- 3. Driver Pool Requests (broadcast to eligible nearby drivers, 2h expiry)
 CREATE TABLE IF NOT EXISTS public.driver_pool_requests (
