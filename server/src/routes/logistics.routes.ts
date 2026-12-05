@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { authenticateToken } from '../middleware/auth.middleware.js';
+import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { MarketSelectionService } from '../services/logistics/marketSelection.service.js';
@@ -15,12 +15,25 @@ router.use(authenticateToken);
 router.post(
   '/markets/evaluate',
   asyncHandler(async (req: Request, res: Response) => {
-    const { listing, candidates } = req.body;
-    if (!listing || !Array.isArray(candidates)) {
+    const { listing, candidates, preferModel } = req.body;
+    if (!listing || typeof listing !== 'object' || !Array.isArray(candidates)) {
       return ApiResponse.error(res, 'listing and candidates array are required', 'BAD_REQUEST', 400);
     }
-    const result = MarketSelectionService.evaluateMarkets(listing, candidates);
-    return ApiResponse.success(res, result, 'Market evaluation completed');
+    const authenticatedRequest = req as AuthenticatedRequest;
+    if (!authenticatedRequest.user?.id) {
+      return ApiResponse.error(res, 'Authenticated farmer identity is required', 'UNAUTHORIZED', 401);
+    }
+    if (preferModel !== undefined && preferModel !== 'rule_baseline' && preferModel !== 'ppo_market_policy') {
+      return ApiResponse.error(res, 'preferModel must be rule_baseline or ppo_market_policy', 'VALIDATION_ERROR', 400);
+    }
+    // Never trust a client-supplied farmerId for optimizer decision logs.
+    const trustedListing = { ...listing, farmerId: authenticatedRequest.user.id };
+    const result = await MarketSelectionService.evaluateMarketsWithRl(
+      trustedListing,
+      candidates,
+      { preferModel: preferModel ?? 'rule_baseline' }
+    );
+    return ApiResponse.success(res, result, 'Smart Mandi market evaluation completed with RL-assisted selection and deterministic fallback');
   })
 );
 
