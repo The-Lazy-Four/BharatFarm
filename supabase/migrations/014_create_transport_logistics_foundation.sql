@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.transport_provider_profiles (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE public.transport_drivers (
+CREATE TABLE IF NOT EXISTS public.transport_drivers (
   driver_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   provider_id UUID NOT NULL REFERENCES public.transport_provider_profiles(provider_id) ON DELETE RESTRICT,
   user_id UUID UNIQUE REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -33,7 +33,7 @@ CREATE TABLE public.transport_drivers (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE public.transport_vehicles (
+CREATE TABLE IF NOT EXISTS public.transport_vehicles (
   vehicle_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   provider_id UUID NOT NULL REFERENCES public.transport_provider_profiles(provider_id) ON DELETE RESTRICT,
   vehicle_type TEXT NOT NULL CHECK (char_length(trim(vehicle_type)) BETWEEN 2 AND 80),
@@ -47,7 +47,7 @@ CREATE TABLE public.transport_vehicles (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE public.mandi_locations (
+CREATE TABLE IF NOT EXISTS public.mandi_locations (
   mandi_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   market_name TEXT NOT NULL CHECK (char_length(trim(market_name)) BETWEEN 2 AND 160),
   district TEXT NOT NULL CHECK (char_length(trim(district)) BETWEEN 2 AND 120),
@@ -62,7 +62,7 @@ CREATE TABLE public.mandi_locations (
   UNIQUE (market_name, district, state)
 );
 
-CREATE TABLE public.transport_pools (
+CREATE TABLE IF NOT EXISTS public.transport_pools (
   pool_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   creator_user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
   -- JSON object only; it is visible only to the creator, administrators, and
@@ -80,7 +80,7 @@ CREATE TABLE public.transport_pools (
   CHECK (lower(departure_window) >= created_at)
 );
 
-CREATE TABLE public.transport_pool_members (
+CREATE TABLE IF NOT EXISTS public.transport_pool_members (
   member_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   pool_id UUID NOT NULL REFERENCES public.transport_pools(pool_id) ON DELETE RESTRICT,
   farmer_user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
@@ -93,12 +93,12 @@ CREATE TABLE public.transport_pool_members (
   UNIQUE (pool_id, farmer_user_id)
 );
 
-CREATE INDEX idx_transport_drivers_provider_id ON public.transport_drivers(provider_id);
-CREATE INDEX idx_transport_vehicles_provider_id ON public.transport_vehicles(provider_id);
-CREATE INDEX idx_transport_pools_creator_user_id ON public.transport_pools(creator_user_id);
-CREATE INDEX idx_transport_pools_destination_status ON public.transport_pools(destination_mandi_id, status);
-CREATE INDEX idx_transport_pool_members_farmer_user_id ON public.transport_pool_members(farmer_user_id);
-CREATE INDEX idx_transport_pool_members_pool_id ON public.transport_pool_members(pool_id);
+CREATE INDEX IF NOT EXISTS idx_transport_drivers_provider_id ON public.transport_drivers(provider_id);
+CREATE INDEX IF NOT EXISTS idx_transport_vehicles_provider_id ON public.transport_vehicles(provider_id);
+CREATE INDEX IF NOT EXISTS idx_transport_pools_creator_user_id ON public.transport_pools(creator_user_id);
+CREATE INDEX IF NOT EXISTS idx_transport_pools_destination_status ON public.transport_pools(destination_mandi_id, status);
+CREATE INDEX IF NOT EXISTS idx_transport_pool_members_farmer_user_id ON public.transport_pool_members(farmer_user_id);
+CREATE INDEX IF NOT EXISTS idx_transport_pool_members_pool_id ON public.transport_pool_members(pool_id);
 
 -- Role checks intentionally use existing profile.role='admin'.  No existing
 -- user is made a provider or driver by this migration.
@@ -141,21 +141,27 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_transport_provider_profiles_updated_at ON public.transport_provider_profiles;
 CREATE TRIGGER trg_transport_provider_profiles_updated_at
   BEFORE UPDATE ON public.transport_provider_profiles
   FOR EACH ROW EXECUTE FUNCTION public.touch_transport_updated_at();
+DROP TRIGGER IF EXISTS trg_transport_drivers_updated_at ON public.transport_drivers;
 CREATE TRIGGER trg_transport_drivers_updated_at
   BEFORE UPDATE ON public.transport_drivers
   FOR EACH ROW EXECUTE FUNCTION public.touch_transport_updated_at();
+DROP TRIGGER IF EXISTS trg_transport_vehicles_updated_at ON public.transport_vehicles;
 CREATE TRIGGER trg_transport_vehicles_updated_at
   BEFORE UPDATE ON public.transport_vehicles
   FOR EACH ROW EXECUTE FUNCTION public.touch_transport_updated_at();
+DROP TRIGGER IF EXISTS trg_mandi_locations_updated_at ON public.mandi_locations;
 CREATE TRIGGER trg_mandi_locations_updated_at
   BEFORE UPDATE ON public.mandi_locations
   FOR EACH ROW EXECUTE FUNCTION public.touch_transport_updated_at();
+DROP TRIGGER IF EXISTS trg_transport_pools_updated_at ON public.transport_pools;
 CREATE TRIGGER trg_transport_pools_updated_at
   BEFORE UPDATE ON public.transport_pools
   FOR EACH ROW EXECUTE FUNCTION public.touch_transport_updated_at();
+DROP TRIGGER IF EXISTS trg_transport_pool_members_updated_at ON public.transport_pool_members;
 CREATE TRIGGER trg_transport_pool_members_updated_at
   BEFORE UPDATE ON public.transport_pool_members
   FOR EACH ROW EXECUTE FUNCTION public.touch_transport_updated_at();
@@ -181,12 +187,15 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_provider_verification_protected ON public.transport_provider_profiles;
 CREATE TRIGGER trg_provider_verification_protected
   BEFORE INSERT OR UPDATE ON public.transport_provider_profiles
   FOR EACH ROW EXECUTE FUNCTION public.protect_transport_verification_fields();
+DROP TRIGGER IF EXISTS trg_driver_verification_protected ON public.transport_drivers;
 CREATE TRIGGER trg_driver_verification_protected
   BEFORE INSERT OR UPDATE ON public.transport_drivers
   FOR EACH ROW EXECUTE FUNCTION public.protect_transport_verification_fields();
+DROP TRIGGER IF EXISTS trg_vehicle_verification_protected ON public.transport_vehicles;
 CREATE TRIGGER trg_vehicle_verification_protected
   BEFORE INSERT OR UPDATE ON public.transport_vehicles
   FOR EACH ROW EXECUTE FUNCTION public.protect_transport_verification_fields();
@@ -204,6 +213,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_transport_pool_capacity_initialized ON public.transport_pools;
 CREATE TRIGGER trg_transport_pool_capacity_initialized
   BEFORE INSERT ON public.transport_pools
   FOR EACH ROW EXECUTE FUNCTION public.initialize_transport_pool_capacity();
@@ -225,6 +235,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_transport_pool_capacity_protected ON public.transport_pools;
 CREATE TRIGGER trg_transport_pool_capacity_protected
   BEFORE UPDATE ON public.transport_pools
   FOR EACH ROW EXECUTE FUNCTION public.protect_transport_pool_capacity();
@@ -236,37 +247,47 @@ ALTER TABLE public.mandi_locations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transport_pools ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transport_pool_members ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Providers read own transport profile" ON public.transport_provider_profiles;
 CREATE POLICY "Providers read own transport profile"
   ON public.transport_provider_profiles FOR SELECT
   USING (user_id = auth.uid() OR public.is_transport_admin());
+DROP POLICY IF EXISTS "Users create one own provider profile" ON public.transport_provider_profiles;
 CREATE POLICY "Users create one own provider profile"
   ON public.transport_provider_profiles FOR INSERT
   WITH CHECK (user_id = auth.uid() OR public.is_transport_admin());
+DROP POLICY IF EXISTS "Providers update own transport profile" ON public.transport_provider_profiles;
 CREATE POLICY "Providers update own transport profile"
   ON public.transport_provider_profiles FOR UPDATE
   USING (user_id = auth.uid() OR public.is_transport_admin())
   WITH CHECK (user_id = auth.uid() OR public.is_transport_admin());
 
+DROP POLICY IF EXISTS "Providers read own drivers" ON public.transport_drivers;
 CREATE POLICY "Providers read own drivers"
   ON public.transport_drivers FOR SELECT
   USING (public.is_verified_transport_provider(provider_id) OR public.is_transport_admin());
+DROP POLICY IF EXISTS "Providers add own drivers" ON public.transport_drivers;
 CREATE POLICY "Providers add own drivers"
   ON public.transport_drivers FOR INSERT
   WITH CHECK (public.is_verified_transport_provider(provider_id) OR public.is_transport_admin());
+DROP POLICY IF EXISTS "Providers update own drivers" ON public.transport_drivers;
 CREATE POLICY "Providers update own drivers"
   ON public.transport_drivers FOR UPDATE
   USING (public.is_verified_transport_provider(provider_id) OR public.is_transport_admin())
   WITH CHECK (public.is_verified_transport_provider(provider_id) OR public.is_transport_admin());
+DROP POLICY IF EXISTS "Drivers read own assignment" ON public.transport_drivers;
 CREATE POLICY "Drivers read own assignment"
   ON public.transport_drivers FOR SELECT
   USING (user_id = auth.uid());
 
+DROP POLICY IF EXISTS "Providers read own vehicles" ON public.transport_vehicles;
 CREATE POLICY "Providers read own vehicles"
   ON public.transport_vehicles FOR SELECT
   USING (public.is_verified_transport_provider(provider_id) OR public.is_transport_admin());
+DROP POLICY IF EXISTS "Providers add own vehicles" ON public.transport_vehicles;
 CREATE POLICY "Providers add own vehicles"
   ON public.transport_vehicles FOR INSERT
   WITH CHECK (public.is_verified_transport_provider(provider_id) OR public.is_transport_admin());
+DROP POLICY IF EXISTS "Providers update own vehicles" ON public.transport_vehicles;
 CREATE POLICY "Providers update own vehicles"
   ON public.transport_vehicles FOR UPDATE
   USING (public.is_verified_transport_provider(provider_id) OR public.is_transport_admin())
@@ -275,23 +296,28 @@ CREATE POLICY "Providers update own vehicles"
 -- Mandi coordinates are operational reference data, not farmer/driver GPS.
 -- Only verified records are readable to signed-in users; administration is
 -- deliberately restricted to existing BharatFarm administrators.
+DROP POLICY IF EXISTS "Authenticated users read verified mandi locations" ON public.mandi_locations;
 CREATE POLICY "Authenticated users read verified mandi locations"
   ON public.mandi_locations FOR SELECT
   USING (auth.uid() IS NOT NULL AND verification_status = 'VERIFIED');
+DROP POLICY IF EXISTS "Administrators manage mandi locations" ON public.mandi_locations;
 CREATE POLICY "Administrators manage mandi locations"
   ON public.mandi_locations FOR ALL
   USING (public.is_transport_admin())
   WITH CHECK (public.is_transport_admin());
 
+DROP POLICY IF EXISTS "Creators and administrators read transport pools" ON public.transport_pools;
 CREATE POLICY "Creators and administrators read transport pools"
   ON public.transport_pools FOR SELECT
   USING (creator_user_id = auth.uid() OR public.is_transport_admin());
+DROP POLICY IF EXISTS "Creators create own draft transport pools" ON public.transport_pools;
 CREATE POLICY "Creators create own draft transport pools"
   ON public.transport_pools FOR INSERT
   WITH CHECK (
     creator_user_id = auth.uid()
     AND status = 'DRAFT'
   );
+DROP POLICY IF EXISTS "Members read pools they joined" ON public.transport_pools;
 CREATE POLICY "Members read pools they joined"
   ON public.transport_pools FOR SELECT
   USING (
@@ -305,9 +331,11 @@ CREATE POLICY "Members read pools they joined"
 
 -- Members are created/removed exclusively through the transactional RPCs.
 -- This prevents direct writes from bypassing the locked capacity calculation.
+DROP POLICY IF EXISTS "Farmers read own transport memberships" ON public.transport_pool_members;
 CREATE POLICY "Farmers read own transport memberships"
   ON public.transport_pool_members FOR SELECT
   USING (farmer_user_id = auth.uid() OR public.is_transport_admin());
+DROP POLICY IF EXISTS "Pool creators read pool memberships" ON public.transport_pool_members;
 CREATE POLICY "Pool creators read pool memberships"
   ON public.transport_pool_members FOR SELECT
   USING (
