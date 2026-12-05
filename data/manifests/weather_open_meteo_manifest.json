@@ -1,0 +1,19 @@
+{
+  "dataset_id": "weather_open_meteo_era5",
+  "source_url": "https://archive-api.open-meteo.com/v1/archive",
+  "publisher": "Open-Meteo (ERA5 Reanalysis)",
+  "retrieval_date": "2026-12-05T11:50:00.272401+00:00",
+  "coverage_period": "2024-01-01 to 2024-12-31",
+  "geographic_coverage": "req=(22.42,87.92) grid=(22.5,88.0)",
+  "schema_name": "open_meteo_daily_reanalysis",
+  "license": "CC BY 4.0",
+  "file_checksum": "2eff828621548343c7e3e4fdab4b29ac641d5599b4aba8c025daef903389e4fa",
+  "record_count": 366,
+  "missing_value_stats": {},
+  "known_limitations": [
+    "Gridded reanalysis data (ERA5), not direct field-station measurements.",
+    "Spatial resolution is ~25 km (ERA5) / ~9 km (ERA5-Land)."
+  ],
+  "download_status": "SUCCESS",
+  "error_detail": null
+}
