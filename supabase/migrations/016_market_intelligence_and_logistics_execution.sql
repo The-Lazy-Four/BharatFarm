@@ -204,6 +204,32 @@ CREATE TABLE IF NOT EXISTS public.decision_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Migration 018 may have created the shared decision_logs table first with
+-- actor_user_id/decision_timestamp instead of the Phase 1 farmer columns.
+-- Reconcile those two shapes before creating the farmer/time index or RLS.
+ALTER TABLE public.decision_logs
+  ADD COLUMN IF NOT EXISTS farmer_user_id UUID REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS input_snapshot JSONB,
+  ADD COLUMN IF NOT EXISTS eligible_markets JSONB,
+  ADD COLUMN IF NOT EXISTS selected_mandi_id UUID REFERENCES public.mandi_locations(mandi_id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS estimated_net_return_inr NUMERIC(12, 2),
+  ADD COLUMN IF NOT EXISTS estimated_transport_cost_inr NUMERIC(12, 2),
+  ADD COLUMN IF NOT EXISTS data_freshness JSONB,
+  ADD COLUMN IF NOT EXISTS optimizer_version TEXT,
+  ADD COLUMN IF NOT EXISTS user_action TEXT,
+  ADD COLUMN IF NOT EXISTS human_override_reason TEXT;
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'decision_logs' AND column_name = 'actor_user_id'
+  ) THEN
+    EXECUTE 'UPDATE public.decision_logs SET farmer_user_id = actor_user_id WHERE farmer_user_id IS NULL AND actor_user_id IS NOT NULL';
+  END IF;
+END $$;
+
 CREATE INDEX IF NOT EXISTS idx_decision_logs_farmer_created
   ON public.decision_logs(farmer_user_id, created_at DESC);
 
