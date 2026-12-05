@@ -270,7 +270,7 @@ export function usePriceRisk() {
           const r = computeHaldiaReport({ ...base, crop });
           return {
             crop,
-            rank: null,
+            rank: null as number | null,
             status: r.status,
             profitability: r.profitability,
             market_risk: r.market_risk,
