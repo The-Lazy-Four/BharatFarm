@@ -45,24 +45,24 @@ export const MobilePriceRiskPage: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F6F8F5', color: '#15372F', padding: '16px 16px 96px 16px', overflowX: 'hidden' }}>
+    <div style={{ minHeight: '100vh', background: 'linear-gradient(180deg, #EEF4EE 0%, #F7F9F6 100%)', color: '#15372F', padding: '16px 16px 96px 16px', overflowX: 'hidden' }}>
       <div style={{ maxWidth: '440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {/* Compact Header */}
-        <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+        <div style={{ background: 'linear-gradient(135deg, #12352B 0%, #1B5E20 60%, #2E7D32 100%)', color: '#FFFFFF', borderRadius: '18px', padding: '18px', boxShadow: '0 8px 20px rgba(21, 55, 47, 0.16)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#2E7D32' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#C8E6C9' }}>
               Before You Sow
             </div>
             <button
               type="button"
               onClick={() => navigate('/home')}
-              style={{ padding: '4px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, border: '1px solid #CBD8CB', background: '#FFFFFF', color: '#15372F', cursor: 'pointer' }}
+              style={{ padding: '5px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, border: '1px solid rgba(255,255,255,0.3)', background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', cursor: 'pointer' }}
             >
               ← Back
             </button>
           </div>
-          <h1 style={{ fontSize: '18px', fontWeight: 700, margin: '2px 0 0 0' }}>Price Risk</h1>
-          <p style={{ fontSize: '12px', color: '#4A6158', margin: '4px 0 0 0' }}>
+          <h1 style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0 0 0' }}>Price Risk</h1>
+          <p style={{ fontSize: '12px', color: '#E8F5E9', margin: '4px 0 0 0', opacity: 0.9 }}>
             Step {step} of 4 — Check profitability &amp; sowing risk
           </p>
           <div style={{ display: 'flex', gap: '6px', marginTop: '12px' }}>
@@ -78,7 +78,7 @@ export const MobilePriceRiskPage: React.FC = () => {
                   border: 'none',
                   padding: 0,
                   cursor: 'pointer',
-                  background: step >= s ? '#1B5E20' : '#DCE5DC',
+                  background: step >= s ? '#A5D6A7' : 'rgba(255,255,255,0.25)',
                 }}
                 aria-label={`Step ${s}`}
               />

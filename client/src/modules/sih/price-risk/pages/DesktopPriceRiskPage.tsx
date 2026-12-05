@@ -44,38 +44,38 @@ export const DesktopPriceRiskPage: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F6F8F5', color: '#15372F', padding: '24px', fontFamily: 'inherit' }}>
-      <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ minHeight: '100vh', background: 'linear-gradient(180deg, #EEF4EE 0%, #F7F9F6 100%)', color: '#15372F', padding: '24px', fontFamily: 'inherit' }}>
+      <div style={{ maxWidth: '1220px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '22px' }}>
         {/* Header */}
-        <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.04)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+        <div style={{ background: 'linear-gradient(135deg, #12352B 0%, #1B5E20 55%, #2E7D32 100%)', color: '#FFFFFF', borderRadius: '20px', padding: '28px', boxShadow: '0 12px 28px rgba(21, 55, 47, 0.16)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#2E7D32' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#C8E6C9', background: 'rgba(255,255,255,0.12)', padding: '4px 10px', borderRadius: '999px' }}>
               <span>Crop Planning</span>
               <span>•</span>
               <span>Before You Sow</span>
             </div>
-            <h1 style={{ fontSize: '24px', fontWeight: 700, margin: '4px 0 0 0' }}>Price Risk &amp; Crop Market Intelligence</h1>
-            <p style={{ fontSize: '14px', color: '#4A6158', margin: '6px 0 0 0' }}>
+            <h1 style={{ fontSize: '26px', fontWeight: 800, margin: '10px 0 0 0', letterSpacing: '-0.02em' }}>Price Risk &amp; Crop Market Intelligence</h1>
+            <p style={{ fontSize: '14px', color: '#E8F5E9', margin: '6px 0 0 0', opacity: 0.92 }}>
               Evaluate break-even price, historical mandi downside risk, local supply context, and weather exposure before sowing.
             </p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             {activeResult && (
-              <span style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: 600, background: '#E8F5E9', color: '#1B5E20', border: '1px solid #C8E6C9' }}>
+              <span style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: 600, background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.28)' }}>
                 Model: {activeResult.model_metadata.status} (v{activeResult.model_metadata.version})
               </span>
             )}
             <button
               type="button"
               onClick={() => navigate('/home')}
-              style={{ padding: '8px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: 600, border: '1px solid #CBD8CB', background: '#FFFFFF', color: '#15372F', cursor: 'pointer' }}
+              style={{ padding: '9px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: 600, border: '1px solid rgba(255,255,255,0.3)', background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', cursor: 'pointer' }}
             >
               ← Back
             </button>
             <button
               type="button"
               onClick={() => navigate('/sih/farmer-registration')}
-              style={{ padding: '8px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: 600, border: '1px solid #CBD8CB', background: '#FFFFFF', color: '#15372F', cursor: 'pointer' }}
+              style={{ padding: '9px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: 600, border: 'none', background: '#FFFFFF', color: '#15372F', cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' }}
             >
               Manage Farms
             </button>
