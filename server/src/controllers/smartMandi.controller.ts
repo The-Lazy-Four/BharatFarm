@@ -1,4 +1,6 @@
 import { Request, Response } from 'express';
+import { timingSafeEqual } from 'node:crypto';
+import { config } from '../config/env.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { logger } from '../utils/logger.js';
 import { SmartMandiMatchingService } from '../services/smartMandiMatching.service.js';
@@ -27,6 +29,30 @@ export class SmartMandiController {
     }
     const result = await MandiPriceService.runScheduledSync();
     ApiResponse.success(res, result, 'Mandi price sync executed');
+  };
+
+  syncLivePricesCron = async (req: Request, res: Response): Promise<void> => {
+    const expectedSecret = config.mandiSyncCronSecret;
+    const providedSecret = req.header('x-cron-secret') || '';
+
+    if (!expectedSecret) {
+      ApiResponse.error(res, 'Mandi sync cron secret is not configured on the server', 'CRON_NOT_CONFIGURED', 503);
+      return;
+    }
+
+    const expected = Buffer.from(expectedSecret);
+    const provided = Buffer.from(providedSecret);
+    if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) {
+      ApiResponse.error(res, 'Invalid cron credentials', 'UNAUTHORIZED', 401);
+      return;
+    }
+
+    const result = await MandiPriceService.runScheduledSync();
+    if (result.status !== 'SUCCESS') {
+      ApiResponse.error(res, 'Scheduled mandi price sync did not complete successfully', 'MANDI_SYNC_FAILED', 503, result);
+      return;
+    }
+    ApiResponse.success(res, result, 'AGMARKNET records synced to Supabase');
   };
 
   getModelStatus = async (_req: Request, res: Response): Promise<void> => {
