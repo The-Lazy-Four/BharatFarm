@@ -529,7 +529,7 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
     return ApiResponse.error(res, publishError?.message || 'Pool was created but could not be opened for joining', 'POOL_PUBLISH_FAILED', 500);
   }
 
-  return ApiResponse.success(res, { pool: joinablePool, destination: verifiedMandiLocation }, 'Pool created and opened for joining', 201);
+  return ApiResponse.success(res, { pool: joinablePool, destination: { mandi_id: resolvedMandiLocationId } }, 'Pool created and opened for joining', 201);
 }));
 
 // ──────────────────────────────────────────────────────────
