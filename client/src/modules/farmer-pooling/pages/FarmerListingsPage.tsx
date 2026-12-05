@@ -79,7 +79,7 @@ export const FarmerListingsPage: React.FC = () => {
       setShowForm(false);
       await loadListings();
       if (returnTo === 'create-pool') {
-        navigate(`/farmer-pooling/create?mandi=${encodeURIComponent(preferredMandi)}&step=1`);
+        navigate(`/farmer-pooling/create?mandi=${encodeURIComponent(preferredMandi)}&district=${encodeURIComponent(district)}&state=${encodeURIComponent(stateName)}&step=1`);
       } else if (returnTo === 'pool' && returnPoolId) {
         navigate(`/farmer-pooling/pools/${encodeURIComponent(returnPoolId)}`);
       }
