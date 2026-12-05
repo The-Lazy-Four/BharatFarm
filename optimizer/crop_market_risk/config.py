@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Dict, Tuple
 
 ANALYTICAL_RADII_KM = (5.0, 10.0, 25.0)
-MIN_PRICE_OBSERVATIONS_FOR_EMPIRICAL_RISK = 12
+MIN_INDEPENDENT_HARVEST_YEARS_FOR_EMPIRICAL_RISK = 8
 
 # Documented optimal temperature (C) and seasonal rainfall (mm) ranges where available.
 # Crops not listed here return an explicit UNAVAILABLE weather exposure indicator.

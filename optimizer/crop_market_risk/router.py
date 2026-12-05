@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from crop_market_risk.model_registry import CROP_RISK_MODEL_REGISTRY
+from crop_market_risk.local_data import get_local_dataset_status
 from crop_market_risk.profitability import compute_profitability
 from crop_market_risk.recommendation import CropComparisonResponse, compare_crops
 from crop_market_risk.risk_engine import analyze_crop_risk
@@ -27,6 +28,11 @@ def crop_risk_health():
 @router.get("/model-status")
 def crop_risk_model_status():
     return {k: v.model_dump() for k, v in CROP_RISK_MODEL_REGISTRY.items()}
+
+
+@router.get("/data-status")
+def crop_risk_data_status():
+    return get_local_dataset_status()
 
 
 @router.post("/analyze", response_model=RiskAnalysisResponse)

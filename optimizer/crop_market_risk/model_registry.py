@@ -26,7 +26,7 @@ CROP_RISK_MODEL_REGISTRY: Dict[str, CropRiskModelMetadata] = {
         version="1.0.0",
         training_dataset_version="none",
         status="BASELINE_ONLY",
-        data_coverage="Requires user-supplied or ingested historical mandi prices; no pre-trained ML artifact.",
+        data_coverage="Uses local West Bengal AGMARKNET-attributed history and DES/UPAg APY when ingested; no pre-trained ML artifact.",
         validation_status="NOT_VALIDATED_ON_REAL_OUTCOMES",
     ),
 }

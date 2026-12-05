@@ -4,6 +4,7 @@ import { Request, Response } from 'express';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { logger } from '../utils/logger.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
+import { getLocalCropSupplyContext } from '../services/cropRiskLocalData.service.js';
 
 const OPTIMIZER_URL = process.env.OPTIMIZER_URL || 'http://127.0.0.1:8001';
 const OPTIMIZER_TIMEOUT_MS = 15000;
@@ -139,7 +140,25 @@ export class CropRiskController {
       return;
     }
 
-    const result = await callOptimizer('/crop-market-risk/analyze', 'POST', payload);
+    const localSupply = await getLocalCropSupplyContext({
+      crop: payload.crop,
+      district: payload.district,
+      state: payload.state || 'West Bengal',
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      radiusKm: payload.radius_km,
+    });
+
+    const enrichedPayload = {
+      ...payload,
+      confirmed_nearby_area_acres: 0,
+      nearby_registered_farmer_count: localSupply.registeredFarmerCount,
+      nearby_active_listing_count: localSupply.activeListingCount,
+      nearby_confirmed_supply_kg: localSupply.confirmedSupplyKg,
+      nearby_weighted_farmgate_price_inr_per_kg: localSupply.weightedFarmgatePriceInrPerKg,
+    };
+
+    const result = await callOptimizer('/crop-market-risk/analyze', 'POST', enrichedPayload);
     if (!result.ok) {
       logger.error(`[CropRisk] analyze failed (${result.status}): ${result.error}`);
       const httpStatus = result.status >= 500 ? 503 : result.status;
