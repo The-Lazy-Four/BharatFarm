@@ -7,6 +7,7 @@ import { FarmerPoolingService, TransportPoolDetailDto } from '../farmerPooling.s
 import { usePoolRealtime } from '../hooks/usePoolRealtime.js';
 import { JoinPoolSheet } from '../components/JoinPoolSheet.js';
 import { TransportRouteMap } from '../components/TransportRouteMap.js';
+import { TransportRouteMap } from '../components/TransportRouteMap.js';
 
 const TIMELINE_STEPS = [
   { key: 'created', label: 'Created' },
@@ -181,6 +182,8 @@ export const TransportPoolDetailPage: React.FC = () => {
             <div style={{ fontSize: 13, color: '#59685F' }}>Distance: approx. straight-line pending road check</div>
           )}
         </section>
+
+        {!isLegacy && <TransportRouteMap poolId={id} />}
 
         {/* Capacity Card */}
         <section className="bf-mobile-card" style={{ display: 'grid', gap: 10 }}>
