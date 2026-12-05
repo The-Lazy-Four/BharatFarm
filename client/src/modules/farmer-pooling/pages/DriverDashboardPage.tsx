@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext.js';
 import { getSupabaseBrowserClient } from '../../../core/api/supabaseClient.js';
 import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives.js';
@@ -6,6 +7,7 @@ import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
 import { Check, Clock3, Power, RefreshCw, Truck, X } from 'lucide-react';
 import { DriverProfileDto, DriverRequestDto, FarmerPoolingService } from '../farmerPooling.service.js';
+import { demoDriverWorkflow } from '../demoDriverWorkflow.js';
 
 const statusLabel: Record<string, string> = {
   pending: 'Pending', accepted: 'Accepted', rejected: 'Rejected', taken: 'Already taken', expired: 'Expired',
@@ -13,6 +15,8 @@ const statusLabel: Record<string, string> = {
 
 export const DriverDashboardPage: React.FC = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const demoDriverId = import.meta.env.DEV ? searchParams.get('demoDriver') || '' : '';
   const [profile, setProfile] = useState<DriverProfileDto | null>(null);
   const [requests, setRequests] = useState<DriverRequestDto[]>([]);
   const [trips, setTrips] = useState<DriverRequestDto[]>([]);
@@ -31,6 +35,14 @@ export const DriverDashboardPage: React.FC = () => {
   const loadData = useCallback(async () => {
     try {
       setError('');
+      if (demoDriverId && demoDriverWorkflow.isDemoDriverId(demoDriverId)) {
+        const demoRequests = demoDriverWorkflow.getRequests(demoDriverId);
+        const current = demoRequests[0]?.driver;
+        setProfile(current ? { driver_id: demoDriverId, name: current.name, vehicle_type: current.vehicle_type, registration_number: current.registration_number, max_capacity_kg: current.max_capacity_kg, verification_status: 'VERIFIED', is_online: true, is_demo: true } : null);
+        setRequests(demoRequests as DriverRequestDto[]);
+        setTrips(demoRequests.filter((request) => request.status === 'accepted') as DriverRequestDto[]);
+        return;
+      }
       const [loadedProfile, inbox, acceptedTrips] = await Promise.all([
         FarmerPoolingService.getDriverProfile(),
         FarmerPoolingService.getDriverInbox(),
@@ -52,7 +64,7 @@ export const DriverDashboardPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [user?.fullName, user?.phone]);
+  }, [demoDriverId, user?.fullName, user?.phone]);
 
   useEffect(() => { void loadData(); }, [loadData]);
 
@@ -71,7 +83,7 @@ export const DriverDashboardPage: React.FC = () => {
   }, [loadData, user?.id]);
 
   useEffect(() => {
-    if (!profile?.is_online) return;
+    if (!profile?.is_online || profile?.is_demo) return;
     const heartbeat = window.setInterval(() => {
       if (!navigator.geolocation) return;
       navigator.geolocation.getCurrentPosition((position) => {
@@ -117,6 +129,13 @@ export const DriverDashboardPage: React.FC = () => {
   const respond = async (request: DriverRequestDto, accept: boolean) => {
     setActingRequestId(request.request_id); setError(''); setNotice('');
     try {
+      if (demoDriverId && demoDriverWorkflow.isDemoDriverId(demoDriverId)) {
+        const updated = demoDriverWorkflow.respond(request.request_id, accept);
+        if (updated?.status === 'accepted') setNotice('Demo driver accepted. Vehicle details are assigned to this pool. Return to the pool to confirm the vehicle and open the map.');
+        else if (accept) setNotice('Another demo driver already accepted this pool request.');
+        await loadData();
+        return;
+      }
       const result = await FarmerPoolingService.respondToDriverRequest(request.request_id, accept);
       if (result.status === 'taken') setNotice('Already taken by another driver.');
       await loadData();
@@ -172,9 +191,9 @@ export const DriverDashboardPage: React.FC = () => {
           <div style={{ fontSize: 14 }}>Verification: <strong>{profile.verification_status || 'PENDING'}</strong></div>
           <div style={{ fontSize: 13, color: '#59685F' }}>{profile.last_seen_at ? `Last GPS heartbeat ${new Date(profile.last_seen_at).toLocaleString()}` : 'No GPS heartbeat yet.'}</div>
           {!verified && <div style={{ padding: 10, borderRadius: 10, background: '#FFF0D5', color: '#7A4C12', fontSize: 13 }}>Verification must be approved before you can go online or accept requests.</div>}
-          <button type="button" className={profile.is_online ? 'bf-mobile-btn-secondary' : 'bf-mobile-btn-primary'} disabled={saving || (!verified && !profile.is_online)} onClick={() => void setOnline(!profile.is_online)} style={{ minHeight: 44 }}>
+          {profile.is_demo ? <div style={{ padding: 10, background: '#FFF0D5', color: '#7A4C12', borderRadius: 10, fontSize: 13, fontWeight: 800 }}>DEMO DRIVER · simulated status; no live GPS or tracking</div> : <button type="button" className={profile.is_online ? 'bf-mobile-btn-secondary' : 'bf-mobile-btn-primary'} disabled={saving || (!verified && !profile.is_online)} onClick={() => void setOnline(!profile.is_online)} style={{ minHeight: 44 }}>
             <Power size={17} /> {saving ? 'Updating…' : profile.is_online ? 'Go offline' : 'Go online (share GPS)'}
-          </button>
+          </button>}
         </section>
         <section style={{ display: 'grid', gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h2 style={{ margin: 0, color: '#153C2B' }}>Incoming requests</h2><button type="button" onClick={() => void loadData()} aria-label="Refresh requests" className="bf-mobile-btn-secondary" style={{ minHeight: 44 }}><RefreshCw size={17} /> Refresh</button></div>

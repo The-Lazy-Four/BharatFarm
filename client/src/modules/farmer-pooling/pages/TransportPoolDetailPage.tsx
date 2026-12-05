@@ -7,6 +7,7 @@ import { FarmerPoolingService, TransportPoolDetailDto } from '../farmerPooling.s
 import { usePoolRealtime } from '../hooks/usePoolRealtime.js';
 import { JoinPoolSheet } from '../components/JoinPoolSheet.js';
 import { TransportRouteMap } from '../components/TransportRouteMap.js';
+import { demoDriverWorkflow } from '../demoDriverWorkflow.js';
 
 const TIMELINE_STEPS = [
   { key: 'created', label: 'Created' },
@@ -25,6 +26,9 @@ export const TransportPoolDetailPage: React.FC = () => {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [showJoinSheet, setShowJoinSheet] = useState(false);
+  const [vehicleConfirmed, setVehicleConfirmed] = useState(false);
+  const [demoDriverRefresh, setDemoDriverRefresh] = useState(0);
+  const [routeConfirmed, setRouteConfirmed] = useState(false);
 
   const loadDetail = useCallback(async () => {
     if (!id) return;
@@ -47,6 +51,13 @@ export const TransportPoolDetailPage: React.FC = () => {
     const poll = window.setInterval(() => { if (document.visibilityState === 'visible') void loadDetail(); }, 10_000);
     return () => window.clearInterval(poll);
   }, [loadDetail]);
+
+  useEffect(() => {
+    const refresh = () => setDemoDriverRefresh((value) => value + 1);
+    window.addEventListener('storage', refresh);
+    const poll = window.setInterval(refresh, 1500);
+    return () => { window.removeEventListener('storage', refresh); window.clearInterval(poll); };
+  }, []);
 
   const handleRtUpdate = useCallback(
     (updated: any) => {
@@ -109,7 +120,11 @@ export const TransportPoolDetailPage: React.FC = () => {
   const estPerKg = totalKg > 0 ? Number((estCostInr / totalKg).toFixed(2)) : 2;
   const exampleAdvance = Math.round(500 * estPerKg * 0.25);
   const selectedDriver: any = detail.selected_driver;
+  const demoAssignment = demoDriverWorkflow.getAcceptedForPool(id);
+  void demoDriverRefresh;
+  const assignedDriver = selectedDriver || demoAssignment?.driver || null;
   const driverRequests: any[] = detail.driver_requests ?? [];
+  const visibleDriverRequests: any[] = [...driverRequests, ...demoDriverWorkflow.getRequests().filter((request) => request.pool_id === id)];
 
   const copyBulkId = () => {
     if (!poolUniqueId) return;
@@ -166,6 +181,9 @@ export const TransportPoolDetailPage: React.FC = () => {
             <MapPin size={18} color="#246B48" /> Route
           </div>
           <div style={{ fontSize: 14, color: '#59685F' }}>
+            Pickup area: <strong style={{ color: '#1B2A21' }}>{p.pickup_area || p.origin_location?.pickup_label || 'Not specified'}</strong>
+          </div>
+          <div style={{ fontSize: 14, color: '#59685F' }}>
             Destination Mandi: <strong style={{ color: '#1B2A21' }}>{mandiName}</strong>
           </div>
           {p.transport_date && (
@@ -173,6 +191,7 @@ export const TransportPoolDetailPage: React.FC = () => {
               Transport Date: <strong style={{ color: '#1B2A21' }}>{p.transport_date}</strong>
             </div>
           )}
+          <div style={{ fontSize: 14, color: '#59685F' }}>Expected vehicle departure time: <strong style={{ color: '#1B2A21' }}>Not confirmed yet</strong></div>
           {p.road_distance_km ? (
             <div style={{ fontSize: 13, color: '#246B48', fontWeight: 600 }}>
               {p.road_distance_km} km by road {p.road_duration_min ? `· ~${p.road_duration_min} min` : ''}
@@ -182,16 +201,12 @@ export const TransportPoolDetailPage: React.FC = () => {
           )}
         </section>
 
-        {!isLegacy && (status === 'confirmed' || status === 'open_for_joining' || status === 'full' || status === 'in_transit') && (
-          <TransportRouteMap poolId={id} />
-        )}
-
         {/* Capacity Card */}
-        <section className="bf-mobile-card" style={{ display: 'grid', gap: 10 }}>
+        <section id="pool-next-step" className="bf-mobile-card" style={{ display: 'grid', gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <strong style={{ color: '#153C2B' }}>Capacity</strong>
             <span style={{ fontSize: 13, color: '#59685F', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Users size={14} /> {detail.members?.length ?? 1} farmer(s) joined
+              <Users size={14} /> {bookedKg > 0 ? `${bookedKg.toLocaleString()} kg joined` : `${detail.members?.length ?? 1} farmer(s) joined`}
             </span>
           </div>
           <div style={{ height: 10, background: '#E7EFE4', borderRadius: 99, overflow: 'hidden' }}>
@@ -202,6 +217,9 @@ export const TransportPoolDetailPage: React.FC = () => {
             <div><span style={{ color: '#59685F' }}>Booked</span><br /><strong>{bookedKg.toLocaleString()} kg</strong></div>
             <div><span style={{ color: '#59685F' }}>Remaining</span><br /><strong style={{ color: '#246B48' }}>{remainingKg.toLocaleString()} kg</strong></div>
           </div>
+          {detail.my_booking && <div style={{ padding: 10, borderRadius: 9, background: '#E7EFE4', color: '#153C2B', fontSize: 13 }}>
+            Your join: <strong>{Number(detail.my_booking.quantity_kg || 0).toLocaleString()} kg</strong> · Membership: <strong>{String(detail.my_booking.status || 'JOINED').toUpperCase()}</strong> · Booking ID: {detail.my_booking.booking_id}
+          </div>}
         </section>
 
         {/* Estimated Cost Card */}
@@ -220,22 +238,25 @@ export const TransportPoolDetailPage: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, color: '#153C2B' }}>
             <Truck size={18} color="#246B48" /> Driver & Vehicle
           </div>
-          {selectedDriver ? <>
-            <strong style={{ color: '#153C2B' }}>{selectedDriver.name || selectedDriver.full_name}</strong>
-            <div style={{ fontSize: 14, color: '#1B2A21' }}>{selectedDriver.vehicle_type} · {selectedDriver.registration_number}</div>
-            <div style={{ fontSize: 14, color: '#59685F' }}>Capacity {Number(selectedDriver.max_capacity_kg || 0).toLocaleString()} kg · {selectedDriver.verification_status}</div>
-            {selectedDriver.phone && <div style={{ fontSize: 14, color: '#59685F' }}>Contact: {selectedDriver.phone}</div>}
+          {assignedDriver ? <>
+            <strong style={{ color: '#153C2B' }}>{assignedDriver.name || assignedDriver.full_name}</strong>
+            <div style={{ fontSize: 14, color: '#1B2A21' }}>{assignedDriver.vehicle_type} · {assignedDriver.registration_number}</div>
+            <div style={{ fontSize: 14, color: '#59685F' }}>Capacity {Number(assignedDriver.max_capacity_kg || 0).toLocaleString()} kg · {assignedDriver.verification_status || 'Accepted'}</div>
+            {(assignedDriver.is_demo || demoAssignment) && <div style={{ padding: 8, background: '#FFF0D5', color: '#7A4C12', borderRadius: 8, fontSize: 12, fontWeight: 800 }}>DEMO DRIVER · simulated assignment; no live tracking</div>}
+            {!vehicleConfirmed && <button type="button" className="bf-mobile-btn-primary" onClick={() => setVehicleConfirmed(true)}>Confirm vehicle & open satellite map</button>}
           </> : <div style={{ fontSize: 14, color: '#7A4C12' }}>{status === 'awaiting_driver' ? 'Waiting for a nearby driver to accept.' : 'No driver has been assigned.'}</div>}
-          {driverRequests.length > 0 && <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+          {import.meta.env.DEV && !assignedDriver && visibleDriverRequests.filter((request) => String(request.driver_id).startsWith('dev-driver-')).map((request) => <a key={request.request_id} href={`/driver/dashboard?demoDriver=${encodeURIComponent(request.driver_id)}`} style={{ color: '#246B48', fontWeight: 700 }}>Open {request.driver?.name || request.driver_id} · DEMO DRIVER dashboard</a>)}
+          {visibleDriverRequests.length > 0 && <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
             <strong style={{ color: '#153C2B', fontSize: 14 }}>Driver request status</strong>
-            {driverRequests.map((request) => <div key={request.request_id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, color: '#59685F' }}>
+            {visibleDriverRequests.map((request) => <div key={request.request_id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, color: '#59685F' }}>
               <span>{request.driver?.name || request.driver?.full_name || 'Driver'} · {request.driver?.vehicle_type || 'Vehicle'}</span>
               <strong style={{ color: request.status === 'accepted' ? '#246B48' : '#59685F' }}>{({ pending: 'Pending', accepted: 'Accepted', rejected: 'Rejected', taken: 'Already taken', expired: 'Expired' } as Record<string, string>)[request.status] || request.status}</strong>
             </div>)}
           </div>}
         </section>
 
-        {p.origin_location?.latitude != null && p.origin_location?.longitude != null && <TransportRouteMap poolId={id} />}
+        {assignedDriver && vehicleConfirmed && p.origin_location?.latitude != null && p.origin_location?.longitude != null && <TransportRouteMap poolId={id} onConfirmRoute={() => { setRouteConfirmed(true); document.getElementById('pool-next-step')?.scrollIntoView({ behavior: 'smooth' }); }} />}
+        {routeConfirmed && <section className="bf-mobile-card" role="status" style={{ borderColor: '#246B48', color: '#153C2B' }}><strong>Route confirmed.</strong><div>Continue with the pool details and farmer joining below.</div></section>}
 
         {/* Timeline */}
         <section className="bf-mobile-card" style={{ display: 'grid', gap: 8 }}>

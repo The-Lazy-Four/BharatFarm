@@ -6,6 +6,7 @@ import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { CropListingDto, DriverCandidateDto, FarmerPoolingService } from '../farmerPooling.service.js';
 import { MandiAutocomplete, MandiOption } from '../components/MandiAutocomplete.js';
+import { demoDriverWorkflow } from '../demoDriverWorkflow.js';
 
 const STEPS = ['Route', 'Crop & Load', 'Vehicle', 'Review'];
 
@@ -29,6 +30,7 @@ export const CreateTransportPoolPage: React.FC = () => {
   const [listingIds, setListingIds] = useState<string[]>([]);
   const [vehicleCapacity, setVehicleCapacity] = useState('5000');
   const [vehicleType, setVehicleType] = useState('Medium truck');
+  const [departureDate, setDepartureDate] = useState('');
   const [loadingListings, setLoadingListings] = useState(false);
   const [drivers, setDrivers] = useState<DriverCandidateDto[]>([]);
   const [loadingDrivers, setLoadingDrivers] = useState(false);
@@ -124,6 +126,7 @@ export const CreateTransportPoolPage: React.FC = () => {
         destinationDistrict: selectedMandi.district,
         destinationState: selectedMandi.state,
         vehicleCapacityKg: Number(vehicleCapacity),
+        transportDate: departureDate,
         pickupLabel: selectedPickup.label,
         pickupLat: selectedPickup.lat,
         pickupLng: selectedPickup.lng,
@@ -132,14 +135,28 @@ export const CreateTransportPoolPage: React.FC = () => {
       const id = result.pool.pool_id || result.pool.id || '';
       if (!id) throw new Error('The server created a pool without returning its ID.');
       setCreatedPoolId(id);
-      if (selectedDriverIds.length) {
+      setCreationNotice('Pool is open for farmers to find and join. Driver status is pending until a driver accepts.');
+      const chosenDrivers = drivers.filter((driver) => selectedDriverIds.includes(driver.driverId));
+      const demoDrivers = chosenDrivers.filter((driver) => demoDriverWorkflow.isDemoDriverId(driver.driverId));
+      if (demoDrivers.length) {
+        demoDriverWorkflow.addRequests(id, {
+          commodity: selected[0]?.commodity || selected[0]?.crop_name || 'Crop',
+          total_required_capacity: availableKg,
+          target_mandi: selectedMandi.market,
+          target_district: selectedMandi.district,
+          origin_location: { latitude: selectedPickup.lat, longitude: selectedPickup.lng, pickup_label: selectedPickup.label },
+        }, demoDrivers);
+      }
+      const realDriverIds = chosenDrivers.filter((driver) => !demoDriverWorkflow.isDemoDriverId(driver.driverId)).map((driver) => driver.driverId);
+      if (realDriverIds.length) {
         try {
-          const requests = await FarmerPoolingService.requestDrivers(id, selectedDriverIds);
-          setCreationNotice(`${requests.length} driver request(s) sent. The first verified driver to accept will be assigned.`);
+          const requests = await FarmerPoolingService.requestDrivers(id, realDriverIds);
+          setCreationNotice(`Pool is open for farmers to find and join. ${requests.length} driver request(s) sent; driver status is pending until a driver accepts.`);
         } catch (requestError: any) {
-          setCreationNotice(`Pool created, but driver requests were not sent: ${requestError?.message || 'Please retry from the pool details.'}`);
+          setCreationNotice(`Pool is open for farmers to find and join, but driver requests were not sent: ${requestError?.message || 'Please retry from the pool details.'} Driver status is pending.`);
         }
       }
+      if (demoDrivers.length) setCreationNotice(`Pool is open for farmers to find and join. ${demoDrivers.length} DEMO DRIVER request(s) are pending; open each driver's demo dashboard to accept.`);
     } catch (err: any) {
       setError(err?.message || 'The pool could not be created.');
     } finally {
@@ -155,6 +172,7 @@ export const CreateTransportPoolPage: React.FC = () => {
         <h2 style={{ margin: '0 0 8px', color: '#153C2B', fontSize: 23 }}>Your pool is ready</h2>
         <p style={{ color: '#59685F' }}>Share this Pool ID with farmers joining your trip.</p>
         {creationNotice && <p role="status" style={{ padding: 12, borderRadius: 10, background: '#E7EFE4', color: '#153C2B' }}>{creationNotice}</p>}
+        {import.meta.env.DEV && drivers.filter((driver) => selectedDriverIds.includes(driver.driverId) && demoDriverWorkflow.isDemoDriverId(driver.driverId)).map((driver) => <button key={driver.driverId} type="button" className="bf-mobile-btn-secondary" onClick={() => navigate(`/driver/dashboard?demoDriver=${encodeURIComponent(driver.driverId)}`)}>Open {driver.name} · DEMO DRIVER dashboard</button>)}
         <strong style={{ display: 'block', padding: 14, background: '#E7EFE4', borderRadius: 12, fontSize: 19, overflowWrap: 'anywhere' }}>{createdPoolId}</strong>
         <p style={{ fontSize: 13, color: '#59685F', lineHeight: 1.5 }}>Transporter quotations appear after the pool is confirmed. No fare is available until a transporter submits a quote.</p>
         <button type="button" className="bf-mobile-btn-primary" style={{ width: '100%' }} onClick={() => navigate(`/farmer-pooling/pools/${encodeURIComponent(createdPoolId)}`)}>View pool details</button>
@@ -179,6 +197,10 @@ export const CreateTransportPoolPage: React.FC = () => {
           selectedMandi={selectedMandi}
           onSelect={setSelectedMandi}
         />
+        <label style={{ display: 'grid', gap: 6, fontWeight: 700, color: '#153C2B' }}>Departure date (optional)
+          <input type="date" min={new Date().toLocaleDateString('en-CA')} value={departureDate} onChange={(event) => setDepartureDate(event.target.value)} style={{ height: 46, padding: '0 12px', borderRadius: 10, border: '1px solid #DCE3D9' }} />
+        </label>
+        <div style={{ color: '#59685F', fontSize: 13 }}>Expected departure time: Not confirmed yet.</div>
         <div style={{ padding: 12, background: '#F7EDD8', borderRadius: 12, color: '#7A4C12', fontSize: 13, lineHeight: 1.4 }}>Pickup points come from your saved crop listings. Add a listing first if it is not available in the next step.</div>
         <button type="button" className="bf-mobile-btn-primary" disabled={!selectedMandi} onClick={() => setStep(1)}>Choose crop listings <ArrowRight size={17} /></button>
       </section>}
@@ -279,7 +301,8 @@ export const CreateTransportPoolPage: React.FC = () => {
         <div><small style={{ color: '#59685F' }}>CROP LISTINGS</small><div style={{ fontWeight: 700 }}>{selected.map((item) => item.commodity || item.crop_name || 'Crop').join(', ')}</div></div>
         <div><small style={{ color: '#59685F' }}>LOAD / VEHICLE</small><div style={{ fontWeight: 700 }}>{availableKg.toLocaleString()} kg · {vehicleType} / {capacityKg.toLocaleString()} kg</div></div>
         <div><small style={{ color: '#59685F' }}>PICKUP</small><div style={{ fontWeight: 700 }}>{selectedPickup?.label || 'GPS confirmation required'}</div></div>
-        <div><small style={{ color: '#59685F' }}>DRIVER REQUEST</small><div style={{ fontWeight: 700 }}>{selectedDriverIds.length ? `${selectedDriverIds.length} driver(s) after pool creation` : 'Skipped'}</div></div>
+        <div><small style={{ color: '#59685F' }}>DEPARTURE DATE</small><div style={{ fontWeight: 700 }}>{departureDate || 'Today (default)'}</div></div>
+        <div><small style={{ color: '#59685F' }}>DRIVER REQUEST</small><div style={{ fontWeight: 700 }}>{selectedDriverIds.length ? `${selectedDriverIds.length} driver(s) will be requested; status pending` : 'Pending; pool can be created without a driver'}</div></div>
         <p style={{ margin: 0, fontSize: 13, color: '#59685F', lineHeight: 1.4 }}>Pool details and a unique ID will be returned by the server. No transporter or price is selected until verified quotations arrive.</p>
         <div style={{ display: 'flex', gap: 9 }}><button type="button" className="bf-mobile-btn-secondary" onClick={() => setStep(2)}>Back</button><button type="button" className="bf-mobile-btn-primary" disabled={submitting || !selectedPickup} onClick={() => void submit()}>{submitting ? 'Creating…' : 'Create pool'}</button></div>
       </section>}

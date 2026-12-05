@@ -38,12 +38,30 @@ export interface TransportPoolDto {
   pool_status?: string;
   departure_window_start?: string;
   departure_window_end?: string;
+  departure_window?: unknown;
+  transport_date?: string;
+  pickup_area?: string;
+  target_district?: string;
+  target_state?: string;
+  distance_km?: number | null;
+  distance_type?: 'straight-line' | 'road' | null;
+  my_booking?: { quantity_kg?: number; status?: string } | null;
+  my_membership?: { quantity_quintals?: number; membership_status?: string } | null;
   created_at?: string;
+}
+
+export interface PoolListResult {
+  pools: TransportPoolDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  hasLocation: boolean;
 }
 
 export interface TransportPoolDetailDto {
   pool: TransportPoolDto;
   members: Array<{ confirmed_quantity_kg?: number; membership_status?: string }>;
+  my_booking?: { booking_id: string; quantity_kg: number; status: string } | null;
   quotations: Array<Record<string, unknown>>;
   selected_driver?: Record<string, unknown> | null;
   driver_requests?: DriverRequestDto[];
@@ -86,6 +104,7 @@ export interface DriverProfileDto {
   verification_status?: string;
   is_online?: boolean;
   last_seen_at?: string;
+  is_demo?: boolean;
 }
 
 export const FarmerPoolingService = {
@@ -131,14 +150,18 @@ export const FarmerPoolingService = {
     return res.data!;
   },
 
-  async getPools(): Promise<TransportPoolDto[]> {
-    const res = await ApiClient.get<TransportPoolDto[]>('/pools');
-    return res.data ?? [];
+  async getPools(filters: { lat?: number; lng?: number; page?: number; pageSize?: number; mandi?: string; commodity?: string; date?: string } = {}): Promise<PoolListResult> {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== '') query.set(key, String(value));
+    const res = await ApiClient.get<PoolListResult>(`/pools${query.size ? `?${query}` : ''}`);
+    if (!res.success) throw new Error(res.error?.message || 'Could not load open pools.');
+    return res.data ?? { pools: [], page: 1, pageSize: 20, total: 0, hasLocation: false };
   },
 
-  async getMyPools(): Promise<TransportPoolDto[]> {
-    const res = await ApiClient.get<TransportPoolDto[]>('/pools?scope=mine');
-    return res.data ?? [];
+  async getMyPools(page = 1, pageSize = 20): Promise<PoolListResult> {
+    const res = await ApiClient.get<PoolListResult>(`/pools?scope=mine&page=${page}&pageSize=${pageSize}`);
+    if (!res.success) throw new Error(res.error?.message || 'Could not load your pools.');
+    return res.data ?? { pools: [], page, pageSize, total: 0, hasLocation: false };
   },
 
   async getPool(poolId: string): Promise<TransportPoolDetailDto> {
@@ -153,6 +176,7 @@ export const FarmerPoolingService = {
     destinationDistrict: string;
     destinationState: string;
     vehicleCapacityKg: number;
+    transportDate: string;
     pickupLabel: string;
     pickupLat: number;
     pickupLng: number;
