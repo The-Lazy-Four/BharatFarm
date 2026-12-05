@@ -21,6 +21,10 @@ class CandidateMarketInput(BaseModel):
     road_distance_km: float = Field(ge=0)
     road_duration_min: float = Field(ge=0)
     estimated_transport_cost_inr: float = Field(ge=0)
+    # Combined loading/unloading, market fee, packaging and other known costs.
+    additional_costs_inr: float = Field(default=0.0, ge=0)
+    # Estimated quantity loss from handling/spoilage, expressed as a percentage.
+    spoilage_percent: float = Field(default=0.0, ge=0, le=100)
     pool_available: bool = False
     pool_remaining_kg: float = 0.0
     pool_utilization: float = 0.0
@@ -95,9 +99,16 @@ def recommend_market(req: MarketRecommendationRequest) -> MarketRecommendationRe
             inference_latency_ms=round((time.perf_counter() - t0) * 1000, 2),
         )
 
-    # Deterministic net realization baseline for each feasible candidate
+    # Compare net realization after estimated quantity loss and all supplied costs.
+    # Missing cost data must be handled by the caller's eligibility gate; zero here
+    # means the caller explicitly has no additional cost to report.
     def net_inr(c: CandidateMarketInput) -> float:
-        return req.quantity_kg * c.modal_price_per_kg_inr - c.estimated_transport_cost_inr
+        sellable_kg = req.quantity_kg * (1.0 - c.spoilage_percent / 100.0)
+        return (
+            sellable_kg * c.modal_price_per_kg_inr
+            - c.estimated_transport_cost_inr
+            - c.additional_costs_inr
+        )
 
     best_rule = max(feasible, key=net_inr)
     model_name = "rule_baseline"
@@ -106,7 +117,10 @@ def recommend_market(req: MarketRecommendationRequest) -> MarketRecommendationRe
     dataset_type = "DETERMINISTIC_RULE"
     fallback_used = False
     chosen = best_rule
-    reason = f"Selected {chosen.market_name} with highest estimated net realization (INR {net_inr(chosen):.2f})."
+    reason = (
+        f"Selected {chosen.market_name} with highest estimated net realization "
+        f"(INR {net_inr(chosen):.2f}) after estimated spoilage and supplied costs."
+    )
 
     # Try PPO model if requested and artifact exists
     ppo_path = ARTIFACTS_DIR / "ppo_market_policy.zip"
@@ -144,13 +158,16 @@ def recommend_market(req: MarketRecommendationRequest) -> MarketRecommendationRe
             dataset_type = "SIMULATION-TRAINED"
             reason = (
                 f"PPO (SIMULATION-TRAINED) selected {chosen.market_name} "
-                f"(net realization INR {net_inr(chosen):.2f}, "
+                f"(net realization INR {net_inr(chosen):.2f} after estimated spoilage and supplied costs, "
                 f"pool={'yes' if chosen.pool_available else 'no'})."
             )
         except Exception:
             fallback_used = True
             chosen = best_rule
-            reason = f"Fallback to rule_baseline: selected {chosen.market_name} (INR {net_inr(chosen):.2f})."
+            reason = (
+                f"Fallback to rule_baseline: selected {chosen.market_name} "
+                f"(net realization INR {net_inr(chosen):.2f} after estimated spoilage and supplied costs)."
+            )
     elif req.prefer_model == "ppo_market_policy":
         fallback_used = True
 
