@@ -36,6 +36,7 @@ export const SharedPoolsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [cancellingPoolId, setCancellingPoolId] = useState('');
 
   const loadPools = useCallback(async () => {
     setLoading(true);
@@ -143,20 +144,28 @@ export const SharedPoolsPage: React.FC = () => {
           <button
             type="button"
             className="bf-mobile-btn-secondary"
-            style={{ flex: 1, color: '#A33D35', borderColor: '#E5B4B0' }}
+            disabled={cancellingPoolId === id}
+            style={{ flex: 1, color: '#A33D35', borderColor: '#E5B4B0', opacity: cancellingPoolId === id ? .6 : 1 }}
             onClick={async () => {
               setError('');
               setSuccess('');
-              const res = await ApiClient.post(`/pools/${encodeURIComponent(id)}/cancel`, {});
-              if (!res.success) {
-                setError(res.error?.message || 'Could not cancel pool.');
-                return;
+              setCancellingPoolId(id);
+              try {
+                const res = await ApiClient.post(`/pools/${encodeURIComponent(id)}/cancel`, {});
+                if (!res.success) {
+                  setError(res.error?.message || 'Could not cancel pool.');
+                  return;
+                }
+                setSuccess('Pool cancelled. Joined farmers have been released; any paid bookings are flagged for refund follow-up.');
+                await loadPools();
+              } catch (err: any) {
+                setError(err?.message || 'Could not cancel pool. Please try again.');
+              } finally {
+                setCancellingPoolId('');
               }
-              setSuccess('Pool cancelled and capacity released.');
-              void loadPools();
             }}
           >
-            Cancel pool
+            {cancellingPoolId === id ? 'Cancelling…' : 'Cancel pool'}
           </button>
         )}
       </div>

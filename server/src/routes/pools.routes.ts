@@ -538,22 +538,11 @@ router.post('/:poolId/cancel', asyncHandler(async (req: AuthenticatedRequest, re
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
-  const { data: rpcPool, error: rpcErr } = await db.rpc('cancel_transport_pool_atomic', { p_pool_id: poolId });
+  const { data: rpcPool, error: rpcErr } = await db.rpc('cancel_transport_pool_atomic', { p_pool_id: poolId, p_user_id: userId });
   if (!rpcErr && rpcPool) {
     return ApiResponse.success(res, rpcPool, 'Pool cancelled');
   }
-
-  const { data: pool, error } = await db
-    .from('transport_pools')
-    .update({ status: 'CANCELLED', updated_at: new Date().toISOString() })
-    .eq('pool_id', poolId)
-    .eq('creator_user_id', userId)
-    .select()
-    .maybeSingle();
-
-  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
-  if (!pool) return ApiResponse.error(res, 'Pool not found or not owned by you', 'NOT_FOUND', 404);
-  return ApiResponse.success(res, pool, 'Pool cancelled');
+  return ApiResponse.error(res, rpcErr?.message || 'Pool cancellation failed', 'CANCEL_FAILED', 400);
 }));
 
 /**
@@ -949,22 +938,11 @@ router.post('/:poolId/cancel', asyncHandler(async (req: AuthenticatedRequest, re
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
 
-  const { data: rpcPool, error: rpcErr } = await db.rpc('cancel_transport_pool_atomic', { p_pool_id: poolId });
+  const { data: rpcPool, error: rpcErr } = await db.rpc('cancel_transport_pool_atomic', { p_pool_id: poolId, p_user_id: userId });
   if (!rpcErr && rpcPool) {
     return ApiResponse.success(res, rpcPool, 'Pool cancelled');
   }
-
-  const { data: pool, error } = await db
-    .from('transport_pools')
-    .update({ status: 'CANCELLED', updated_at: new Date().toISOString() })
-    .eq('pool_id', poolId)
-    .eq('creator_user_id', userId)
-    .select()
-    .maybeSingle();
-
-  if (error) return ApiResponse.error(res, error.message, 'DB_ERROR', 500);
-  if (!pool) return ApiResponse.error(res, 'Pool not found or not owned by you', 'NOT_FOUND', 404);
-  return ApiResponse.success(res, pool, 'Pool cancelled');
+  return ApiResponse.error(res, rpcErr?.message || 'Pool cancellation failed', 'CANCEL_FAILED', 400);
 }));
 
 /**
