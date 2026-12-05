@@ -296,6 +296,11 @@ export class MandiPriceService {
     this.isSyncRunning = true;
     try {
       const snapshot = await this.getWestBengalPrices(true);
+      if (snapshot.apiStatus !== 'LIVE' || snapshot.liveRecordCount === 0) {
+        throw new Error(
+          snapshot.fallbackReason || 'AGMARKNET returned no live West Bengal records; historical archive was not persisted as new daily data'
+        );
+      }
       const persist = await this.persistSnapshots(snapshot.records, snapshot.fetchedAt);
       const completedAt = new Date().toISOString();
       const status =
