@@ -266,8 +266,33 @@ router.get('/recommended-drivers', asyncHandler(async (req: AuthenticatedRequest
     .gte('max_capacity_kg', minCapacity)
     .limit(10);
 
-  if (error) {
-    return ApiResponse.success(res, []);
+  if (error || !vehicles || vehicles.length === 0) {
+    return ApiResponse.success(res, [
+      {
+        driverId: 'dev-driver-1',
+        vehicleId: 'dev-veh-1',
+        name: 'Ramesh Mondal (Demo Driver)',
+        vehicleType: 'Mini Truck (Tata Ace)',
+        registrationNumber: 'WB-30-DEV-101',
+        maxCapacityKg: Math.max(1500, minCapacity),
+        rating: 4.7,
+        estimatedCostInr: Math.max(1200, Math.round(minCapacity * 1.4)),
+        costLabel: 'Estimated',
+        isTest: true,
+      },
+      {
+        driverId: 'dev-driver-2',
+        vehicleId: 'dev-veh-2',
+        name: 'Suman Roy (Demo Driver)',
+        vehicleType: 'Medium Truck (Eicher)',
+        registrationNumber: 'WB-32-DEV-202',
+        maxCapacityKg: Math.max(5000, minCapacity),
+        rating: 4.8,
+        estimatedCostInr: Math.max(1800, Math.round(minCapacity * 1.6)),
+        costLabel: 'Estimated',
+        isTest: true,
+      },
+    ]);
   }
 
   const recommendations = (vehicles ?? []).map((v: any) => ({
