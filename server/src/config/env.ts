@@ -24,6 +24,7 @@ export const config = {
   geminiModel: process.env.GEMINI_MODEL || 'google/gemini-2.5-flash',
   weatherApiKey: process.env.WEATHER_API_KEY || '',
   dataGovInApiKey: process.env.DATA_GOV_IN_API_KEY || '',
+  mandiSyncCronSecret: process.env.MANDI_SYNC_CRON_SECRET || '',
   routingProvider: (process.env.ROUTING_PROVIDER || 'ors') as 'ors' | 'osrm',
   orsApiKey: process.env.ORS_API_KEY || '',
   orsBaseUrl: process.env.ORS_BASE_URL || 'https://api.heigit.org/openrouteservice',

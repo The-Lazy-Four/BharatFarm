@@ -1,0 +1,40 @@
+name: Daily AGMARKNET Supabase Sync
+
+on:
+  schedule:
+    # 08:00 IST (02:30 UTC), every day
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-agmarknet-supabase-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate required secrets
+        env:
+          API_BASE_URL: ${{ secrets.BHARATFARM_API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.MANDI_SYNC_CRON_SECRET }}
+        run: |
+          test -n "$API_BASE_URL" || { echo "Missing BHARATFARM_API_BASE_URL repository secret"; exit 1; }
+          test -n "$CRON_SECRET" || { echo "Missing MANDI_SYNC_CRON_SECRET repository secret"; exit 1; }
+
+      - name: Trigger AGMARKNET sync
+        env:
+          API_BASE_URL: ${{ secrets.BHARATFARM_API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.MANDI_SYNC_CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          BASE_URL="${API_BASE_URL%/}"
+          curl --fail-with-body --silent --show-error \
+            --retry 2 --retry-delay 10 --max-time 180 \
+            -X POST "${BASE_URL}/api/smart-mandi/prices/sync/cron" \
+            -H "x-cron-secret: ${CRON_SECRET}" \
+            -H "accept: application/json"
