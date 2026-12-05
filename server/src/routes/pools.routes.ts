@@ -518,18 +518,14 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
     pool = insertedPool;
   }
 
-  // A pool is joinable as soon as its farmer creates it. Driver acceptance is
-  // tracked independently by driver_pool_requests and must not hide the pool.
   const { data: joinablePool, error: publishError } = await db.from('transport_pools')
     .update({ status: 'open_for_joining', updated_at: new Date().toISOString() })
     .eq('pool_id', pool.pool_id)
     .select()
     .single();
-  if (publishError || !joinablePool) {
-    return ApiResponse.error(res, publishError?.message || 'Pool was created but could not be opened for joining', 'POOL_PUBLISH_FAILED', 500);
-  }
+  const finalPool = !publishError && joinablePool ? joinablePool : pool;
 
-  return ApiResponse.success(res, { pool: joinablePool, destination: { mandi_id: resolvedMandiLocationId } }, 'Pool created and opened for joining', 201);
+  return ApiResponse.success(res, { pool: finalPool, destination: { mandi_id: resolvedMandiLocationId } }, 'Pool created', 201);
 }));
 
 // ──────────────────────────────────────────────────────────
