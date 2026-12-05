@@ -172,16 +172,38 @@ def forecast_price_baseline(req: PriceForecastRequest) -> PriceForecastResponse:
             feature_cols = [c for c in df.columns if c != "target"]
             model = HistGradientBoostingRegressor(max_depth=3, max_iter=50, random_state=42)
             model.fit(df[feature_cols].values, df["target"].values)
-            latest_row = df.iloc[-1:][feature_cols].values
-            ml_pred = round(float(model.predict(latest_row)[0]), 2)
+
+            # Recursive multi-step forecasting: each predicted step feeds the next step's lags
+            history = list(arr)
+            ml_pred = float(history[-1])
+            for _ in range(req.horizon_days):
+                step_df = _build_lag_features(np.array(history, dtype=float))
+                # Build feature row for the next unseen step using the tail of history
+                s = pd.Series(history, dtype=float)
+                next_features = {
+                    "lag_1": float(s.iloc[-1]),
+                    "lag_2": float(s.iloc[-2]),
+                    "lag_3": float(s.iloc[-3]),
+                    "lag_7": float(s.iloc[-7]),
+                    "roll_mean_3": float(s.iloc[-3:].mean()),
+                    "roll_mean_7": float(s.iloc[-7:].mean()),
+                    "roll_std_7": float(s.iloc[-7:].std(ddof=0)),
+                }
+                row_vals = np.array([[next_features[c] for c in feature_cols if c in next_features]], dtype=float)
+                ml_pred = float(model.predict(row_vals)[0])
+                history.append(max(0.0, ml_pred))
+
+            ml_pred = round(max(0.0, ml_pred), 2)
+            horizon_scale = float(np.sqrt(req.horizon_days))
+            interval_half_width = 1.645 * (metrics.rmse or std_recent) * horizon_scale
             return PriceForecastResponse(
                 commodity=req.commodity,
                 market=req.market,
                 forecast_date=forecast_dt,
                 horizon=req.horizon_days,
                 predicted_modal_price=ml_pred,
-                lower_prediction_bound=round(max(0.0, ml_pred - 1.645 * (metrics.rmse or std_recent)), 2),
-                upper_prediction_bound=round(ml_pred + 1.645 * (metrics.rmse or std_recent), 2),
+                lower_prediction_bound=round(max(0.0, ml_pred - interval_half_width), 2),
+                upper_prediction_bound=round(ml_pred + interval_half_width, 2),
                 baseline_price=round(ma3, 2),
                 status="ML_VALIDATED",
                 last_observed_price=round(last_obs, 2),

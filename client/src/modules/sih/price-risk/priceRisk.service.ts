@@ -6,6 +6,14 @@ import type {
   FarmerFieldRegistration,
   WhatIfSimulationResult
 } from '@bharatfarm/shared';
+import type {
+  MarketRiskAnalyzeRequest,
+  MarketRiskAnalysisResponse,
+  CropCompareResponse,
+  PriceForecastResponse,
+  DataStatusResponse,
+  RegisteredFarm,
+} from './types/priceRisk.types.js';
 
 // ============================================================
 // STORAGE KEY
@@ -166,8 +174,79 @@ export class PriceRiskService {
   }
 
   // ─────────────────────────────────────────────────────────
-  // CROP RISK ANALYSIS API
+  // CROP RISK ANALYSIS API (Real Python-backed endpoints)
   // ─────────────────────────────────────────────────────────
+
+  static async getFarmsAsync(): Promise<RegisteredFarm[]> {
+    try {
+      const res = await ApiClient.get<{ farms: RegisteredFarm[] }>('/farmer/farms');
+      return res?.data?.farms || [];
+    } catch {
+      return [];
+    }
+  }
+
+  static async analyzeMarketRisk(
+    payload: MarketRiskAnalyzeRequest
+  ): Promise<MarketRiskAnalysisResponse> {
+    const res = await ApiClient.post<MarketRiskAnalysisResponse>('/crop-risk/analyze', payload);
+    if (res.success && res.data) {
+      return res.data;
+    }
+    throw new Error(res.error?.message || 'Crop risk analysis failed');
+  }
+
+  static async compareCrops(
+    candidates: MarketRiskAnalyzeRequest[]
+  ): Promise<CropCompareResponse> {
+    const res = await ApiClient.post<CropCompareResponse>('/crop-risk/compare', { candidates });
+    if (res.success && res.data) {
+      return res.data;
+    }
+    throw new Error(res.error?.message || 'Crop comparison failed');
+  }
+
+  static async runWhatIf(params: {
+    base_request: MarketRiskAnalyzeRequest;
+    yield_multiplier: number;
+    cost_multiplier: number;
+    price_override_inr_per_quintal?: number | null;
+  }): Promise<MarketRiskAnalysisResponse> {
+    const res = await ApiClient.post<MarketRiskAnalysisResponse>('/crop-risk/what-if', params);
+    if (res.success && res.data) {
+      return res.data;
+    }
+    throw new Error(res.error?.message || 'What-if simulation failed');
+  }
+
+  static async getPriceForecast(params: {
+    commodity: string;
+    market: string;
+    historical_modal_prices: number[];
+    horizon_days?: number;
+  }): Promise<PriceForecastResponse> {
+    const res = await ApiClient.post<PriceForecastResponse>('/crop-risk/price-forecast', params);
+    if (res.success && res.data) {
+      return res.data;
+    }
+    throw new Error(res.error?.message || 'Price forecast failed');
+  }
+
+  static async getModelStatus(): Promise<Record<string, any>> {
+    const res = await ApiClient.get<Record<string, any>>('/crop-risk/model-status');
+    if (res.success && res.data) {
+      return res.data;
+    }
+    throw new Error(res.error?.message || 'Failed to fetch model status');
+  }
+
+  static async getDataStatus(): Promise<DataStatusResponse> {
+    const res = await ApiClient.get<DataStatusResponse>('/crop-risk/data-status');
+    if (res.success && res.data) {
+      return res.data;
+    }
+    throw new Error(res.error?.message || 'Failed to fetch data status');
+  }
 
   static async analyzeCropRisk(
     location: { district: string; state: string; latitude?: number; longitude?: number },
