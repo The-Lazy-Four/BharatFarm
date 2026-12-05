@@ -260,6 +260,18 @@ export const MobilePriceRiskPage: React.FC = () => {
               </div>
             )}
 
+            {!loading && error && (
+              <div style={{ background: '#FEF2F2', borderRadius: '16px', border: '1px solid #FECACA', padding: '16px', fontSize: '13px', color: '#B91C1C' }}>
+                {error}
+              </div>
+            )}
+
+            {!loading && !error && !activeResult && (
+              <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '24px', textAlign: 'center', fontSize: '13px', color: '#4A6158' }}>
+                No analysis result yet. Tap <strong>Edit Inputs</strong> and run <strong>Analyze Risk</strong>.
+              </div>
+            )}
+
             {activeResult && (
               <>
                 <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
