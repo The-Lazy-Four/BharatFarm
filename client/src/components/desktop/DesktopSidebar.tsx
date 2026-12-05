@@ -109,11 +109,6 @@ const NAV_GROUPS: NavGroup[] = [
         labels: { en: 'Before You Sow', hi: 'बुवाई से पहले', bn: 'বপনের আগে' },
       },
       {
-        path: '/sih/models',
-        icon: Cpu,
-        labels: { en: 'AI Model Hub', hi: 'एआई मॉडल हब', bn: 'এআই মডেল হাব' },
-      },
-      {
         path: '/sih/climate-risk',
         icon: CloudSun,
         labels: { en: 'Climate Risk', hi: 'जलवायु जोखिम', bn: 'জলবায়ু ঝুঁকি' },

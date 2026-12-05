@@ -6,7 +6,6 @@ import { LoginPage } from './pages/LoginPage.js';
 import { RegisterPage } from './pages/RegisterPage.js';
 import { LandingPage } from './pages/LandingPage.js';
 import { ModuleHomePage } from './pages/ModuleHomePage.js';
-import { ModelIntelligencePage } from './pages/ModelIntelligencePage.js';
 
 // SIH Launcher Dashboard & Feature Workspaces
 import {
@@ -236,15 +235,6 @@ export const AppRouter: React.FC = () => {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/sih/models"
-        element={
-          <ProtectedRoute>
-            <ModelIntelligencePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="/models" element={<Navigate to="/sih/models" replace />} />
       <Route
         path="/sih/farmer-registration"
         element={
