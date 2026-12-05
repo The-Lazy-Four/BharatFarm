@@ -554,10 +554,9 @@ router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Respo
     .select('member_id, pool_id, farmer_user_id, quantity_quintals, membership_status')
     .eq('pool_id', poolId);
 
-  const { data: bookings, error: bookingError } = await db.from('pool_bookings')
+  const { data: bookings } = await db.from('pool_bookings')
     .select('booking_id, pool_id, farmer_user_id, listing_id, quantity_kg, status, created_at')
     .eq('pool_id', poolId).order('created_at', { ascending: true });
-  if (bookingError) return ApiResponse.error(res, bookingError.message, 'DB_ERROR', 500);
 
   const callerId = req.user!.id;
   const isOrganizer = pool.creator_user_id === callerId;
