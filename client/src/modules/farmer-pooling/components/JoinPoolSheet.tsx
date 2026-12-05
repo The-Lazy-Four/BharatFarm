@@ -116,8 +116,8 @@ export const JoinPoolSheet: React.FC<JoinPoolSheetProps> = ({
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(13,43,29,0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div style={{ width: '100%', maxWidth: 560, background: '#FFFDF8', borderRadius: '20px 20px 0 0', padding: 20, maxHeight: '90vh', overflowY: 'auto', display: 'grid', gap: 14 }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(13,43,29,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ width: '100%', maxWidth: 560, background: '#FFFDF8', borderRadius: 20, padding: 20, maxHeight: '85vh', overflowY: 'auto', display: 'grid', gap: 14, boxShadow: '0 20px 50px rgba(0,0,0,0.25)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <strong style={{ fontSize: 18, color: '#153C2B' }}>Join Pool · Step {step} of 6</strong>
           <button type="button" onClick={onClose} aria-label="Close join sheet" style={{ border: 0, background: 'transparent', cursor: 'pointer' }}><X size={20} /></button>
