@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useIsMobile } from '../../../../hooks/useIsMobile.js';
 import { usePriceRisk } from '../hooks/usePriceRisk.js';
+import { PriceRiskService } from '../priceRisk.service.js';
 import { MarketCentricMap } from '../components/MarketCentricMap.js';
 
 const CROP_OPTIONS = [
@@ -62,6 +63,33 @@ export const BeforeYouSowPage: React.FC = () => {
   const [sowingPeriod, setSowingPeriod] = useState('December 2026');
   const [mandiQuery, setMandiQuery] = useState('');
   const [selectedMandi, setSelectedMandi] = useState<string>('');
+  const [selectedMandiId, setSelectedMandiId] = useState<string>('');
+  const [availableMandis, setAvailableMandis] = useState<any[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    PriceRiskService.getMarketMap()
+      .then((data) => {
+        if (active && Array.isArray(data?.markets)) {
+          setAvailableMandis(data.markets);
+        }
+      })
+      .catch(() => {
+        if (active) setAvailableMandis([]);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const matchingMandis = useMemo(() => {
+    const q = mandiQuery.trim().toLowerCase();
+    if (!q) return availableMandis.slice(0, 10);
+    return availableMandis
+      .filter((m) =>
+        String(m.market_name || '').toLowerCase().includes(q) ||
+        String(m.district || '').toLowerCase().includes(q)
+      )
+      .slice(0, 15);
+  }, [availableMandis, mandiQuery]);
 
   const filteredCrops = useMemo(() => {
     const q = cropSearch.trim().toLowerCase();
@@ -261,14 +289,39 @@ export const BeforeYouSowPage: React.FC = () => {
                   <Search size={16} color="#52665B" />
                   <input value={mandiQuery} onChange={(e) => setMandiQuery(e.target.value)} placeholder="Search mandi or district…" style={{ border: 0, outline: 0, flex: 1, fontSize: 14 }} />
                 </div>
-                <div style={{ fontSize: 13, color: '#52665B', marginBottom: 12 }}>
-                  Use the interactive Catchment Map to search and select an official mandi (50 km radius).
+                <div style={{ display: 'grid', gap: 8, maxHeight: 220, overflowY: 'auto', marginBottom: 12 }}>
+                  {matchingMandis.length === 0 ? (
+                    <div style={{ fontSize: 13, color: '#52665B' }}>No matching verified mandis found.</div>
+                  ) : matchingMandis.map((m) => {
+                    const isSel = selectedMandiId === m.mandi_id;
+                    return (
+                      <button
+                        key={m.mandi_id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedMandiId(m.mandi_id);
+                          setSelectedMandi(`${m.market_name} (${m.district})`);
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          padding: '10px 12px',
+                          borderRadius: 12,
+                          border: `1.5px solid ${isSel ? '#17613B' : '#DCE7DC'}`,
+                          background: isSel ? '#E6F2EA' : '#fff',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <strong style={{ color: '#173B2B', fontSize: 14 }}>{m.market_name}</strong>
+                        <div style={{ fontSize: 12, color: '#52665B' }}>{m.district}, {m.state} · Map-ready (verified)</div>
+                      </button>
+                    );
+                  })}
                 </div>
                 <button
                   type="button"
-                  disabled={!mandiQuery.trim()}
-                  onClick={() => { setSelectedMandi(mandiQuery.trim()); void runAnalysis(); }}
-                  style={{ ...primaryBtnStyle, opacity: mandiQuery.trim() ? 1 : 0.6 }}
+                  disabled={!selectedMandiId}
+                  onClick={() => void runAnalysis()}
+                  style={{ ...primaryBtnStyle, opacity: selectedMandiId ? 1 : 0.6 }}
                 >
                   View Map & Analysis <ArrowRight size={17} />
                 </button>
@@ -299,7 +352,13 @@ export const BeforeYouSowPage: React.FC = () => {
           {/* Right / Map Column (Always visible on Desktop, or on Map step on Mobile) */}
           {(!isMobile || step === 'map') && (
             <div style={cardStyle}>
-              <MarketCentricMap />
+              {selectedMandiId ? (
+                <MarketCentricMap externalMandiId={selectedMandiId} />
+              ) : (
+                <div style={{ padding: 28, textAlign: 'center', color: '#52665B', fontSize: 14 }}>
+                  Search and select a mandi to explore its 50 km agricultural catchment.
+                </div>
+              )}
             </div>
           )}
         </div>
