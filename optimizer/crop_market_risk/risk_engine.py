@@ -117,6 +117,8 @@ def analyze_crop_risk(req: CropRiskAnalyzeRequest) -> RiskAnalysisResponse:
         crop=req.crop,
         season=req.season,
         district=req.district,
+        area_acres=req.area_acres,
+        expected_yield_quintals=req.expected_yield_quintals,
         model_status="BASELINE_ONLY",
         risk_status="COMPUTED" if enough_years else "INSUFFICIENT_EVIDENCE",
         profitability=prof,
