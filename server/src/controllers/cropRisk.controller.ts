@@ -7,7 +7,7 @@ import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { getLocalCropSupplyContext } from '../services/cropRiskLocalData.service.js';
 
 const OPTIMIZER_URL = process.env.OPTIMIZER_URL || 'http://127.0.0.1:8001';
-const OPTIMIZER_TIMEOUT_MS = 15000;
+const OPTIMIZER_TIMEOUT_MS = Number(process.env.OPTIMIZER_TIMEOUT_MS || 60000);
 
 function getInternalHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
@@ -79,14 +79,14 @@ function buildPythonAnalyzePayload(body: any) {
   if (rawBreakdown && typeof rawBreakdown === 'object') {
     const scale = body.costs_are_per_acre ? areaAcres : 1;
     costBreakdown = {
-      seed_inr: Number(((rawBreakdown.seed_inr ?? rawBreakdown.seeds ?? 0) * scale).toFixed(2)),
+      seeds_inr: Number(((rawBreakdown.seeds_inr ?? rawBreakdown.seed_inr ?? rawBreakdown.seeds ?? 0) * scale).toFixed(2)),
       fertilizer_inr: Number(((rawBreakdown.fertilizer_inr ?? rawBreakdown.fertilizer ?? 0) * scale).toFixed(2)),
-      pesticide_inr: Number(((rawBreakdown.pesticide_inr ?? rawBreakdown.pesticides ?? 0) * scale).toFixed(2)),
-      labor_inr: Number(((rawBreakdown.labor_inr ?? rawBreakdown.labour ?? 0) * scale).toFixed(2)),
+      pesticides_inr: Number(((rawBreakdown.pesticides_inr ?? rawBreakdown.pesticide_inr ?? rawBreakdown.pesticides ?? 0) * scale).toFixed(2)),
+      labour_inr: Number(((rawBreakdown.labour_inr ?? rawBreakdown.labor_inr ?? rawBreakdown.labour ?? 0) * scale).toFixed(2)),
       irrigation_inr: Number(((rawBreakdown.irrigation_inr ?? rawBreakdown.irrigation ?? 0) * scale).toFixed(2)),
       machinery_inr: Number(((rawBreakdown.machinery_inr ?? rawBreakdown.machinery ?? 0) * scale).toFixed(2)),
       harvesting_inr: Number(((rawBreakdown.harvesting_inr ?? rawBreakdown.harvesting ?? 0) * scale).toFixed(2)),
-      transport_inr: Number(((rawBreakdown.transport_inr ?? rawBreakdown.transportation ?? 0) * scale).toFixed(2)),
+      transportation_inr: Number(((rawBreakdown.transportation_inr ?? rawBreakdown.transport_inr ?? rawBreakdown.transportation ?? 0) * scale).toFixed(2)),
       other_inr: Number(((rawBreakdown.other_inr ?? rawBreakdown.other ?? 0) * scale).toFixed(2)),
     };
   } else {
@@ -111,6 +111,94 @@ function buildPythonAnalyzePayload(body: any) {
     confirmed_nearby_area_acres: body.confirmed_nearby_area_acres ?? null,
     historical_district_area_acres: body.historical_district_area_acres ?? null,
     radius_km: Number(body.radius_km ?? 25),
+  };
+}
+
+
+function toFrontendRiskAnalysis(raw: any) {
+  const provenance = raw?.data_provenance || {};
+  const years = Number(provenance.independent_annual_observations || 0);
+  const dailyRows = Number(provenance.price_daily_rows_used || 0);
+  const weatherText = String(raw?.weather_exposure_status || '');
+  const modelStatus = String(raw?.model_status || 'BASELINE_ONLY');
+  const frontendModelStatus =
+    modelStatus === 'VALIDATED' ? 'VALIDATED' :
+    modelStatus === 'EXPERIMENTAL' ? 'EXPERIMENTAL' :
+    modelStatus === 'BLOCKED_BY_DATA' || modelStatus === 'NOT_TRAINED' ? 'UNAVAILABLE' :
+    'BASELINE_ONLY';
+
+  return {
+    status: raw?.risk_status || 'UNAVAILABLE',
+    crop: raw?.crop || '',
+    variety: null,
+    season: raw?.season || '',
+    district: raw?.district || '',
+    area_acres: Number(raw?.area_acres || 0),
+    expected_yield_quintals: Number(raw?.expected_yield_quintals || 0),
+    profitability: {
+      expected_gross_revenue_inr: raw?.profitability?.expected_gross_revenue_inr ?? null,
+      total_cultivation_cost_inr: Number(raw?.profitability?.total_cultivation_cost_inr || 0),
+      expected_net_return_inr: raw?.profitability?.expected_net_return_inr ?? null,
+      break_even_price_inr_per_quintal: Number(raw?.profitability?.break_even_price_inr_per_quintal || 0),
+    },
+    market_risk: {
+      median_modal_price: raw?.median_price ?? null,
+      p10_downside_price: raw?.downside_p10_price ?? null,
+      p50_median_price: raw?.median_price ?? null,
+      price_volatility_pct: raw?.price_volatility_cv == null ? null : Number(raw.price_volatility_cv) * 100,
+      probability_below_break_even: raw?.probability_below_breakeven ?? null,
+      ci_90_lower: null,
+      ci_90_upper: null,
+      harvest_years_observed: years,
+      empirical_risk_status: raw?.risk_status === 'COMPUTED' ? 'COMPUTED' : 'INSUFFICIENT_EVIDENCE',
+    },
+    supply: {
+      status: provenance.farmer_supply === 'authenticated_supabase_aggregates' ? 'AVAILABLE' : 'UNAVAILABLE',
+      notes: raw?.supply_pressure_note ? [String(raw.supply_pressure_note)] : [],
+    },
+    weather: {
+      status: weatherText.toLowerCase().includes('unavailable') ? 'UNAVAILABLE' : 'AVAILABLE',
+      source: provenance.weather || undefined,
+      notes: weatherText ? [weatherText] : [],
+    },
+    data_quality: {
+      mandi_observations: dailyRows,
+      harvest_years_observed: years,
+      has_apy_data: Boolean(provenance.crop_area && provenance.crop_area !== 'unavailable'),
+      has_weather_data: !weatherText.toLowerCase().includes('unavailable'),
+    },
+    model_metadata: {
+      model_id: 'crop_market_risk_empirical',
+      version: '1.0.0',
+      status: frontendModelStatus,
+      validation_status: raw?.confidence || 'UNAVAILABLE',
+    },
+    limitations: Array.isArray(raw?.limitations) ? raw.limitations : [],
+    analysis_timestamp: new Date().toISOString(),
+  };
+}
+
+function toFrontendCropComparison(raw: any) {
+  const comparisons = Array.isArray(raw?.comparisons) ? raw.comparisons : [];
+  const ranked_crops: any[] = [];
+  const unranked_crops: any[] = [];
+  for (const item of comparisons) {
+    const analysis = toFrontendRiskAnalysis(item.analysis);
+    const row = {
+      crop: analysis.crop,
+      rank: analysis.market_risk.empirical_risk_status === 'COMPUTED' ? item.rank : null,
+      status: analysis.status,
+      profitability: analysis.profitability,
+      market_risk: analysis.market_risk,
+      limitations: [...analysis.limitations, ...(item.tradeoff_note ? [item.tradeoff_note] : [])],
+    };
+    if (row.rank == null) unranked_crops.push(row);
+    else ranked_crops.push(row);
+  }
+  return {
+    ranked_crops,
+    unranked_crops,
+    comparison_notes: raw?.note ? [String(raw.note)] : [],
   };
 }
 
@@ -170,7 +258,7 @@ export class CropRiskController {
       return;
     }
 
-    ApiResponse.success(res, result.data);
+    ApiResponse.success(res, toFrontendRiskAnalysis(result.data));
   };
 
   /**
@@ -204,7 +292,7 @@ export class CropRiskController {
       return;
     }
 
-    ApiResponse.success(res, result.data);
+    ApiResponse.success(res, toFrontendCropComparison(result.data));
   };
 
   /**
@@ -240,7 +328,7 @@ export class CropRiskController {
       return;
     }
 
-    ApiResponse.success(res, result.data);
+    ApiResponse.success(res, toFrontendRiskAnalysis(result.data));
   };
 
   /**
