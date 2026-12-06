@@ -222,6 +222,39 @@ export const BeforeYouSowPage: React.FC = () => {
           </span>
         </header>
 
+        {/* Step-by-step Navigation Tabs */}
+        <nav aria-label="Before You Sow steps" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
+          {([
+            ['home', '1. Overview'],
+            ['crop', '2. Crop & Period'],
+            ['mandi', '3. Select Mandi'],
+            ['map', '4. Map & Catchment'],
+            ['risk', '5. Price & Risk'],
+          ] as [StepId, string][]).map(([id, label]) => {
+            const active = step === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setStep(id)}
+                style={{
+                  whiteSpace: 'nowrap',
+                  padding: '8px 14px',
+                  borderRadius: 999,
+                  border: `1.5px solid ${active ? '#17613B' : '#DCE7DC'}`,
+                  background: active ? '#17613B' : '#FFFFFF',
+                  color: active ? '#FFFFFF' : '#173B2B',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </nav>
+
         {/* Desktop Split Layout vs Mobile Step-by-Step */}
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(380px, 460px) 1fr', gap: 18, alignItems: 'start' }}>
           {/* Left / Mobile Main Column */}
