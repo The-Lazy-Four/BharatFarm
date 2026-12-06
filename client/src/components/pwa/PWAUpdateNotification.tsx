@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { useLanguage } from '../../context/LanguageContext.js';
 
 /**
  * PWAUpdateNotification
@@ -7,6 +8,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
  * Never force-refreshes the page — user must click Update.
  */
 export const PWAUpdateNotification: React.FC = () => {
+    const { t } = useLanguage();
     const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW({
         onRegistered(r: ServiceWorkerRegistration | undefined) {
             console.log('[SW] Service worker registered:', r?.scope);
@@ -52,10 +54,10 @@ export const PWAUpdateNotification: React.FC = () => {
             </span>
             <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
-                    BharatFarm update available
+                    {t('pwa.updateAvailable')}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.7)', marginTop: '0.1rem' }}>
-                    Tap to reload and get the latest version
+                    {t('pwa.updateSubtitle')}
                 </div>
             </div>
             <button
@@ -74,11 +76,11 @@ export const PWAUpdateNotification: React.FC = () => {
                     flexShrink: 0
                 }}
             >
-                Update
+                {t('pwa.updateButton')}
             </button>
             <button
                 onClick={() => setDismissed(true)}
-                aria-label="Dismiss update notification"
+                aria-label={t('pwa.dismissUpdateAria')}
                 style={{
                     background: 'transparent',
                     border: 'none',

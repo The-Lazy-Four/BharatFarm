@@ -6,6 +6,7 @@ import { MobileSihLayout } from '../../../components/mobile/MobileSihLayout.js';
 import { Header } from '../../../components/layout/Header.js';
 import { Sidebar } from '../../../components/layout/Sidebar.js';
 import { InstitutionalFooter } from '../../../components/layout/InstitutionalFooter.js';
+import { useLanguage } from '../../../context/LanguageContext';
 
 interface SihShellProps {
   children: React.ReactNode;
@@ -23,6 +24,7 @@ export const SihLayout: React.FC<SihShellProps> = ({
   hideMobileHeaderTitle,
 }) => {
   const isMobile = useIsMobile();
+  const { t } = useLanguage();
 
   if (isMobile) {
     return <MobileSihLayout title={moduleTitle} hideHeaderTitle={hideMobileHeaderTitle}>{children}</MobileSihLayout>;
@@ -35,7 +37,7 @@ export const SihLayout: React.FC<SihShellProps> = ({
         <Sidebar />
         <div className="bf-shell-main-column">
           <div className="bf-breadcrumb">
-            <Link to="/home">Workspace</Link>
+            <Link to="/home">{t('common.workspace')}</Link>
             <ChevronRight size={14} aria-hidden="true" />
             <span>{moduleTitle}</span>
           </div>

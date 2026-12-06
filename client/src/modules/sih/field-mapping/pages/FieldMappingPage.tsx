@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fieldMappingService, GpsCoordinate, FieldRecord } from '../fieldMapping.service.js';
+import { useLanguage } from '../../../../context/LanguageContext';
 
 const AVAILABLE_CROPS = [
  { id: 'paddy', name: 'Paddy / Rice (धान)', icon: '' },
@@ -16,6 +17,7 @@ const AVAILABLE_CROPS = [
 
 export const FieldMappingPage: React.FC = () => {
  const navigate = useNavigate();
+ const { t } = useLanguage();
 
  // Workflow State: 'select-crop' | 'walk-farm' | 'review' | 'registered' | 'my-fields'
  const [currentStep, setCurrentStep] = useState<'select-crop' | 'walk-farm' | 'review' | 'registered' | 'my-fields'>('select-crop');
@@ -83,7 +85,7 @@ export const FieldMappingPage: React.FC = () => {
  setIsDemoMode(false);
 
  if (!navigator.geolocation) {
- setGpsError('Geolocation is not supported by your browser. Switch to Demo Mapping Mode.');
+ setGpsError(t('fieldMapping.geolocationUnsupported'));
  setGpsState('GPS_ERROR');
  return;
  }
@@ -110,7 +112,7 @@ export const FieldMappingPage: React.FC = () => {
  },
  (err) => {
  console.warn('[GPS] Error watching position:', err);
- setGpsError(`GPS Signal Error: ${err.message}. You can test using Demo Mode.`);
+ setGpsError(t('fieldMapping.gpsSignalError', { message: err.message }));
  setGpsState('GPS_ERROR');
  },
  {
@@ -200,7 +202,7 @@ export const FieldMappingPage: React.FC = () => {
 
  setIsSaving(true);
  const newRecord = await fieldMappingService.saveField({
- field_name: fieldName || 'My Field',
+ field_name: fieldName || t('fieldMapping.defaultFieldName'),
  crop_name: selectedCrop,
  area_sq_meters: calcSqM,
  area_acres: calcAcres,
@@ -429,7 +431,7 @@ export const FieldMappingPage: React.FC = () => {
  {fieldName}
  </h1>
  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#4ADE80' }}>
- Crop: {selectedCrop.split(' ')[0]}
+ {t('fieldMapping.cropPrefix')}: {selectedCrop.split(' ')[0]}
  </span>
  </div>
  </div>
@@ -445,7 +447,7 @@ export const FieldMappingPage: React.FC = () => {
  borderRadius: '20px',
  backdropFilter: 'blur(8px)'
  }}>
- {isDemoMode ? 'DEMO MODE' : 'REAL GPS'}
+ {isDemoMode ? t('fieldMapping.demoMode') : t('fieldMapping.realGps')}
  </div>
  </div>
 
@@ -476,7 +478,7 @@ export const FieldMappingPage: React.FC = () => {
  color: mapLayer === 'satellite' ? '#FFFFFF' : '#94A3B8'
  }}
  >
- Satellite
+ {t('fieldMapping.satellite')}
  </button>
  <button
  onClick={() => handleSwitchLayer('street')}
@@ -491,7 +493,7 @@ export const FieldMappingPage: React.FC = () => {
  color: mapLayer === 'street' ? '#FFFFFF' : '#94A3B8'
  }}
  >
- Map
+ {t('fieldMapping.map')}
  </button>
  </div>
 
@@ -523,7 +525,7 @@ export const FieldMappingPage: React.FC = () => {
  </button>
  )}
 
- {/* Floating Mobile Bottom Sheet (GIS Field Mapping Controls & Stats) */}
+ {/* Floating Mobile Bottom Sheet (GIS {t('fieldMapping.title')} Controls & Stats) */}
  <div style={{
  position: 'absolute',
  bottom: 0,
@@ -565,12 +567,12 @@ export const FieldMappingPage: React.FC = () => {
  boxShadow: gpsState === 'TRACKING' ? '0 0 10px #22C55E' : 'none'
  }} />
  <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#E2E8F0' }}>
- {gpsState === 'TRACKING' ? (isDemoMode ? 'Simulated GPS Tracking' : '● Live GPS Active') : gpsState === 'GPS_REQUESTING' ? 'Acquiring Satellite GPS…' : 'GPS Idle'}
+ {gpsState === 'TRACKING' ? (isDemoMode ? t('fieldMapping.simulatedGpsTracking') : t('fieldMapping.liveGpsActive')) : gpsState === 'GPS_REQUESTING' ? t('fieldMapping.acquiringSatelliteGps') : t('fieldMapping.gpsIdle')}
  </span>
  </div>
 
  <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#94A3B8' }}>
- {currentPosition?.accuracy ? `±${Math.round(currentPosition.accuracy)} m accuracy` : '±5 m accuracy'}
+ {currentPosition?.accuracy ? `±${Math.round(currentPosition.accuracy)} ${t('fieldMapping.mAccuracy')}` : `±5 ${t('fieldMapping.mAccuracy')}`}
  </span>
  </div>
 
@@ -587,21 +589,21 @@ export const FieldMappingPage: React.FC = () => {
  border: '1px solid rgba(255,255,255,0.08)'
  }}>
  <div>
- <div style={{ fontSize: '0.7rem', color: '#94A3B8', fontWeight: 700 }}>GPS Points</div>
+ <div style={{ fontSize: '0.7rem', color: '#94A3B8', fontWeight: 700 }}>{t('fieldMapping.gpsPoints')}</div>
  <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#FFFFFF', marginTop: '0.1rem' }}>
  {coordinates.length}
  </div>
  </div>
 
  <div>
- <div style={{ fontSize: '0.7rem', color: '#94A3B8', fontWeight: 700 }}>Distance</div>
+ <div style={{ fontSize: '0.7rem', color: '#94A3B8', fontWeight: 700 }}>{t('fieldMapping.distance')}</div>
  <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#4ADE80', marginTop: '0.1rem' }}>
  {distanceWalkedMeters} m
  </div>
  </div>
 
  <div>
- <div style={{ fontSize: '0.7rem', color: '#94A3B8', fontWeight: 700 }}>Area (Acres)</div>
+ <div style={{ fontSize: '0.7rem', color: '#94A3B8', fontWeight: 700 }}>{t('fieldMapping.areaAcres')}</div>
  <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#22C55E', marginTop: '0.1rem' }}>
  {areaAcres > 0 ? `${areaAcres}` : '--'}
  </div>
@@ -620,10 +622,10 @@ export const FieldMappingPage: React.FC = () => {
  borderRadius: '12px',
  fontSize: '0.78rem'
  }}>
- <div><span style={{ color: '#94A3B8' }}>Area (Sq Meters):</span> <strong style={{ color: '#FFF' }}>{areaSqMeters} m²</strong></div>
- <div><span style={{ color: '#94A3B8' }}>Area (Hectares):</span> <strong style={{ color: '#FFF' }}>{areaHectares} ha</strong></div>
- <div><span style={{ color: '#94A3B8' }}>Perimeter:</span> <strong style={{ color: '#FFF' }}>{perimeterMeters} m</strong></div>
- <div><span style={{ color: '#94A3B8' }}>Mode:</span> <strong style={{ color: '#4ADE80' }}>{isDemoMode ? 'DEMO' : 'REAL_GPS'}</strong></div>
+ <div><span style={{ color: '#94A3B8' }}>{t('fieldMapping.areaSqMeters')}:</span> <strong style={{ color: '#FFF' }}>{areaSqMeters} m²</strong></div>
+ <div><span style={{ color: '#94A3B8' }}>{t('fieldMapping.areaHectares')}:</span> <strong style={{ color: '#FFF' }}>{areaHectares} ha</strong></div>
+ <div><span style={{ color: '#94A3B8' }}>{t('fieldMapping.perimeter')}:</span> <strong style={{ color: '#FFF' }}>{perimeterMeters} m</strong></div>
+ <div><span style={{ color: '#94A3B8' }}>{t('fieldMapping.mode')}:</span> <strong style={{ color: '#4ADE80' }}>{isDemoMode ? 'DEMO' : 'REAL_GPS'}</strong></div>
  </div>
  )}
 
@@ -665,7 +667,7 @@ export const FieldMappingPage: React.FC = () => {
  }}
  >
  <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>check_circle</span>
- <span>{isSaving ? 'Registering Field…' : 'Register Field & Save ML Data'}</span>
+ <span>{isSaving ? t('fieldMapping.registeringField') : t('fieldMapping.registerFieldSaveMl')}</span>
  </button>
  ) : gpsState === 'TRACKING' ? (
  <button
@@ -688,7 +690,7 @@ export const FieldMappingPage: React.FC = () => {
  }}
  >
  <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>stop_circle</span>
- <span>Stop & Register Field</span>
+ <span>{t('fieldMapping.stopAndRegisterField')}</span>
  </button>
  ) : (
  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
@@ -712,7 +714,7 @@ export const FieldMappingPage: React.FC = () => {
  }}
  >
  <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>play_arrow</span>
- <span>Start Walking with Real GPS</span>
+ <span>{t('fieldMapping.startWalkingRealGps')}</span>
  </button>
 
  <button
@@ -729,7 +731,7 @@ export const FieldMappingPage: React.FC = () => {
  cursor: 'pointer'
  }}
  >
- Simulate Walk (Demo Mode)
+ {t('fieldMapping.simulateWalkDemo')}
  </button>
  </div>
  )}
@@ -783,10 +785,10 @@ export const FieldMappingPage: React.FC = () => {
  </button>
  <div>
  <h1 style={{ fontSize: '1.2rem', fontWeight: 900, color: '#0F172A', margin: 0, lineHeight: 1.2 }}>
- Field Mapping
+ {t('fieldMapping.title')}
  </h1>
  <span style={{ fontSize: '0.78rem', color: '#15803D', fontWeight: 700 }}>
- Walk the Farm · SIH Innovation Module #6
+ {t('fieldMapping.subtitle')}
  </span>
  </div>
  </div>
@@ -804,7 +806,7 @@ export const FieldMappingPage: React.FC = () => {
  cursor: 'pointer'
  }}
  >
- My Fields ({savedFields.length})
+ {t('fieldMapping.myFieldsCount', { count: savedFields.length })}
  </button>
  </header>
 
@@ -836,10 +838,10 @@ export const FieldMappingPage: React.FC = () => {
  </div>
  <div>
  <h2 style={{ fontSize: '1.25rem', fontWeight: 900, margin: 0, color: '#0F172A' }}>
- Register New Field
+ {t('fieldMapping.registerNewField')}
  </h2>
  <p style={{ fontSize: '0.85rem', color: '#64748B', margin: 0 }}>
- Step 1: Choose crop and name your field
+ {t('fieldMapping.step1Subtitle')}
  </p>
  </div>
  </div>
@@ -847,13 +849,13 @@ export const FieldMappingPage: React.FC = () => {
  {/* Field Name Input */}
  <div style={{ marginBottom: '1.25rem' }}>
  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.88rem', color: '#334155', marginBottom: '0.4rem' }}>
- Field Label / Name
+ {t('fieldMapping.fieldLabelName')}
  </label>
  <input
  type="text"
  value={fieldName}
  onChange={(e) => setFieldName(e.target.value)}
- placeholder="e.g. North Paddy Field"
+ placeholder={t('fieldMapping.fieldNamePlaceholder')}
  style={{
  width: '100%',
  padding: '0.75rem 1rem',
@@ -869,7 +871,7 @@ export const FieldMappingPage: React.FC = () => {
  {/* Crop Selector Grid */}
  <div style={{ marginBottom: '1.5rem' }}>
  <label style={{ display: 'block', fontWeight: 700, fontSize: '0.88rem', color: '#334155', marginBottom: '0.6rem' }}>
- Select Crop
+ {t('fieldMapping.selectCrop')}
  </label>
  <div style={{
  display: 'grid',
@@ -921,7 +923,7 @@ export const FieldMappingPage: React.FC = () => {
  gap: '0.5rem'
  }}
  >
- <span>Open Full-Screen Field Map</span>
+ <span>{t('fieldMapping.openFullScreenMap')}</span>
  <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>map</span>
  </button>
  </div>
@@ -953,10 +955,10 @@ export const FieldMappingPage: React.FC = () => {
  </div>
 
  <h2 style={{ fontSize: '1.5rem', fontWeight: 900, color: '#0F172A', margin: '0 0 0.25rem 0' }}>
- Field Successfully Registered!
+ {t('fieldMapping.fieldRegisteredTitle')}
  </h2>
  <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0 0 1.5rem 0' }}>
- Your GPS boundary trace and ML observation data have been stored.
+ {t('fieldMapping.fieldRegisteredDesc')}
  </p>
 
  <div style={{
@@ -971,12 +973,12 @@ export const FieldMappingPage: React.FC = () => {
  gap: '0.65rem',
  fontSize: '0.9rem'
  }}>
- <div><span style={{ color: '#64748B' }}>Field Label:</span> <strong style={{ color: '#0F172A' }}>{registeredRecord.field_name}</strong></div>
- <div><span style={{ color: '#64748B' }}>Crop Type:</span> <strong style={{ color: '#16A34A' }}>{registeredRecord.crop_name}</strong></div>
- <div><span style={{ color: '#64748B' }}>Calculated Area:</span> <strong style={{ color: '#15803D' }}>{registeredRecord.area_acres} acres ({registeredRecord.area_sq_meters} m²)</strong></div>
- <div><span style={{ color: '#64748B' }}>Perimeter:</span> <strong style={{ color: '#0F172A' }}>{registeredRecord.perimeter_meters} meters</strong></div>
- <div><span style={{ color: '#64748B' }}>GPS Coordinates:</span> <strong style={{ color: '#475569' }}>{registeredRecord.latitude.toFixed(5)}, {registeredRecord.longitude.toFixed(5)}</strong></div>
- <div><span style={{ color: '#64748B' }}>Data Pipeline Status:</span> <strong style={{ color: '#16A34A' }}>ML Dataset Ready </strong></div>
+ <div><span style={{ color: '#64748B' }}>{t('fieldMapping.fieldLabel')}:</span> <strong style={{ color: '#0F172A' }}>{registeredRecord.field_name}</strong></div>
+ <div><span style={{ color: '#64748B' }}>{t('fieldMapping.cropType')}:</span> <strong style={{ color: '#16A34A' }}>{registeredRecord.crop_name}</strong></div>
+ <div><span style={{ color: '#64748B' }}>{t('fieldMapping.calculatedArea')}:</span> <strong style={{ color: '#15803D' }}>{registeredRecord.area_acres} acres ({registeredRecord.area_sq_meters} m²)</strong></div>
+ <div><span style={{ color: '#64748B' }}>{t('fieldMapping.perimeter')}:</span> <strong style={{ color: '#0F172A' }}>{registeredRecord.perimeter_meters} meters</strong></div>
+ <div><span style={{ color: '#64748B' }}>{t('fieldMapping.gpsCoordinates')}:</span> <strong style={{ color: '#475569' }}>{registeredRecord.latitude.toFixed(5)}, {registeredRecord.longitude.toFixed(5)}</strong></div>
+ <div><span style={{ color: '#64748B' }}>{t('fieldMapping.dataPipelineStatus')}:</span> <strong style={{ color: '#16A34A' }}>{t('fieldMapping.mlDatasetReady')}</strong></div>
  </div>
 
  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -994,7 +996,7 @@ export const FieldMappingPage: React.FC = () => {
  cursor: 'pointer'
  }}
  >
- View My Registered Fields ({savedFields.length})
+ {t('fieldMapping.viewMyRegisteredFields', { count: savedFields.length })}
  </button>
 
  <button
@@ -1011,7 +1013,7 @@ export const FieldMappingPage: React.FC = () => {
  cursor: 'pointer'
  }}
  >
- + Register Another Field
+ {t('fieldMapping.registerAnotherField')}
  </button>
  </div>
  </div>
@@ -1037,7 +1039,7 @@ export const FieldMappingPage: React.FC = () => {
  cursor: 'pointer'
  }}
  >
- + New Field
+ {t('fieldMapping.newFieldBtn')}
  </button>
  </div>
 
@@ -1051,8 +1053,8 @@ export const FieldMappingPage: React.FC = () => {
  border: '1px solid #E2E8F0'
  }}>
  <span className="material-symbols-outlined" style={{ fontSize: '48px', color: '#CBD5E1', marginBottom: '0.5rem' }}>map</span>
- <p style={{ fontWeight: 700, margin: 0 }}>No fields mapped yet.</p>
- <p style={{ fontSize: '0.82rem', margin: '0.25rem 0 0 0' }}>Tap "+ New Field" to walk your farm boundary.</p>
+ <p style={{ fontWeight: 700, margin: 0 }}>{t('fieldMapping.noFieldsMappedYet')}</p>
+ <p style={{ fontSize: '0.82rem', margin: '0.25rem 0 0 0' }}>{t('fieldMapping.tapNewFieldHint')}</p>
  </div>
  ) : (
  savedFields.map((field) => (
@@ -1089,7 +1091,7 @@ export const FieldMappingPage: React.FC = () => {
  borderRadius: '12px',
  fontWeight: 800
  }}>
- {field.mapping_mode === 'DEMO' ? 'DEMO' : 'SYNCED'}
+ {field.mapping_mode === 'DEMO' ? t('fieldMapping.demoBadge') : t('fieldMapping.syncedBadge')}
  </span>
  </div>
  ))

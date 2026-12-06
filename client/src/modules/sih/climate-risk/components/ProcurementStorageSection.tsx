@@ -1,5 +1,6 @@
 import React from 'react';
 import { ClimateAssessmentResult } from '../types';
+import { useLanguage } from '../../../../context/LanguageContext';
 
 interface Props {
  procurement: ClimateAssessmentResult['procurementAdvisory'];
@@ -7,6 +8,7 @@ interface Props {
 }
 
 export const ProcurementStorageSection: React.FC<Props> = ({ procurement, storage }) => {
+ const { t } = useLanguage();
  return (
  <div style={{
  display: 'grid',
@@ -28,7 +30,7 @@ export const ProcurementStorageSection: React.FC<Props> = ({ procurement, storag
  <div>
  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
  <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#D97706', textTransform: 'uppercase' }}>
- MANDI & DISPATCH LOGISTICS
+ {t('climateRisk.mandiDispatchLogistics')}
  </span>
  <span style={{
  background: procurement.riskLevel === 'HIGH RISK' ? '#fee2e2' : '#fef9c3',
@@ -38,12 +40,12 @@ export const ProcurementStorageSection: React.FC<Props> = ({ procurement, storag
  padding: '0.15rem 0.5rem',
  borderRadius: '999px'
  }}>
- PROCUREMENT: {procurement.riskLevel}
+ {t('climateRisk.procurementPrefix')}: {procurement.riskLevel}
  </span>
  </div>
 
  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
- Procurement & Logistics Advisory
+ {t('climateRisk.procurementAdvisoryTitle')}
  </h3>
 
  <p style={{ fontSize: '0.84rem', color: '#475569', marginTop: '0.5rem', lineHeight: 1.4 }}>
@@ -53,7 +55,7 @@ export const ProcurementStorageSection: React.FC<Props> = ({ procurement, storag
 
  <div style={{ background: '#FFFBEB', padding: '0.75rem 1rem', borderRadius: '10px', border: '1px solid #FDE68A' }}>
  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#B45309', display: 'block', textTransform: 'uppercase' }}>
- RECOMMENDED PROCUREMENT WINDOW
+ {t('climateRisk.recommendedProcurementWindow')}
  </span>
  <strong style={{ fontSize: '0.92rem', color: '#92400E', fontWeight: 800 }}>
  ⏱️ {procurement.recommendedWindow}
@@ -76,7 +78,7 @@ export const ProcurementStorageSection: React.FC<Props> = ({ procurement, storag
  <div>
  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
  <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#7C3AED', textTransform: 'uppercase' }}>
- POST-HARVEST GRAIN PROTECTION
+ {t('climateRisk.postHarvestGrainProtection')}
  </span>
  <span style={{
  background: storage.riskLevel === 'HIGH RISK' ? '#fee2e2' : '#f3e8ff',
@@ -86,12 +88,12 @@ export const ProcurementStorageSection: React.FC<Props> = ({ procurement, storag
  padding: '0.15rem 0.5rem',
  borderRadius: '999px'
  }}>
- STORAGE: {storage.riskLevel}
+ {t('climateRisk.storagePrefix')}: {storage.riskLevel}
  </span>
  </div>
 
  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
- Warehouse & Covered Storage Advisory
+ {t('climateRisk.warehouseStorageAdvisoryTitle')}
  </h3>
 
  <p style={{ fontSize: '0.84rem', color: '#475569', marginTop: '0.5rem', lineHeight: 1.4 }}>
@@ -101,10 +103,10 @@ export const ProcurementStorageSection: React.FC<Props> = ({ procurement, storag
 
  <div style={{ background: '#F3E8FF', padding: '0.75rem 1rem', borderRadius: '10px', border: '1px solid #E9D5FF' }}>
  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#6B21A8', display: 'block', textTransform: 'uppercase' }}>
- SPOILAGE PREVENTION MANDATE
+ {t('climateRisk.spoilagePreventionMandate')}
  </span>
  <strong style={{ fontSize: '0.85rem', color: '#581C87', fontWeight: 800 }}>
- Move harvested grain to covered, elevated storage immediately. Avoid open-field exposure.
+ {t('climateRisk.spoilagePreventionText')}
  </strong>
  </div>
  </div>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../../../../context/LanguageContext';
 import {
  WeatherData,
  FloodRiskAssessment,
@@ -25,6 +26,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  onLocationSelect
 }) => {
  const navigate = useNavigate();
+ const { t } = useLanguage();
  const [showLocationModal, setShowLocationModal] = useState(false);
 
  const cityShort = selectedLocation.split(',')[0].trim();
@@ -93,7 +95,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  fontWeight: 600,
  color: '#64748b'
  }}>
- Action Planner
+ {t('actionPlanner.title')}
  </span>
  </div>
  </div>
@@ -162,14 +164,14 @@ export const MobileFarmerView: React.FC<Props> = ({
  borderRadius: '12px',
  letterSpacing: '0.01em'
  }}>
- Heavy Rain Likely
+ {t('actionPlanner.heavyRainLikely')}
  </span>
  <span style={{
  fontSize: '0.78rem',
  fontWeight: 700,
  color: '#64748b'
  }}>
- Next 3–5 days
+ {t('actionPlanner.next3to5Days')}
  </span>
  </div>
 
@@ -180,7 +182,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  lineHeight: 1.25,
  marginBottom: '0.15rem'
  }}>
- High chance of heavy rainfall
+ {t('actionPlanner.highChanceHeavyRainfall')}
  </div>
 
  <div style={{
@@ -188,7 +190,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  fontWeight: 600,
  color: '#64748b'
  }}>
- Fields may get waterlogged.
+ {t('actionPlanner.fieldsMayGetWaterlogged')}
  </div>
  </div>
 
@@ -206,7 +208,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  </div>
  </div>
 
- {/* ── 3. DO THIS NOW ── */}
+ {/* ── 3. {t('actionPlanner.doThisNow')} ── */}
  <div style={{
  background: '#f0fdf4',
  border: '1.5px solid #dcfce7',
@@ -222,7 +224,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  color: '#15803d',
  letterSpacing: '0.03em'
  }}>
- DO THIS NOW
+ {t('actionPlanner.doThisNow')}
  </div>
 
  <div style={{
@@ -253,8 +255,8 @@ export const MobileFarmerView: React.FC<Props> = ({
  </svg>
  </div>
  <div>
- <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>Clear</div>
- <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>drainage</div>
+ <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>{t('actionPlanner.clearLine1')}</div>
+ <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>{t('actionPlanner.drainageLine2')}</div>
  </div>
  <div style={{ position: 'absolute', right: '0.4rem', bottom: '0.5rem', color: '#16a34a' }}>
  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -285,8 +287,8 @@ export const MobileFarmerView: React.FC<Props> = ({
  </svg>
  </div>
  <div>
- <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>Prepare</div>
- <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>for harvest</div>
+ <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>{t('actionPlanner.prepareLine1')}</div>
+ <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>{t('actionPlanner.forHarvestLine2')}</div>
  </div>
  <div style={{ position: 'absolute', right: '0.4rem', bottom: '0.5rem', color: '#16a34a' }}>
  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -320,8 +322,8 @@ export const MobileFarmerView: React.FC<Props> = ({
  </svg>
  </div>
  <div>
- <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>Buy inputs</div>
- <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>before rain</div>
+ <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>{t('actionPlanner.buyInputsLine1')}</div>
+ <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>{t('actionPlanner.beforeRainLine2')}</div>
  </div>
  <div style={{ position: 'absolute', right: '0.4rem', bottom: '0.5rem', color: '#16a34a' }}>
  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -358,7 +360,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  color: '#ea580c',
  marginBottom: '0.15rem'
  }}>
- Warning
+ {t('actionPlanner.warning')}
  </div>
  <div style={{
  fontSize: '1rem',
@@ -367,14 +369,14 @@ export const MobileFarmerView: React.FC<Props> = ({
  lineHeight: 1.25,
  marginBottom: '0.2rem'
  }}>
- Heavy rain may block roads.
+ {t('actionPlanner.heavyRainMayBlockRoads')}
  </div>
  <div style={{
  fontSize: '0.82rem',
  fontWeight: 600,
  color: '#64748b'
  }}>
- Buy seeds, fertilizer and other inputs early.
+ {t('actionPlanner.buyInputsEarly')}
  </div>
  </div>
 
@@ -392,7 +394,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  </div>
  </div>
 
- {/* ── 5. ESSENTIALS TO BUY ── */}
+ {/* ── 5. {t('actionPlanner.essentialsToBuy')} ── */}
  <div style={{
  background: '#f0f9ff',
  border: '1.5px solid #e0f2fe',
@@ -404,7 +406,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  }}>
  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
  <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0284c7', letterSpacing: '0.03em' }}>
- ESSENTIALS TO BUY
+ {t('actionPlanner.essentialsToBuy')}
  </span>
  <button
  onClick={() => handleMandiNav()}
@@ -420,7 +422,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  gap: '0.2rem'
  }}
  >
- <span>View in Mandi</span>
+ <span>{t('actionPlanner.viewInMandi')}</span>
  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
  <path d="M9 18l6-6-6-6"/>
  </svg>
@@ -442,7 +444,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  <path d="M8 26C8 18 14 10 24 8C24 18 18 26 8 26Z" fill="#22c55e"/>
  <path d="M6 28C10 24 14 20 18 18" stroke="#15803d" strokeWidth="2.5" strokeLinecap="round"/>
  </svg>
- <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>Seeds</span>
+ <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>{t('actionPlanner.seeds')}</span>
  </button>
 
  {/* Fertilizer */}
@@ -460,7 +462,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  <circle cx="16" cy="18" r="4" fill="#ffffff"/>
  <path d="M14 19C14 16 16 14 18 14C18 17 17 19 14 19Z" fill="#15803d"/>
  </svg>
- <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>Fertilizer</span>
+ <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>{t('actionPlanner.fertilizer')}</span>
  </button>
 
  {/* Pesticides */}
@@ -480,7 +482,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  <circle cx="16" cy="20" r="3.5" fill="#ffffff"/>
  <path d="M14.5 21C14.5 18.5 16 17 17.5 17C17.5 19.5 16.5 21 14.5 21Z" fill="#15803d"/>
  </svg>
- <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>Pesticides</span>
+ <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>{t('actionPlanner.pesticides')}</span>
  </button>
 
  {/* Farm Tools */}
@@ -496,7 +498,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
  <path d="M22 6C19 6 17 8 17 11C17 12.5 17.5 13.8 18.4 14.8L8 25.2C7.2 26 7.2 27.2 8 28C8.8 28.8 10 28.8 10.8 28L21.2 17.6C22.2 18.5 23.5 19 25 19C28 19 30 17 30 14L25 14L22 11L22 6Z" fill="#334155"/>
  </svg>
- <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>Farm Tools</span>
+ <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>{t('actionPlanner.farmTools')}</span>
  </button>
  </div>
  </div>
@@ -516,7 +518,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
  <polyline points="9 22 9 12 15 12 15 22"/>
  </svg>
- <span>Home</span>
+ <span>{t('actionPlanner.navHome')}</span>
  </button>
 
  <button onClick={() => navigate('/sih/climate-risk')} style={{ background: 'none', border: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem', color: '#64748b', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}>
@@ -524,7 +526,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  <path d="M12 2a10 10 0 0 1 10 10c0 5.523-4.477 10-10 10S2 17.523 2 12A10 10 0 0 1 12 2z"/>
  <path d="M12 6v12M8 10c2 0 4 2 4 4M16 10c-2 0-4 2-4 4"/>
  </svg>
- <span>Crops</span>
+ <span>{t('actionPlanner.navCrops')}</span>
  </button>
 
  <button onClick={() => navigate('/planner')} style={{ background: 'none', border: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem', color: '#16a34a', fontSize: '0.75rem', fontWeight: 800, cursor: 'pointer' }}>
@@ -533,7 +535,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  <circle cx="20" cy="21" r="1"/>
  <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
  </svg>
- <span>Planner</span>
+ <span>{t('actionPlanner.navPlanner')}</span>
  </button>
 
  <button onClick={() => navigate('/home')} style={{ background: 'none', border: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem', color: '#64748b', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}>
@@ -542,7 +544,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  <line x1="3" y1="6" x2="21" y2="6"/>
  <line x1="3" y1="18" x2="21" y2="18"/>
  </svg>
- <span>More</span>
+ <span>{t('actionPlanner.navMore')}</span>
  </button>
  </div>
 
@@ -558,7 +560,7 @@ export const MobileFarmerView: React.FC<Props> = ({
  gap: '0.85rem', boxShadow: '0 10px 25px rgba(0,0,0,0.15)'
  }}>
  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
- <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>Select Location</h3>
+ <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>{t('actionPlanner.selectLocation')}</h3>
  <button onClick={() => setShowLocationModal(false)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#64748b', cursor: 'pointer' }}></button>
  </div>
  {['Haldia, West Bengal', 'Purba Medinipur, West Bengal', 'Burdwan, West Bengal', 'Hooghly, West Bengal'].map((preset) => (

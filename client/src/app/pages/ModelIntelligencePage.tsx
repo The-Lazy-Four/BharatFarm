@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppLayout } from '../../components/layout/AppLayout.js';
+import { useLanguage } from '../../context/LanguageContext.js';
 
 interface ModelEntry {
   id: string;
@@ -36,6 +37,7 @@ const cardStyle: React.CSSProperties = {
 };
 
 export const ModelIntelligencePage: React.FC = () => {
+  const { t } = useLanguage();
   const [data, setData] = useState<RegistryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +51,7 @@ export const ModelIntelligencePage: React.FC = () => {
       const json = (await res.json()) as RegistryResponse;
       setData(json);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load model registry');
+      setError(err?.message || t('modelIntel.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -74,10 +76,10 @@ export const ModelIntelligencePage: React.FC = () => {
         >
           <div>
             <h1 style={{ fontSize: '24px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-              AI Model Intelligence Center
+              {t('modelIntel.title')}
             </h1>
             <p style={{ fontSize: '14px', color: '#475569', margin: '4px 0 0' }}>
-              Live registry, artifact verification, and evaluation metrics for Crop Market Risk and Logistics RL models.
+              {t('modelIntel.subtitle')}
             </p>
           </div>
           <button
@@ -95,7 +97,7 @@ export const ModelIntelligencePage: React.FC = () => {
               opacity: loading ? 0.6 : 1,
             }}
           >
-            {loading ? 'Refreshing...' : 'Refresh Registry'}
+            {loading ? t('modelIntel.refreshing') : t('modelIntel.refreshBtn')}
           </button>
         </div>
 
@@ -111,7 +113,7 @@ export const ModelIntelligencePage: React.FC = () => {
               marginBottom: '16px',
             }}
           >
-            Unable to load model registry: {error}
+            {t('modelIntel.unableToLoad')} {error}
           </div>
         )}
 
@@ -135,7 +137,7 @@ export const ModelIntelligencePage: React.FC = () => {
             >
               <div style={cardStyle}>
                 <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>
-                  Registered Models
+                  {t('modelIntel.registeredModels')}
                 </div>
                 <div style={{ fontSize: '24px', fontWeight: 700, color: '#0f172a', marginTop: '4px' }}>
                   {data.total_models}
@@ -143,7 +145,7 @@ export const ModelIntelligencePage: React.FC = () => {
               </div>
               <div style={cardStyle}>
                 <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>
-                  Available Artifacts
+                  {t('modelIntel.availableArtifacts')}
                 </div>
                 <div style={{ fontSize: '24px', fontWeight: 700, color: '#047857', marginTop: '4px' }}>
                   {data.available_models}
@@ -151,7 +153,7 @@ export const ModelIntelligencePage: React.FC = () => {
               </div>
               <div style={cardStyle}>
                 <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>
-                  Model Families
+                  {t('modelIntel.modelFamilies')}
                 </div>
                 <div style={{ fontSize: '24px', fontWeight: 700, color: '#0f172a', marginTop: '4px' }}>
                   {data.families.length}
@@ -159,7 +161,7 @@ export const ModelIntelligencePage: React.FC = () => {
               </div>
               <div style={cardStyle}>
                 <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>
-                  Python Optimizer
+                  {t('modelIntel.pythonOptimizer')}
                 </div>
                 <div
                   style={{
@@ -169,7 +171,7 @@ export const ModelIntelligencePage: React.FC = () => {
                     marginTop: '6px',
                   }}
                 >
-                  {data.optimizer_health.ok ? 'ONLINE' : data.optimizer_health.status || 'OFFLINE'}
+                  {data.optimizer_health.ok ? t('modelIntel.statusOnline') : data.optimizer_health.status || t('modelIntel.statusOffline')}
                 </div>
               </div>
             </div>
@@ -197,7 +199,7 @@ export const ModelIntelligencePage: React.FC = () => {
                           marginBottom: '6px',
                         }}
                       >
-                        {m.family === 'crop_market_risk' ? 'Crop Market Risk' : 'Logistics RL'}
+                        {m.family === 'crop_market_risk' ? t('modelIntel.familyCropMarketRisk') : t('modelIntel.familyLogisticsRl')}
                       </span>
                       <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
                         {m.model_name}
@@ -215,7 +217,7 @@ export const ModelIntelligencePage: React.FC = () => {
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {m.artifact_exists ? m.status : 'ARTIFACT MISSING'}
+                      {m.artifact_exists ? m.status : t('modelIntel.artifactMissing')}
                     </span>
                   </div>
 
@@ -231,13 +233,13 @@ export const ModelIntelligencePage: React.FC = () => {
                     }}
                   >
                     <div>
-                      <strong style={{ color: '#1e293b' }}>Version:</strong> {m.model_version}
+                      <strong style={{ color: '#1e293b' }}>{t('modelIntel.versionLabel')}</strong> {m.model_version}
                     </div>
                     <div>
-                      <strong style={{ color: '#1e293b' }}>Mode:</strong> {m.model_mode || 'STANDARD'}
+                      <strong style={{ color: '#1e293b' }}>{t('modelIntel.modeLabel')}</strong> {m.model_mode || t('modelIntel.modeStandard')}
                     </div>
                     <div>
-                      <strong style={{ color: '#1e293b' }}>Dataset:</strong> {m.dataset_type || 'N/A'}
+                      <strong style={{ color: '#1e293b' }}>{t('modelIntel.datasetLabel')}</strong> {m.dataset_type || t('modelIntel.na')}
                     </div>
                     {m.artifact_sha256 && (
                       <div title={m.artifact_sha256} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -248,7 +250,7 @@ export const ModelIntelligencePage: React.FC = () => {
 
                   {m.evaluation_metrics && (
                     <div style={{ padding: '10px', borderRadius: '8px', background: '#f8fafc', fontSize: '12px' }}>
-                      <div style={{ fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Evaluation Metrics</div>
+                      <div style={{ fontWeight: 600, color: '#334155', marginBottom: '4px' }}>{t('modelIntel.evalMetrics')}</div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', color: '#475569' }}>
                         {Object.entries(m.evaluation_metrics).map(([k, v]) => (
                           <div key={k}>
@@ -264,7 +266,7 @@ export const ModelIntelligencePage: React.FC = () => {
                       to={m.family === 'crop_market_risk' ? '/sih/price-risk' : '/sih/smart-mandi'}
                       style={{ fontSize: '13px', fontWeight: 600, color: '#047857', textDecoration: 'none' }}
                     >
-                      Open Workspace →
+                      {t('modelIntel.openWorkspace')} →
                     </Link>
                   </div>
                 </div>

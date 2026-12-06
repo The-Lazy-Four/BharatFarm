@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Calculator, AlertTriangle, CheckCircle2, Info, Award, TrendingUp } from 'lucide-react';
 import { SmartMandiService } from '../smartMandi.service.js';
 import { DataTable, ColumnDef } from '../../../../components/ui/DataTable.js';
+import { useLanguage } from '../../../../context/LanguageContext';
 
 interface MarketRow {
   market: string;
@@ -27,6 +28,7 @@ interface MarketRow {
 }
 
 export const NetProfitComparisonPanel: React.FC = () => {
+  const { t } = useLanguage();
   const [commodity, setCommodity] = useState('Potato');
   const [variety, setVariety] = useState('');
   const [grade, setGrade] = useState('');
@@ -42,7 +44,7 @@ export const NetProfitComparisonPanel: React.FC = () => {
     setError(null);
     const qty = Number(quantityValue);
     if (!commodity.trim() || !Number.isFinite(qty) || qty <= 0) {
-      setError('Please enter a valid commodity and positive quantity.');
+      setError(t('smartMandi.invalidCommodityQty'));
       return;
     }
 
@@ -69,7 +71,7 @@ export const NetProfitComparisonPanel: React.FC = () => {
       });
       setResult(data);
     } catch (err: any) {
-      setError(err?.message || 'Unable to calculate net profit comparison.');
+      setError(err?.message || t('smartMandi.netProfitCalcError'));
     } finally {
       setLoading(false);
     }
@@ -78,7 +80,7 @@ export const NetProfitComparisonPanel: React.FC = () => {
   const columns: ColumnDef<MarketRow>[] = [
     {
       key: 'market',
-      header: 'Mandi',
+      header: t('smartMandi.mandi'),
       render: (r) => (
         <div>
           <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{r.market}</div>
@@ -88,7 +90,7 @@ export const NetProfitComparisonPanel: React.FC = () => {
     },
     {
       key: 'price',
-      header: 'Modal Price',
+      header: t('smartMandi.modalPrice'),
       align: 'right',
       render: (r) => (
         <div className="tabular-nums">
@@ -102,7 +104,7 @@ export const NetProfitComparisonPanel: React.FC = () => {
     },
     {
       key: 'gross',
-      header: 'Gross Revenue',
+      header: t('smartMandi.grossRevenue'),
       align: 'right',
       render: (r) => (
         <span className="tabular-nums">₹{r.grossRevenueInr.toFixed(2)}</span>
@@ -110,19 +112,19 @@ export const NetProfitComparisonPanel: React.FC = () => {
     },
     {
       key: 'transport',
-      header: 'Transport',
+      header: t('smartMandi.transport'),
       align: 'right',
       render: (r) => (
         <span className="tabular-nums" style={{ color: r.costBreakdown.transportShareInr !== null ? 'var(--text-primary)' : '#B45309' }}>
           {r.costBreakdown.transportShareInr !== null
             ? `₹${r.costBreakdown.transportShareInr.toFixed(2)}`
-            : 'UNAVAILABLE'}
+            : t('smartMandi.unavailable')}
         </span>
       ),
     },
     {
       key: 'netReturn',
-      header: 'Est. Net Return',
+      header: t('smartMandi.estNetReturn'),
       align: 'right',
       render: (r) => (
         <div className="tabular-nums">
@@ -141,7 +143,7 @@ export const NetProfitComparisonPanel: React.FC = () => {
 
   return (
     <section
-      aria-label="Net Profit Comparison"
+      aria-label={t('smartMandi.netProfitComparison')}
       style={{
         background: 'var(--surface-1)',
         border: '1px solid var(--surface-1-border)',
@@ -154,11 +156,11 @@ export const NetProfitComparisonPanel: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Calculator size={20} style={{ color: 'var(--emerald-primary)' }} />
           <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-            Net Profit Mandi Comparison
+            {t('smartMandi.netProfitMandiComparison')}
           </h2>
         </div>
         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-          Ranked by Net Realization (INR)
+          {t('smartMandi.rankedByNetRealization')}
         </span>
       </div>
 
@@ -173,19 +175,19 @@ export const NetProfitComparisonPanel: React.FC = () => {
       >
         <div>
           <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.25rem' }}>
-            Commodity *
+            {t('smartMandi.commodityRequired')}
           </label>
           <input
             type="text"
             value={commodity}
             onChange={(e) => setCommodity(e.target.value)}
-            placeholder="e.g. Potato"
+            placeholder={t('smartMandi.commodityPlaceholder')}
             style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--surface-1-border)', minHeight: '40px' }}
           />
         </div>
         <div>
           <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.25rem' }}>
-            Quantity *
+            {t('smartMandi.quantityRequired')}
           </label>
           <div style={{ display: 'flex', gap: '0.35rem' }}>
             <input
@@ -208,38 +210,38 @@ export const NetProfitComparisonPanel: React.FC = () => {
         </div>
         <div>
           <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.25rem' }}>
-            Variety (optional)
+            {t('smartMandi.varietyOptional')}
           </label>
           <input
             type="text"
             value={variety}
             onChange={(e) => setVariety(e.target.value)}
-            placeholder="e.g. Jyoti"
+            placeholder={t('smartMandi.varietyPlaceholder')}
             style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--surface-1-border)', minHeight: '40px' }}
           />
         </div>
         <div>
           <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.25rem' }}>
-            Grade (optional)
+            {t('smartMandi.gradeOptional')}
           </label>
           <input
             type="text"
             value={grade}
             onChange={(e) => setGrade(e.target.value)}
-            placeholder="e.g. FAQ"
+            placeholder={t('smartMandi.gradePlaceholder')}
             style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--surface-1-border)', minHeight: '40px' }}
           />
         </div>
         <div>
           <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.25rem' }}>
-            Transport Quote (INR, optional)
+            {t('smartMandi.transportQuoteOptional')}
           </label>
           <input
             type="number"
             min="0"
             value={transportEstimate}
             onChange={(e) => setTransportEstimate(e.target.value)}
-            placeholder="Leave blank if unavailable"
+            placeholder={t('smartMandi.transportQuotePlaceholder')}
             style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--surface-1-border)', minHeight: '40px' }}
           />
         </div>
@@ -259,7 +261,7 @@ export const NetProfitComparisonPanel: React.FC = () => {
               minHeight: '40px',
             }}
           >
-            {loading ? 'Calculating...' : 'Compare Net Return'}
+            {loading ? t('smartMandi.calculating') : t('smartMandi.compareNetReturn')}
           </button>
         </div>
       </form>
@@ -303,7 +305,7 @@ export const NetProfitComparisonPanel: React.FC = () => {
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--emerald-dark)' }}>
                   <Award size={15} />
-                  <span>RECOMMENDED MANDI ({rec.completenessStatus})</span>
+                  <span>{t('smartMandi.recommendedMandi')} ({rec.completenessStatus})</span>
                 </div>
                 <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
                   {rec.market}, {rec.district}
@@ -313,7 +315,7 @@ export const NetProfitComparisonPanel: React.FC = () => {
                 </div>
               </div>
               <div style={{ textAlign: 'right' }} className="tabular-nums">
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Estimated Net Return</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('smartMandi.estimatedNetReturn')}</div>
                 <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--emerald-primary)', display: 'flex', alignItems: 'center', gap: '0.25rem', justifyContent: 'flex-end' }}>
                   <TrendingUp size={18} />
                   <span>₹{rec.netReturnInr.toFixed(2)}</span>
@@ -353,7 +355,7 @@ export const NetProfitComparisonPanel: React.FC = () => {
             data={result.individualResults || []}
             columns={columns}
             keyExtractor={(r) => `${r.market}-${r.district}`}
-            emptyMessage="No eligible markets found with fresh, live pricing for this crop."
+            emptyMessage={t('smartMandi.noEligibleMarkets')}
           />
         </div>
       )}

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { usePWAInstall } from '../../hooks/usePWAInstall.js';
+import { useLanguage } from '../../context/LanguageContext.js';
 
 interface InstallCTAProps {
  /** Visual variant - 'banner' for floating banner, 'button' for inline button */
@@ -16,6 +17,7 @@ interface InstallCTAProps {
  * - If running in standalone mode → displays " BharatFarm Installed".
  */
 export const InstallCTA: React.FC<InstallCTAProps> = ({ variant = 'button', style }) => {
+ const { t } = useLanguage();
  const { hasNativePrompt, isInstalled, isIOS, promptInstall } = usePWAInstall();
  const [guideModalOpen, setGuideModalOpen] = useState(false);
  const [installing, setInstalling] = useState(false);
@@ -59,7 +61,7 @@ export const InstallCTA: React.FC<InstallCTAProps> = ({ variant = 'button', styl
  <span className="material-symbols-outlined" style={{ fontSize: '20px', color: '#16a34a' }}>
  check_circle
  </span>
- BharatFarm Installed
+ {t('pwa.installedBadge')}
  </div>
  );
  }
@@ -103,34 +105,34 @@ export const InstallCTA: React.FC<InstallCTAProps> = ({ variant = 'button', styl
  />
  <div>
  <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#ffffff' }}>
- Install BharatFarm App
+ {t('pwa.installModalTitle')}
  </h3>
  <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.85rem', color: 'rgba(255,255,255,0.7)' }}>
- Smart Agriculture Platform
+ {t('pwa.installModalSubtitle')}
  </p>
  </div>
  </div>
 
  <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: '16px', padding: '1.25rem', marginBottom: '1.5rem' }}>
  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#4ade80', marginBottom: '0.85rem' }}>
- {isIOS ? ' iOS Safari Instructions:' : ' How to install on your browser:'}
+ {isIOS ? t('pwa.iosInstructionsTitle') : t('pwa.browserInstructionsTitle')}
  </div>
 
  {isIOS ? (
  <ol style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.9rem', lineHeight: 1.6, color: '#e2e8f0' }}>
- <li style={{ marginBottom: '0.5rem' }}>Tap the <strong>Share button (⬆)</strong> in Safari toolbar.</li>
- <li style={{ marginBottom: '0.5rem' }}>Scroll down and select <strong>"Add to Home Screen"</strong>.</li>
- <li>Tap <strong>"Add"</strong> in top right corner.</li>
+ <li style={{ marginBottom: '0.5rem' }}>{t('pwa.iosStep1')}</li>
+ <li style={{ marginBottom: '0.5rem' }}>{t('pwa.iosStep2')}</li>
+ <li>{t('pwa.iosStep3')}</li>
  </ol>
  ) : (
  <ol style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.9rem', lineHeight: 1.6, color: '#e2e8f0' }}>
  <li style={{ marginBottom: '0.5rem' }}>
- Open browser menu <strong>(⋮)</strong> in top right corner.
+ {t('pwa.browserStep1')}
  </li>
  <li style={{ marginBottom: '0.5rem' }}>
- Tap <strong>"Install and create shortcut"</strong> or <strong>"Add to Home Screen"</strong> <em>(do not tap the ⬇ download arrow icon at top)</em>.
+ {t('pwa.browserStep2')}
  </li>
- <li>BharatFarm will install as a native app on your home screen.</li>
+ <li>{t('pwa.browserStep3')}</li>
  </ol>
  )}
  </div>
@@ -149,7 +151,7 @@ export const InstallCTA: React.FC<InstallCTAProps> = ({ variant = 'button', styl
  cursor: 'pointer'
  }}
  >
- Got it!
+ {t('pwa.gotIt')}
  </button>
  </div>
  </div>
@@ -179,9 +181,9 @@ export const InstallCTA: React.FC<InstallCTAProps> = ({ variant = 'button', styl
  >
  <img src="/icons/icon-96.png" alt="" style={{ width: '44px', height: '44px', borderRadius: '12px', flexShrink: 0 }} />
  <div style={{ flex: 1 }}>
- <div style={{ color: '#fff', fontWeight: 700, fontSize: '0.95rem' }}>Install BharatFarm</div>
+ <div style={{ color: '#fff', fontWeight: 700, fontSize: '0.95rem' }}>{t('pwa.installBannerTitle')}</div>
  <div style={{ color: 'rgba(255,255,255,0.65)', fontSize: '0.8rem' }}>
- {isIOS ? 'Tap Share → Add to Home Screen' : 'Get the app on your phone'}
+ {isIOS ? t('pwa.iosBannerSubtitle') : t('pwa.browserBannerSubtitle')}
  </div>
  </div>
  <button
@@ -202,7 +204,7 @@ export const InstallCTA: React.FC<InstallCTAProps> = ({ variant = 'button', styl
  opacity: installing ? 0.7 : 1
  }}
  >
- {installing ? 'Installing…' : 'Install App '}
+ {installing ? t('pwa.installing') : t('pwa.installApp')}
  </button>
  </div>
  {guideModalOpen && <InstallGuideModal />}
@@ -240,7 +242,7 @@ export const InstallCTA: React.FC<InstallCTAProps> = ({ variant = 'button', styl
  <span className="material-symbols-outlined" style={{ fontSize: '22px' }}>
  {isIOS ? 'ios_share' : 'smartphone'}
  </span>
- <span>{installing ? 'Installing…' : isIOS ? 'Add to Home Screen' : 'Install BharatFarm '}</span>
+ <span>{installing ? t('pwa.installing') : isIOS ? t('pwa.addToHomeScreen') : t('pwa.installBannerTitle')}</span>
  </button>
  {guideModalOpen && <InstallGuideModal />}
  </>

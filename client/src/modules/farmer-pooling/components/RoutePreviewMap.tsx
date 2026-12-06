@@ -3,6 +3,7 @@ import { Loader2, LocateFixed, X } from 'lucide-react';
 import { addSatelliteLayer, loadLeaflet } from './TransportRouteMap.js';
 import { getShortestRoute } from '../routePreview.service.js';
 import type { RoutePoint, RoutePreviewResult } from '../routePreview.service.js';
+import { useLanguage } from '../../../context/LanguageContext';
 
 interface RoutePreviewMapProps {
   pickup: RoutePoint | null;
@@ -35,6 +36,7 @@ export const RoutePreviewMap: React.FC<RoutePreviewMapProps> = ({
   onRetryPickup,
   onClose,
 }) => {
+  const { t } = useLanguage();
   const mapElement = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<any>(null);
   const boundsRef = useRef<any>(null);
@@ -68,7 +70,7 @@ export const RoutePreviewMap: React.FC<RoutePreviewMapProps> = ({
     setRouteLoading(true);
     void getShortestRoute(pickup, destination)
       .then((result) => { if (active) setRoute(result); })
-      .catch((routeRequestError: any) => { if (active) setRouteError(routeRequestError?.message || 'A real road route could not be loaded. Try again.'); })
+      .catch((routeRequestError: any) => { if (active) setRouteError(routeRequestError?.message || t('pooling.routePreview.routeError')); })
       .finally(() => { if (active) setRouteLoading(false); });
     return () => { active = false; };
   }, [pickup, destination, routeRetry]);
@@ -127,7 +129,7 @@ export const RoutePreviewMap: React.FC<RoutePreviewMapProps> = ({
       map.fitBounds(bounds, { padding: [28, 28], maxZoom: 13 });
       setMapReady(true);
       window.setTimeout(() => map.invalidateSize(), 60);
-    }).catch(() => { if (active) setMapError('The satellite map could not load. Check your connection and try again.'); });
+    }).catch(() => { if (active) setMapError(t('pooling.routePreview.mapError')); });
 
     return () => {
       active = false;
@@ -148,26 +150,26 @@ export const RoutePreviewMap: React.FC<RoutePreviewMapProps> = ({
 
   const loading = pickupLoading || destinationLoading || routeLoading;
   const loadingMessage = pickupLoading
-    ? 'Waiting for a precise device location (up to 35 seconds)…'
+    ? t('pooling.routePreview.waitingGps')
     : destinationLoading
-      ? 'Finding mandi coordinates…'
-      : 'Finding the shortest road route…';
+      ? t('pooling.routePreview.findingMandi')
+      : t('pooling.routePreview.findingRoute');
 
-  return <div role="dialog" aria-modal="true" aria-label="Route preview map" style={{ position: 'fixed', inset: 0, zIndex: 10000, background: '#F7F6F0', display: 'flex', flexDirection: 'column' }}>
+  return <div role="dialog" aria-modal="true" aria-label={t('pooling.routePreview.dialogLabel')} style={{ position: 'fixed', inset: 0, zIndex: 10000, background: '#F7F6F0', display: 'flex', flexDirection: 'column' }}>
     <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 16px', background: '#FFFFFF', borderBottom: '1px solid #DCE3D9' }}>
       <div style={{ minWidth: 0 }}>
-        <strong style={{ display: 'block', color: '#153C2B', fontSize: 16 }}>Route to {destinationLabel}</strong>
-        <span style={{ color: '#59685F', fontSize: 12 }}>Satellite route preview</span>
+        <strong style={{ display: 'block', color: '#153C2B', fontSize: 16 }}>{t('pooling.routePreview.routeTo')} {destinationLabel}</strong>
+        <span style={{ color: '#59685F', fontSize: 12 }}>{t('pooling.routePreview.subtitle')}</span>
       </div>
-      <button type="button" aria-label="Close route preview" onClick={onClose} style={{ width: 42, height: 42, flex: 'none', border: '1px solid #DCE3D9', borderRadius: 10, background: '#fff', color: '#153C2B', display: 'grid', placeItems: 'center' }}><X size={20} /></button>
+      <button type="button" aria-label={t('pooling.routePreview.closeLabel')} onClick={onClose} style={{ width: 42, height: 42, flex: 'none', border: '1px solid #DCE3D9', borderRadius: 10, background: '#fff', color: '#153C2B', display: 'grid', placeItems: 'center' }}><X size={20} /></button>
     </header>
 
     <div style={{ position: 'relative', flex: 1, minHeight: 240, background: '#DDE7DF' }}>
-      <div ref={mapElement} aria-label="Satellite map with pickup, destination, and road route" style={{ position: 'absolute', inset: 0 }} />
+      <div ref={mapElement} aria-label={t('pooling.routePreview.mapAriaLabel')} style={{ position: 'absolute', inset: 0 }} />
       {loading && <div aria-busy="true" style={{ position: 'absolute', inset: 0, zIndex: 500, display: 'grid', placeContent: 'center', gap: 10, justifyItems: 'center', background: 'rgba(247,246,240,.86)', color: '#153C2B', fontWeight: 700 }}><style>{'@keyframes bf-route-spin { to { transform: rotate(360deg); } }'}</style><Loader2 size={28} style={{ animation: 'bf-route-spin 1s linear infinite' }} />{loadingMessage}</div>}
-      {!loading && !destination && <div role="alert" style={{ position: 'absolute', inset: 16, zIndex: 500, display: 'grid', placeContent: 'center', textAlign: 'center', padding: 20, borderRadius: 14, background: 'rgba(255,255,255,.95)', color: '#A33D35' }}>{destinationError || 'Location of this mandi is not available.'}</div>}
-      {!loading && destination && !pickup && <div role="alert" style={{ position: 'absolute', inset: 16, zIndex: 500, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 12, textAlign: 'center', padding: 24, borderRadius: 14, background: 'rgba(255,255,255,.97)', color: '#59685F', lineHeight: 1.55 }}><strong style={{ color: '#153C2B', fontSize: 18 }}>Precise pickup location is unavailable</strong><span>{pickupError || 'The browser did not provide a precise device location. No default pickup is used.'}</span><button type="button" className="bf-mobile-btn-primary" onClick={onRetryPickup} style={{ minHeight: 44 }}>Retry GPS location</button></div>}
-      {!loading && pickup && destination && routeError && <div role="alert" style={{ position: 'absolute', inset: 16, zIndex: 500, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 10, textAlign: 'center', padding: 20, borderRadius: 14, background: 'rgba(255,255,255,.95)', color: '#A33D35' }}>{routeError}<button type="button" className="bf-mobile-btn-secondary" onClick={() => setRouteRetry((value) => value + 1)}>Retry route</button></div>}
+      {!loading && !destination && <div role="alert" style={{ position: 'absolute', inset: 16, zIndex: 500, display: 'grid', placeContent: 'center', textAlign: 'center', padding: 20, borderRadius: 14, background: 'rgba(255,255,255,.95)', color: '#A33D35' }}>{destinationError || t('pooling.routePreview.mandiUnavailable')}</div>}
+      {!loading && destination && !pickup && <div role="alert" style={{ position: 'absolute', inset: 16, zIndex: 500, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 12, textAlign: 'center', padding: 24, borderRadius: 14, background: 'rgba(255,255,255,.97)', color: '#59685F', lineHeight: 1.55 }}><strong style={{ color: '#153C2B', fontSize: 18 }}>{t('pooling.routePreview.pickupUnavailableTitle')}</strong><span>{pickupError || t('pooling.routePreview.pickupUnavailableDesc')}</span><button type="button" className="bf-mobile-btn-primary" onClick={onRetryPickup} style={{ minHeight: 44 }}>{t('pooling.routePreview.retryGps')}</button></div>}
+      {!loading && pickup && destination && routeError && <div role="alert" style={{ position: 'absolute', inset: 16, zIndex: 500, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 10, textAlign: 'center', padding: 20, borderRadius: 14, background: 'rgba(255,255,255,.95)', color: '#A33D35' }}>{routeError}<button type="button" className="bf-mobile-btn-secondary" onClick={() => setRouteRetry((value) => value + 1)}>{t('pooling.routePreview.retryRoute')}</button></div>}
       {mapError && <div role="alert" style={{ position: 'absolute', left: 12, right: 12, top: 12, zIndex: 600, padding: 10, borderRadius: 10, background: '#FFFFFF', color: '#A33D35', boxShadow: '0 2px 10px rgba(0,0,0,.15)' }}>{mapError}</div>}
     </div>
 
@@ -175,14 +177,14 @@ export const RoutePreviewMap: React.FC<RoutePreviewMapProps> = ({
       {route && pickup && destination && <>
         {route.message && <div role="status" style={{ padding: '7px 10px', borderRadius: 8, background: '#FFF4D8', color: '#7A4C12', fontSize: 13 }}>{route.message}</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-          <div style={{ padding: 9, borderRadius: 9, background: '#F2F7F3' }}><small style={{ color: '#59685F' }}>DISTANCE</small><strong style={{ display: 'block', color: '#153C2B' }}>{route.distanceKm.toLocaleString()} km{route.routeType === 'road' ? ' by road' : ''}</strong></div>
-          <div style={{ padding: 9, borderRadius: 9, background: '#F2F7F3' }}><small style={{ color: '#59685F' }}>ESTIMATED TIME</small><strong style={{ display: 'block', color: '#153C2B' }}>{formatDuration(route.durationSeconds)}</strong></div>
+          <div style={{ padding: 9, borderRadius: 9, background: '#F2F7F3' }}><small style={{ color: '#59685F' }}>{t('pooling.routePreview.distanceLabel')}</small><strong style={{ display: 'block', color: '#153C2B' }}>{route.distanceKm.toLocaleString()} km{route.routeType === 'road' ? ` ${t('pooling.routePreview.byRoad')}` : ''}</strong></div>
+          <div style={{ padding: 9, borderRadius: 9, background: '#F2F7F3' }}><small style={{ color: '#59685F' }}>{t('pooling.routePreview.estTimeLabel')}</small><strong style={{ display: 'block', color: '#153C2B' }}>{route.durationSeconds === null ? t('pooling.routePreview.timeUnavailable') : formatDuration(route.durationSeconds)}</strong></div>
         </div>
-        <div style={{ color: '#59685F', fontSize: 12, lineHeight: 1.45 }}>Pickup: {pickup.source === 'default' ? pickup.label : `Device GPS${route.pickupPlaceName ? `, near ${route.pickupPlaceName}` : ''}`} ({pickup.latitude.toFixed(5)}, {pickup.longitude.toFixed(5)}){pickup.accuracyMeters ? ` · reported accuracy ±${Math.round(pickup.accuracyMeters)} m` : ''}<br />Destination: {destination.label}</div>
+        <div style={{ color: '#59685F', fontSize: 12, lineHeight: 1.45 }}>{t('pooling.routePreview.pickupLabel')} {pickup.source === 'default' ? pickup.label : `${t('pooling.routePreview.deviceGps')}${route.pickupPlaceName ? `, ${t('pooling.routePreview.near')} ${route.pickupPlaceName}` : ''}`} ({pickup.latitude.toFixed(5)}, {pickup.longitude.toFixed(5)}){pickup.accuracyMeters ? ` · ${t('pooling.routePreview.accuracy')} ±${Math.round(pickup.accuracyMeters)} m` : ''}<br />{t('pooling.routePreview.destinationLabel')} {destination.label}</div>
       </>}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="bf-mobile-btn-secondary" disabled={!pickup || !mapReady || loading} onClick={() => mapInstance.current?.fitBounds(boundsRef.current, { padding: [28, 28], maxZoom: 13 })} style={{ flex: 1, minHeight: 44 }}><LocateFixed size={17} /> Recenter</button>
-        <button type="button" className="bf-mobile-btn-primary" onClick={onClose} style={{ flex: 1, minHeight: 44 }}>Close</button>
+        <button type="button" className="bf-mobile-btn-secondary" disabled={!pickup || !mapReady || loading} onClick={() => mapInstance.current?.fitBounds(boundsRef.current, { padding: [28, 28], maxZoom: 13 })} style={{ flex: 1, minHeight: 44 }}><LocateFixed size={17} /> {t('pooling.routePreview.recenter')}</button>
+        <button type="button" className="bf-mobile-btn-primary" onClick={onClose} style={{ flex: 1, minHeight: 44 }}>{t('pooling.routePreview.close')}</button>
       </div>
     </section>
   </div>;

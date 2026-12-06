@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SihLayout } from '../../shared/SihLayout';
+import { useLanguage } from '../../../../context/LanguageContext';
 
 export const ActionPlannerPage: React.FC = () => {
  const navigate = useNavigate();
+ const { t } = useLanguage();
  const [selectedLocation, setSelectedLocation] = useState('Haldia, West Bengal');
  const [showLocationModal, setShowLocationModal] = useState(false);
 
@@ -18,7 +20,7 @@ export const ActionPlannerPage: React.FC = () => {
  };
 
  return (
- <SihLayout activeModuleId="climate-risk" moduleTitle="Action Planner" moduleIcon="checklist">
+ <SihLayout activeModuleId="climate-risk" moduleTitle={t('actionPlanner.title')} moduleIcon="checklist">
  <div style={{
  minHeight: '100vh',
  background: '#f8fafc',
@@ -76,7 +78,7 @@ export const ActionPlannerPage: React.FC = () => {
  fontWeight: 600,
  color: '#64748b'
  }}>
- Action Planner
+ {t('actionPlanner.title')}
  </span>
  </div>
  </div>
@@ -150,7 +152,7 @@ export const ActionPlannerPage: React.FC = () => {
  borderRadius: '12px',
  letterSpacing: '0.01em'
  }}>
- Heavy Rain Likely
+ {t('actionPlanner.heavyRainLikely')}
  </span>
 
  <span style={{
@@ -158,7 +160,7 @@ export const ActionPlannerPage: React.FC = () => {
  fontWeight: 700,
  color: '#64748b'
  }}>
- Next 3–5 days
+ {t('actionPlanner.next3to5Days')}
  </span>
  </div>
 
@@ -169,7 +171,7 @@ export const ActionPlannerPage: React.FC = () => {
  lineHeight: 1.25,
  marginBottom: '0.15rem'
  }}>
- High chance of heavy rainfall
+ {t('actionPlanner.highChanceHeavyRainfall')}
  </div>
 
  <div style={{
@@ -177,7 +179,7 @@ export const ActionPlannerPage: React.FC = () => {
  fontWeight: 600,
  color: '#64748b'
  }}>
- Fields may get waterlogged.
+ {t('actionPlanner.fieldsMayGetWaterlogged')}
  </div>
  </div>
 
@@ -196,7 +198,7 @@ export const ActionPlannerPage: React.FC = () => {
  </div>
  </div>
 
- {/* ── 3. DO THIS NOW ── */}
+ {/* ── 3. {t('actionPlanner.doThisNow')} ── */}
  <div style={{
  background: '#f0fdf4',
  border: '1.5px solid #dcfce7',
@@ -212,7 +214,7 @@ export const ActionPlannerPage: React.FC = () => {
  color: '#15803d',
  letterSpacing: '0.03em'
  }}>
- DO THIS NOW
+ {t('actionPlanner.doThisNow')}
  </div>
 
  {/* 3 Horizontal Action Cards */}
@@ -246,10 +248,10 @@ export const ActionPlannerPage: React.FC = () => {
  </div>
  <div>
  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>
- Clear
+ {t('actionPlanner.clearLine1')}
  </div>
  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>
- drainage
+ {t('actionPlanner.drainageLine2')}
  </div>
  </div>
  <div style={{ position: 'absolute', right: '0.4rem', bottom: '0.5rem', color: '#16a34a' }}>
@@ -283,10 +285,10 @@ export const ActionPlannerPage: React.FC = () => {
  </div>
  <div>
  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>
- Prepare
+ {t('actionPlanner.prepareLine1')}
  </div>
  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>
- for harvest
+ {t('actionPlanner.forHarvestLine2')}
  </div>
  </div>
  <div style={{ position: 'absolute', right: '0.4rem', bottom: '0.5rem', color: '#16a34a' }}>
@@ -323,10 +325,10 @@ export const ActionPlannerPage: React.FC = () => {
  </div>
  <div>
  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>
- Buy inputs
+ {t('actionPlanner.buyInputsLine1')}
  </div>
  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>
- before rain
+ {t('actionPlanner.beforeRainLine2')}
  </div>
  </div>
  <div style={{ position: 'absolute', right: '0.4rem', bottom: '0.5rem', color: '#16a34a' }}>
@@ -349,7 +351,7 @@ export const ActionPlannerPage: React.FC = () => {
  boxShadow: '0 2px 8px rgba(217, 119, 6, 0.04)'
  }}>
  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
- {/* Orange Warning Triangle */}
+ {/* Orange {t('actionPlanner.warning')} Triangle */}
  <div style={{ flexShrink: 0, marginTop: '0.15rem' }}>
  <svg width="36" height="34" viewBox="0 0 36 32" fill="none">
  <path d="M18 2L34 30H2L18 2Z" fill="#f97316"/>
@@ -358,7 +360,7 @@ export const ActionPlannerPage: React.FC = () => {
  </svg>
  </div>
 
- {/* Warning Text */}
+ {/* {t('actionPlanner.warning')} Text */}
  <div style={{ flex: 1, paddingRight: '1.2rem' }}>
  <div style={{
  fontSize: '0.95rem',
@@ -366,7 +368,7 @@ export const ActionPlannerPage: React.FC = () => {
  color: '#ea580c',
  marginBottom: '0.15rem'
  }}>
- Warning
+ {t('actionPlanner.warning')}
  </div>
 
  <div style={{
@@ -376,7 +378,7 @@ export const ActionPlannerPage: React.FC = () => {
  lineHeight: 1.25,
  marginBottom: '0.2rem'
  }}>
- Heavy rain may block roads.
+ {t('actionPlanner.heavyRainMayBlockRoads')}
  </div>
 
  <div style={{
@@ -384,7 +386,7 @@ export const ActionPlannerPage: React.FC = () => {
  fontWeight: 600,
  color: '#64748b'
  }}>
- Buy seeds, fertilizer and other inputs early.
+ {t('actionPlanner.buyInputsEarly')}
  </div>
  </div>
 
@@ -403,7 +405,7 @@ export const ActionPlannerPage: React.FC = () => {
  </div>
  </div>
 
- {/* ── 5. ESSENTIALS TO BUY ── */}
+ {/* ── 5. {t('actionPlanner.essentialsToBuy')} ── */}
  <div style={{
  background: '#f0f9ff',
  border: '1.5px solid #e0f2fe',
@@ -424,7 +426,7 @@ export const ActionPlannerPage: React.FC = () => {
  color: '#0284c7',
  letterSpacing: '0.03em'
  }}>
- ESSENTIALS TO BUY
+ {t('actionPlanner.essentialsToBuy')}
  </span>
 
  <button
@@ -441,7 +443,7 @@ export const ActionPlannerPage: React.FC = () => {
  gap: '0.2rem'
  }}
  >
- <span>View in Mandi</span>
+ <span>{t('actionPlanner.viewInMandi')}</span>
  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
  <path d="M9 18l6-6-6-6"/>
  </svg>
@@ -454,7 +456,7 @@ export const ActionPlannerPage: React.FC = () => {
  gridTemplateColumns: 'repeat(4, 1fr)',
  gap: '0.45rem'
  }}>
- {/* Card 1: Seeds */}
+ {/* Card 1: {t('actionPlanner.seeds')} */}
  <button
  onClick={() => handleMandiNav('seeds')}
  style={{
@@ -479,11 +481,11 @@ export const ActionPlannerPage: React.FC = () => {
  </svg>
  </div>
  <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
- Seeds
+ {t('actionPlanner.seeds')}
  </span>
  </button>
 
- {/* Card 2: Fertilizer */}
+ {/* Card 2: {t('actionPlanner.fertilizer')} */}
  <button
  onClick={() => handleMandiNav('fertilizer')}
  style={{
@@ -511,11 +513,11 @@ export const ActionPlannerPage: React.FC = () => {
  </svg>
  </div>
  <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
- Fertilizer
+ {t('actionPlanner.fertilizer')}
  </span>
  </button>
 
- {/* Card 3: Pesticides */}
+ {/* Card 3: {t('actionPlanner.pesticides')} */}
  <button
  onClick={() => handleMandiNav('pesticides')}
  style={{
@@ -545,11 +547,11 @@ export const ActionPlannerPage: React.FC = () => {
  </svg>
  </div>
  <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
- Pesticides
+ {t('actionPlanner.pesticides')}
  </span>
  </button>
 
- {/* Card 4: Farm Tools */}
+ {/* Card 4: {t('actionPlanner.farmTools')} */}
  <button
  onClick={() => handleMandiNav('tools')}
  style={{
@@ -574,7 +576,7 @@ export const ActionPlannerPage: React.FC = () => {
  </svg>
  </div>
  <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
- Farm Tools
+ {t('actionPlanner.farmTools')}
  </span>
  </button>
  </div>
@@ -619,7 +621,7 @@ export const ActionPlannerPage: React.FC = () => {
  <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
  <polyline points="9 22 9 12 15 12 15 22"/>
  </svg>
- <span>Home</span>
+ <span>{t('actionPlanner.navHome')}</span>
  </button>
 
  {/* Crops */}
@@ -644,7 +646,7 @@ export const ActionPlannerPage: React.FC = () => {
  <path d="M8 10c2 0 4 2 4 4"/>
  <path d="M16 10c-2 0-4 2-4 4"/>
  </svg>
- <span>Crops</span>
+ <span>{t('actionPlanner.navCrops')}</span>
  </button>
 
  {/* Planner (Active - Highlighted Green) */}
@@ -668,7 +670,7 @@ export const ActionPlannerPage: React.FC = () => {
  <circle cx="20" cy="21" r="1"/>
  <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
  </svg>
- <span>Planner</span>
+ <span>{t('actionPlanner.navPlanner')}</span>
  </button>
 
  {/* More */}
@@ -692,7 +694,7 @@ export const ActionPlannerPage: React.FC = () => {
  <line x1="3" y1="6" x2="21" y2="6"/>
  <line x1="3" y1="18" x2="21" y2="18"/>
  </svg>
- <span>More</span>
+ <span>{t('actionPlanner.navMore')}</span>
  </button>
  </div>
 
@@ -720,7 +722,7 @@ export const ActionPlannerPage: React.FC = () => {
  boxShadow: '0 10px 25px rgba(0,0,0,0.15)'
  }}>
  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
- <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>Select Location</h3>
+ <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>{t('actionPlanner.selectLocation')}</h3>
  <button
  onClick={() => setShowLocationModal(false)}
  style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#64748b', cursor: 'pointer' }}

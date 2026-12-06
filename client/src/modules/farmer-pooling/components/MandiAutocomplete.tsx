@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Loader2, MapPin, Search, X } from 'lucide-react';
 import { SmartMandiService } from '../../sih/smart-mandi/smartMandi.service.js';
+import { useLanguage } from '../../../context/LanguageContext';
 
 export interface MandiOption {
   id: string;
@@ -25,6 +26,7 @@ export const MandiAutocomplete: React.FC<MandiAutocompleteProps> = ({
   selectedMandi,
   onSelect,
 }) => {
+  const { t } = useLanguage();
   const [mandis, setMandis] = useState<MandiOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -78,7 +80,7 @@ export const MandiAutocomplete: React.FC<MandiAutocompleteProps> = ({
       })
       .catch((err: any) => {
         if (!active) return;
-        setLoadError(err?.message || 'Could not load official mandi list.');
+        setLoadError(err?.message || t('pooling.mandiAutocomplete.loadError'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -140,7 +142,7 @@ export const MandiAutocomplete: React.FC<MandiAutocompleteProps> = ({
   return (
     <div ref={containerRef} style={{ position: 'relative' }}>
       <label style={{ fontWeight: 700, fontSize: 14, color: '#153C2B', display: 'block' }}>
-        Destination mandi
+        {t('pooling.mandiAutocomplete.label')}
         <div
           style={{
             display: 'flex',
@@ -167,13 +169,13 @@ export const MandiAutocomplete: React.FC<MandiAutocompleteProps> = ({
             role="combobox"
             aria-expanded={open}
             aria-autocomplete="list"
-            aria-label="Destination mandi"
+            aria-label={t('pooling.mandiAutocomplete.label')}
             autoComplete="off"
             value={query}
             disabled={loading && mandis.length === 0}
             onFocus={() => setOpen(true)}
             onChange={(e) => handleInputChange(e.target.value)}
-            placeholder={loading ? 'Loading official mandis…' : 'Search mandi (e.g. Birbhum, Medinipur)'}
+            placeholder={loading ? t('pooling.mandiAutocomplete.loadingPlaceholder') : t('pooling.mandiAutocomplete.searchPlaceholder')}
             style={{
               border: 0,
               outline: 0,
@@ -187,7 +189,7 @@ export const MandiAutocomplete: React.FC<MandiAutocompleteProps> = ({
           {(query || selectedMandi) && (
             <button
               type="button"
-              aria-label="Clear destination mandi"
+              aria-label={t('pooling.mandiAutocomplete.clearLabel')}
               onClick={handleClear}
               style={{
                 border: 0,
@@ -222,7 +224,7 @@ export const MandiAutocomplete: React.FC<MandiAutocompleteProps> = ({
         >
           <Check size={15} color="#246B48" />
           <span>
-            Selected: <strong>{selectedMandi.market}</strong>
+            {t('pooling.mandiAutocomplete.selected')} <strong>{selectedMandi.market}</strong>
             {selectedMandi.district ? ` (${selectedMandi.district}${selectedMandi.state ? `, ${selectedMandi.state}` : ''})` : ''}
           </span>
         </div>
@@ -236,14 +238,14 @@ export const MandiAutocomplete: React.FC<MandiAutocompleteProps> = ({
 
       {showInvalidError && (
         <div role="alert" style={{ marginTop: 6, color: '#A33D35', fontSize: 13 }}>
-          Please select an official mandi from the dropdown suggestions.
+          {t('pooling.mandiAutocomplete.invalidError')}
         </div>
       )}
 
       {open && !loading && (
         <ul
           role="listbox"
-          aria-label="Mandi suggestions"
+          aria-label={t('pooling.mandiAutocomplete.suggestionsLabel')}
           style={{
             position: 'absolute',
             left: 0,
@@ -263,7 +265,7 @@ export const MandiAutocomplete: React.FC<MandiAutocompleteProps> = ({
         >
           {suggestions.length === 0 ? (
             <li style={{ padding: '12px 10px', color: '#59685F', fontSize: 14, textAlign: 'center' }}>
-              No matching mandi found
+              {t('pooling.mandiAutocomplete.noMatch')}
             </li>
           ) : (
             suggestions.map((m) => {

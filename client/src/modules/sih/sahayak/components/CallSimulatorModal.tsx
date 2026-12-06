@@ -11,6 +11,7 @@ import {
  SAHAYAK_KNOWLEDGE_MODULES,
  matchSahayakDemoIntent
 } from "../utils/sahayakDemoKnowledge";
+import { useLanguage } from "../../../../context/LanguageContext";
 
 /* CSS injected via style tag */
 const CSS = `
@@ -179,6 +180,7 @@ const SCENARIOS = [
 ];
 
 export const CallSimulatorModal: React.FC<CallSimulatorModalProps> = ({ isOpen, onClose }) => {
+ const { t } = useLanguage();
  const [callState, setCallState] = useState<"IDLE" | "DIALING" | "CONNECTED" | "ENDED">("IDLE");
  const [callDuration, setCallDuration] = useState(0);
  const [sessionId, setSessionId] = useState("");
@@ -580,13 +582,13 @@ export const CallSimulatorModal: React.FC<CallSimulatorModalProps> = ({ isOpen, 
  {/* NAVIGATION TABS */}
  <div style={{ display: "flex", justifyContent: "center", gap: ".2rem", padding: ".2rem 1rem", borderBottom: "1px solid rgba(51,65,85,.5)", flexShrink: 0 }}>
  <button className={`view-tab ${activeView === "call" ? "active" : ""}`} onClick={() => setActiveView("call")}>
- Keypad & Prompt
+ {t('sahayak.call.keypadAndPrompt')}
  </button>
  <button className={`view-tab ${activeView === "quick" ? "active" : ""}`} onClick={() => setActiveView("quick")}>
- SIH Scenarios
+ {t('sahayak.call.sihScenarios')}
  </button>
  <button className={`view-tab ${activeView === "transcript" ? "active" : ""}`} onClick={() => setActiveView("transcript")}>
- Transcript ({transcript.length})
+ {t('sahayak.call.transcriptCount', { count: transcript.length })}
  </button>
  </div>
 
@@ -598,23 +600,23 @@ export const CallSimulatorModal: React.FC<CallSimulatorModalProps> = ({ isOpen, 
  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: ".3rem" }}>
  <span style={{ fontSize: ".68rem", color: "#34D399", fontWeight: 800, display: "flex", alignItems: "center", gap: "4px" }}>
  <span className="material-symbols-outlined" style={{ fontSize: "12px" }}>smart_toy</span>
- SAHAYAK ASSISTANT
+ {t('sahayak.call.sahayakAssistant')}
  </span>
  {aiSpeaking && (
  <button
  onClick={stopAiSpeech}
  style={{ background: "rgba(239,68,68,.2)", border: "1px solid #EF4444", color: "#FCA5A5", fontSize: ".62rem", padding: "1px 6px", borderRadius: "10px", cursor: "pointer", fontWeight: 700 }}
  >
- Mute Audio
+ {t('sahayak.call.muteAudio')}
  </button>
  )}
  </div>
  <div style={{ fontSize: ".82rem", color: "#F1F5F9", lineHeight: 1.4, whiteSpace: "pre-wrap" }}>
- {displayPrompt || "Dialing BharatFarm Sahayak..."}
+ {displayPrompt || t('sahayak.call.dialing')}
  </div>
  {detectedIntent && (
  <div style={{ marginTop: ".45rem", display: "inline-block", background: "rgba(16,185,129,.15)", border: "1px solid rgba(16,185,129,.3)", borderRadius: "8px", padding: "2px 7px", fontSize: ".62rem", color: "#34D399", fontWeight: 700 }}>
- Active Module: {detectedIntent}
+ {t('sahayak.call.activeModule')}: {detectedIntent}
  </div>
  )}
  </div>
@@ -660,7 +662,7 @@ export const CallSimulatorModal: React.FC<CallSimulatorModalProps> = ({ isOpen, 
  {activeView === "quick" && (
  <div style={{ display: "flex", flexDirection: "column", gap: ".5rem" }}>
  <div style={{ fontSize: ".75rem", color: "#94A3B8" }}>
- Tap any pre-tested SIH scenario query to speak immediately:
+ {t('sahayak.call.tapScenarioPrompt')}
  </div>
  <div style={{ display: "flex", flexDirection: "column", gap: ".4rem" }}>
  {SCENARIOS.map((sc, i) => (
@@ -695,13 +697,13 @@ export const CallSimulatorModal: React.FC<CallSimulatorModalProps> = ({ isOpen, 
  {transcript.map((item, idx) => (
  <div key={idx} className={`tx-bubble ${item.speaker}`}>
  <div style={{ fontSize: ".65rem", color: item.speaker === "ai" ? "#34D399" : "#6EE7B7", fontWeight: 800, marginBottom: "2px", display: "flex", justifyContent: "space-between" }}>
- <span>{item.speaker === "ai" ? " SAHAYAK AI" : "‍ FARMER"}</span>
+ <span>{item.speaker === "ai" ? t('sahayak.call.sahayakAi') : t('sahayak.call.farmer')}</span>
  <span>{item.time}</span>
  </div>
  <div>{item.text}</div>
  {item.detectedIntent && (
  <div style={{ fontSize: ".62rem", color: "#FDE68A", marginTop: "4px" }}>
- Detected: {item.detectedIntent}
+ {t('sahayak.call.detected')}: {item.detectedIntent}
  </div>
  )}
  </div>
@@ -709,7 +711,7 @@ export const CallSimulatorModal: React.FC<CallSimulatorModalProps> = ({ isOpen, 
  {interimText && (
  <div className="tx-bubble interim">
  <div style={{ fontSize: ".65rem", color: "#F59E0B", fontWeight: 800, marginBottom: "2px" }}>
- ️ Listening...
+ {t('sahayak.call.listeningShort')}
  </div>
  <div>"{interimText}"</div>
  </div>
@@ -727,7 +729,7 @@ export const CallSimulatorModal: React.FC<CallSimulatorModalProps> = ({ isOpen, 
  mic
  </span>
  <span style={{ fontSize: ".72rem", color: "#FCA5A5", fontWeight: 700 }}>
- {interimText ? `"${interimText}"` : "Listening to your voice..."}
+ {interimText ? `"${interimText}"` : t('sahayak.call.listeningToVoice')}
  </span>
  </div>
  <button
@@ -737,7 +739,7 @@ export const CallSimulatorModal: React.FC<CallSimulatorModalProps> = ({ isOpen, 
  }}
  style={{ background: "#EF4444", color: "#FFF", border: "none", borderRadius: "10px", padding: "2px 8px", fontSize: ".65rem", fontWeight: 800, cursor: "pointer" }}
  >
- Stop
+ {t('sahayak.call.stop')}
  </button>
  </div>
  )}
@@ -754,7 +756,7 @@ export const CallSimulatorModal: React.FC<CallSimulatorModalProps> = ({ isOpen, 
  <input
  ref={inputRef}
  type="text"
- placeholder={language === "hi" ? "Boliye ya type kijiye..." : language === "bn" ? "বলুন বা টাইপ করুন..." : "Speak or type your question..."}
+ placeholder={t('sahayak.call.inputPlaceholder')}
  value={customQuery}
  onChange={e => setCustomQuery(e.target.value)}
  onKeyDown={e => {
@@ -811,7 +813,7 @@ export const CallSimulatorModal: React.FC<CallSimulatorModalProps> = ({ isOpen, 
  {isListening ? "hearing" : "mic"}
  </span>
  <span style={{ fontSize: ".5rem", fontWeight: 800, marginTop: "1px" }}>
- {isListening ? "LISTENING" : "SPEAK"}
+ {isListening ? t('sahayak.call.listeningBtn') : t('sahayak.call.speakBtn')}
  </span>
  </button>
 

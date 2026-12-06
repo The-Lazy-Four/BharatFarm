@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useLanguage } from '../../../../context/LanguageContext';
 
 const waStyles = `
  @keyframes waFadeIn {
@@ -173,6 +174,7 @@ interface WhatsAppSimulatorModalProps {
 }
 
 export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ isOpen, onClose }) => {
+ const { t } = useLanguage();
  const [messages, setMessages] = useState<WhatsAppMessageItem[]>([]);
  const [inputVal, setInputVal] = useState('');
  const [isTyping, setIsTyping] = useState(false);
@@ -833,7 +835,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  }}>
  <span style={{ fontSize: '0.62rem', color: '#64748B', fontWeight: 900, letterSpacing: '0.04em', flexShrink: 0 }}>SCENARIOS:</span>
  <button className="wa-scenario-chip hero" onClick={() => runScenario('field-advice')} title="Hero Demo: HI → Hindi → Demo Farmer → My Field Advice">
- ⭐ Field Advice
+ ⭐ {t('sahayak.wa.fieldAdvice')}
  </button>
  <button className="wa-scenario-chip" onClick={() => runScenario('mandi')} title="Mandi price demo">
  Mandi
@@ -860,7 +862,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  overflowX: 'auto',
  whiteSpace: 'nowrap'
  }}>
- <span style={{ fontSize: '0.64rem', color: '#475569', fontWeight: 800, flexShrink: 0 }}>QUICK:</span>
+ <span style={{ fontSize: '0.64rem', color: '#475569', fontWeight: 800, flexShrink: 0 }}>{t('sahayak.wa.quick')}</span>
 
  {/* === ACCOUNT_LINK_PHONE: show demo farmer buttons === */}
  {sessionState === 'ACCOUNT_LINK_PHONE' && (
@@ -949,7 +951,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  flexShrink: 0
  }}
  >
- ⭐ Field Advice
+ ⭐ {t('sahayak.wa.fieldAdvice')}
  </button>
  <button
  onClick={() => handleUserAction('SRV_CROP_HEALTH', ' Crop Health')}
@@ -958,7 +960,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  borderRadius: '12px', padding: '0.25rem 0.55rem', fontSize: '0.72rem',
  fontWeight: 600, cursor: 'pointer', flexShrink: 0
  }}
- > Crop Health</button>
+ > {t('sahayak.wa.cropHealth')}</button>
  <button
  onClick={() => handleUserAction('SRV_CLIMATE_RISK', '️ Weather')}
  style={{
@@ -966,7 +968,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  borderRadius: '12px', padding: '0.25rem 0.55rem', fontSize: '0.72rem',
  fontWeight: 600, cursor: 'pointer', flexShrink: 0
  }}
- >️ Weather</button>
+ >️ {t('sahayak.wa.weather')}</button>
  <button
  onClick={() => handleUserAction('SRV_SMART_MANDI', ' Smart Mandi')}
  style={{
@@ -974,7 +976,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  borderRadius: '12px', padding: '0.25rem 0.55rem', fontSize: '0.72rem',
  fontWeight: 600, cursor: 'pointer', flexShrink: 0
  }}
- > Mandi</button>
+ > {t('sahayak.wa.mandi')}</button>
  <button
  onClick={() => handleVoiceDemo('kal baarish hogi kya?')}
  style={{
@@ -982,7 +984,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  borderRadius: '12px', padding: '0.25rem 0.55rem', fontSize: '0.72rem',
  fontWeight: 600, cursor: 'pointer', flexShrink: 0
  }}
- > Voice</button>
+ > {t('sahayak.wa.voice')}</button>
  <button
  onClick={() => handleImageDemo()}
  style={{
@@ -990,7 +992,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  borderRadius: '12px', padding: '0.25rem 0.55rem', fontSize: '0.72rem',
  fontWeight: 600, cursor: 'pointer', flexShrink: 0
  }}
- > Photo</button>
+ > {t('sahayak.wa.photo')}</button>
  </>
  )}
 
@@ -1012,7 +1014,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  borderRadius: '12px', padding: '0.25rem 0.55rem', fontSize: '0.72rem',
  fontWeight: 600, cursor: 'pointer', flexShrink: 0
  }}
- > Menu</button>
+ > {t('sahayak.wa.menu')}</button>
  <button
  onClick={() => handleVoiceDemo('kal baarish hogi kya?')}
  style={{
@@ -1020,7 +1022,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  borderRadius: '12px', padding: '0.25rem 0.55rem', fontSize: '0.72rem',
  fontWeight: 600, cursor: 'pointer', flexShrink: 0
  }}
- > Voice</button>
+ > {t('sahayak.wa.voice')}</button>
  </>
  )}
 
@@ -1055,8 +1057,8 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
  onKeyDown={(e) => e.key === 'Enter' && handleUserAction(undefined, undefined, inputVal)}
  placeholder={
  sessionState === 'ACCOUNT_LINK_PHONE'
- ? "Enter phone (e.g. 9876543210)..."
- : "Type message or tap button..."
+ ? t('sahayak.wa.phonePlaceholder')
+ : t('sahayak.wa.messagePlaceholder')
  }
  style={{
  flex: 1,
@@ -1072,7 +1074,7 @@ export const WhatsAppSimulatorModal: React.FC<WhatsAppSimulatorModalProps> = ({ 
 
  <button
  onClick={() => handleUserAction(undefined, undefined, inputVal)}
- title="Send Message"
+ title={t('sahayak.wa.sendMessage')}
  style={{
  background: '#00A884',
  border: 'none',

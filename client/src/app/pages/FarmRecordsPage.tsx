@@ -3,6 +3,7 @@ import { Card } from '../../components/ui/Card.js';
 import { Button } from '../../components/ui/Button.js';
 import { Input } from '../../components/ui/Input.js';
 import { FEATURE_IMAGES } from '../../constants/featureImages.js';
+import { useLanguage } from '../../context/LanguageContext.js';
 
 interface FarmRecord {
  id: string;
@@ -20,6 +21,7 @@ const MOCK_RECORDS: FarmRecord[] = [
 ];
 
 export const FarmRecordsPage: React.FC = () => {
+ const { t } = useLanguage();
  const [records, setRecords] = useState<FarmRecord[]>(() => {
  try {
  const saved = localStorage.getItem('bf_farm_records');
@@ -73,17 +75,17 @@ export const FarmRecordsPage: React.FC = () => {
  {/* Header Banner */}
  <div className="page-header-banner">
  <div>
- <span className="badge badge-primary" style={{ marginBottom: '0.35rem' }}>Field Telemetry & Log</span>
+ <span className="badge badge-primary" style={{ marginBottom: '0.35rem' }}>{t('farmRecords.badge')}</span>
  <h1 style={{ fontSize: '1.75rem', fontWeight: 700, color: '#FFFFFF' }}>
- Farm Records — Input & Activity Tracker
+ {t('farmRecords.title')}
  </h1>
  <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.9rem', marginTop: '0.2rem' }}>
- Track day-to-day farming activities, input expenses, and harvest yields for full agronomic traceability.
+ {t('farmRecords.subtitle')}
  </p>
  </div>
 
  <Button variant="primary" size="md" onClick={() => setShowAdd(!showAdd)}>
- {showAdd ? 'Close Logger' : ' Add Field Record'}
+ {showAdd ? t('farmRecords.closeLogger') : t('farmRecords.addRecord')}
  </Button>
  </div>
 
@@ -92,26 +94,26 @@ export const FarmRecordsPage: React.FC = () => {
  {/* Left Column (Span 8): Logger Form & Activity Table */}
  <div className="col-span-8" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
  {showAdd && (
- <Card title=" Log New Activity" subtitle="Record input applications, labor charges, or field operations.">
+ <Card title={t('farmRecords.logNewTitle')} subtitle={t('farmRecords.logNewSubtitle')}>
  <form onSubmit={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '0.5rem' }}>
  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
- <Input label="Crop Name" placeholder="e.g. Wheat (PBW 725)" value={crop} onChange={e => setCrop(e.target.value)} required />
- <Input label="Activity Type" placeholder="e.g. Fertilizer, Spray, Sowing" value={activity} onChange={e => setActivity(e.target.value)} required />
- <Input label="Total Cost (₹)" type="number" placeholder="e.g. 2500" value={cost} onChange={e => setCost(e.target.value)} />
+ <Input label={t('farmRecords.cropNameLabel')} placeholder={t('farmRecords.cropNamePlaceholder')} value={crop} onChange={e => setCrop(e.target.value)} required />
+ <Input label={t('farmRecords.activityTypeLabel')} placeholder={t('farmRecords.activityTypePlaceholder')} value={activity} onChange={e => setActivity(e.target.value)} required />
+ <Input label={t('farmRecords.totalCostLabel')} type="number" placeholder={t('farmRecords.totalCostPlaceholder')} value={cost} onChange={e => setCost(e.target.value)} />
  </div>
- <Input label="Notes & Observations" placeholder="e.g. Split application before expected rain" value={notes} onChange={e => setNotes(e.target.value)} />
+ <Input label={t('farmRecords.notesLabel')} placeholder={t('farmRecords.notesPlaceholder')} value={notes} onChange={e => setNotes(e.target.value)} />
  <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
- <Button type="button" variant="secondary" onClick={() => setShowAdd(false)}>Cancel</Button>
- <Button type="submit">Save Activity Log</Button>
+ <Button type="button" variant="secondary" onClick={() => setShowAdd(false)}>{t('farmRecords.cancel')}</Button>
+ <Button type="submit">{t('farmRecords.saveLog')}</Button>
  </div>
  </form>
  </Card>
  )}
 
- <Card title=" Recent Agronomic Log Entries" subtitle="Chronological record of field activities and input expenditures.">
+ <Card title={t('farmRecords.recentLogsTitle')} subtitle={t('farmRecords.recentLogsSubtitle')}>
  {records.length === 0 ? (
  <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '2rem 0' }}>
- No farm records logged yet. Click "Add Field Record" above to start tracking.
+ {t('farmRecords.noRecords')}
  </p>
  ) : (
  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginTop: '0.5rem' }}>
@@ -135,7 +137,7 @@ export const FarmRecordsPage: React.FC = () => {
  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
  <strong style={{ fontSize: '1.1rem', color: 'var(--text-primary)' }}>₹{record.cost.toLocaleString()}</strong>
  <Button variant="danger" size="sm" onClick={() => handleDelete(record.id)}>
- Delete
+ {t('farmRecords.delete')}
  </Button>
  </div>
  </div>
@@ -152,28 +154,28 @@ export const FarmRecordsPage: React.FC = () => {
  <img src={FEATURE_IMAGES.records.url} alt="Field Operations Log" className="card-feature-bg" />
  <div className="card-feature-overlay" />
  <div className="card-feature-content">
- <span className="badge badge-primary">Digital Register</span>
- <h4 style={{ fontSize: '1.1rem', fontWeight: 800, marginTop: '0.3rem', color: '#FFFFFF' }}>Agronomic Field Register</h4>
- <p style={{ fontSize: '0.75rem', opacity: 0.88, color: '#FFFFFF' }}>Maintain verifiable records for crop loan applications & subsidy compliance.</p>
+ <span className="badge badge-primary">{t('farmRecords.digitalRegister')}</span>
+ <h4 style={{ fontSize: '1.1rem', fontWeight: 800, marginTop: '0.3rem', color: '#FFFFFF' }}>{t('farmRecords.heroTitle')}</h4>
+ <p style={{ fontSize: '0.75rem', opacity: 0.88, color: '#FFFFFF' }}>{t('farmRecords.heroSubtitle')}</p>
  </div>
  </div>
 
- <Card title=" Seasonal Expenditure Summary">
+ <Card title={t('farmRecords.summaryTitle')}>
  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginTop: '0.5rem' }}>
  <div className="inset-stat">
- <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>TOTAL LOGGED EXPENSE</span>
+ <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('farmRecords.totalExpenseLabel')}</span>
  <h3 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0.2rem 0' }}>
  ₹{totalExpense.toLocaleString()}
  </h3>
- <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>across {records.length} field operations</span>
+ <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('farmRecords.acrossOperations').replace('{count}', String(records.length))}</span>
  </div>
 
  <div className="alert-info">
  <h5 style={{ fontSize: '0.85rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
- <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>tips_and_updates</span> Smart Record Tip
+ <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>tips_and_updates</span> {t('farmRecords.smartTipTitle')}
  </h5>
  <p style={{ fontSize: '0.78rem', opacity: 0.85, marginTop: '0.2rem', lineHeight: '1.4' }}>
- Consistently logging fertilizer split dates helps KrishiBot provide exact harvest window estimates.
+ {t('farmRecords.smartTipBody')}
  </p>
  </div>
  </div>

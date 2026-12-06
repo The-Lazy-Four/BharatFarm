@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { usePushNotifications } from '../../hooks/usePushNotifications.js';
+import { useLanguage } from '../../context/LanguageContext.js';
 
 interface NotificationPromptProps {
  /** If true, shows inline settings UI. If false, shows the initial request dialog. */
@@ -13,6 +14,7 @@ interface NotificationPromptProps {
  * never on initial page load.
  */
 export const NotificationPrompt: React.FC<NotificationPromptProps> = ({ mode = 'dialog', onClose }) => {
+ const { t } = useLanguage();
  const { permission, isSubscribed, isLoading, requestPermissionAndSubscribe, unsubscribe } = usePushNotifications();
  const [done, setDone] = useState(false);
 
@@ -47,7 +49,7 @@ export const NotificationPrompt: React.FC<NotificationPromptProps> = ({ mode = '
  <span className="material-symbols-outlined" style={{ fontSize: '16px', verticalAlign: 'middle', marginRight: '0.4rem' }}>
  notifications_off
  </span>
- Notifications blocked in browser settings. Enable them under Site Settings.
+ {t('pwa.notificationsBlockedSettings')}
  </div>
  );
  }
@@ -55,10 +57,10 @@ export const NotificationPrompt: React.FC<NotificationPromptProps> = ({ mode = '
  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', justifyContent: 'space-between' }}>
  <div>
  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
- {isSubscribed ? ' Notifications enabled' : ' BharatFarm Alerts'}
+ {isSubscribed ? t('pwa.notificationsEnabled') : t('pwa.bharatFarmAlerts')}
  </div>
  <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)', marginTop: '0.2rem' }}>
- {isSubscribed ? 'You\'ll receive climate, mandi, and crop alerts' : 'Get weather, mandi, and crop alerts'}
+ {isSubscribed ? t('pwa.alertsEnabledDesc') : t('pwa.alertsDisabledDesc')}
  </div>
  </div>
  <button
@@ -76,7 +78,7 @@ export const NotificationPrompt: React.FC<NotificationPromptProps> = ({ mode = '
  opacity: isLoading ? 0.6 : 1
  }}
  >
- {isLoading ? '...' : isSubscribed ? 'Disable' : 'Enable'}
+ {isLoading ? '...' : isSubscribed ? t('pwa.disable') : t('pwa.enable')}
  </button>
  </div>
  );
@@ -90,9 +92,9 @@ export const NotificationPrompt: React.FC<NotificationPromptProps> = ({ mode = '
  padding: '2rem 1.5rem'
  }}>
  <div style={{ fontSize: '3rem', marginBottom: '0.5rem' }}></div>
- <h3 style={{ color: '#4ade80', margin: '0 0 0.5rem 0', fontSize: '1.2rem' }}>Notifications enabled!</h3>
+ <h3 style={{ color: '#4ade80', margin: '0 0 0.5rem 0', fontSize: '1.2rem' }}>{t('pwa.notificationsEnabledTitle')}</h3>
  <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.9rem', margin: 0 }}>
- You'll receive BharatFarm alerts for climate risks, mandi opportunities, and more.
+ {t('pwa.notificationsEnabledBody')}
  </p>
  </div>
  );
@@ -102,9 +104,9 @@ export const NotificationPrompt: React.FC<NotificationPromptProps> = ({ mode = '
  return (
  <div style={{ padding: '1.5rem', textAlign: 'center' }}>
  <span className="material-symbols-outlined" style={{ fontSize: '48px', color: '#fca5a5' }}>notifications_off</span>
- <h3 style={{ color: '#fff', margin: '0.5rem 0', fontSize: '1.1rem' }}>Notifications blocked</h3>
+ <h3 style={{ color: '#fff', margin: '0.5rem 0', fontSize: '1.1rem' }}>{t('pwa.notificationsBlockedTitle')}</h3>
  <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.9rem', margin: 0 }}>
- To enable alerts, go to your browser's Site Settings and allow notifications for BharatFarm.
+ {t('pwa.notificationsBlockedBody')}
  </p>
  </div>
  );
@@ -121,19 +123,19 @@ export const NotificationPrompt: React.FC<NotificationPromptProps> = ({ mode = '
  <img src="/icons/icon-96.png" alt="BharatFarm" style={{ width: '72px', height: '72px', borderRadius: '18px' }} />
  <div style={{ textAlign: 'center' }}>
  <h3 style={{ color: '#fff', margin: '0 0 0.5rem 0', fontSize: '1.2rem', fontWeight: 800 }}>
- Stay informed with BharatFarm
+ {t('pwa.stayInformedTitle')}
  </h3>
  <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.9rem', margin: 0, lineHeight: 1.5 }}>
- Get important alerts about weather risks, mandi opportunities, crop insurance, and aggregation updates.
+ {t('pwa.stayInformedBody')}
  </p>
  </div>
 
  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', width: '100%', maxWidth: '280px' }}>
  {[
- { icon: 'partly_cloudy_day', label: 'Climate risk alerts' },
- { icon: 'pin_drop', label: 'Mandi price opportunities' },
- { icon: 'groups', label: 'Aggregation pool updates' },
- { icon: 'satellite_alt', label: 'Crop risk notifications' }
+ { icon: 'partly_cloudy_day', label: t('pwa.alertClimateRisk') },
+ { icon: 'pin_drop', label: t('pwa.alertMandiPrice') },
+ { icon: 'groups', label: t('pwa.alertAggregationPool') },
+ { icon: 'satellite_alt', label: t('pwa.alertCropRisk') }
  ].map((item, idx) => (
  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
  <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#4ade80' }}>{item.icon}</span>
@@ -154,7 +156,7 @@ export const NotificationPrompt: React.FC<NotificationPromptProps> = ({ mode = '
  opacity: isLoading ? 0.6 : 1
  }}
  >
- {isLoading ? 'Setting up…' : 'Enable Notifications'}
+ {isLoading ? t('pwa.settingUp') : t('pwa.enableNotifications')}
  </button>
  <button
  id="dismiss-notifications-btn"
@@ -165,7 +167,7 @@ export const NotificationPrompt: React.FC<NotificationPromptProps> = ({ mode = '
  border: '1px solid rgba(255,255,255,0.15)', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer'
  }}
  >
- Not Now
+ {t('pwa.notNow')}
  </button>
  </div>
  </div>

@@ -4,8 +4,10 @@ import { Clock, RefreshCw, XCircle } from 'lucide-react';
 import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives.js';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { ApiClient } from '../../../services/apiClient.js';
+import { useLanguage } from '../../../context/LanguageContext';
 
 export const MyBookingsPage: React.FC = () => {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -16,10 +18,10 @@ export const MyBookingsPage: React.FC = () => {
     setError('');
     try {
       const res = await ApiClient.get<any[]>('/bookings/mine');
-      if (!res.success) throw new Error(res.error?.message || 'Could not load bookings.');
+      if (!res.success) throw new Error(res.error?.message || t('pooling.bookings.loadError'));
       setBookings(res.data ?? []);
     } catch (err: any) {
-      setError(err?.message || 'Could not load your bookings.');
+      setError(err?.message || t('pooling.bookings.loadYourError'));
     } finally {
       setLoading(false);
     }
@@ -34,10 +36,10 @@ export const MyBookingsPage: React.FC = () => {
     setError('');
     try {
       const res = await ApiClient.post(`/bookings/${encodeURIComponent(bookingId)}/cancel`, { reason: 'FARMER_CANCELLED' });
-      if (!res.success) throw new Error(res.error?.message || 'Could not cancel booking.');
+      if (!res.success) throw new Error(res.error?.message || t('pooling.bookings.cancelError'));
       await loadBookings();
     } catch (err: any) {
-      setError(err?.message || 'Cancellation failed.');
+      setError(err?.message || t('pooling.bookings.cancelFailed'));
     } finally {
       setCancellingId('');
     }
@@ -45,23 +47,23 @@ export const MyBookingsPage: React.FC = () => {
 
   return (
     <div className="bf-mobile-shell" style={{ minHeight: '100vh', paddingBottom: 96 }}>
-      <MobilePageHeader title="My Bookings" backTo="/farmer-pooling/pools" />
+      <MobilePageHeader title={t('pooling.bookings.title')} backTo="/farmer-pooling/pools" />
       <main style={{ maxWidth: 720, margin: '0 auto', padding: 16, display: 'grid', gap: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button type="button" onClick={() => void loadBookings()} className="bf-mobile-btn-secondary" style={{ minHeight: 40, padding: '0 12px' }}>
-            <RefreshCw size={15} /> Refresh
+            <RefreshCw size={15} /> {t('pooling.bookings.refresh')}
           </button>
         </div>
 
         {error && <div role="alert" className="bf-mobile-card" style={{ color: '#A33D35' }}>{error}</div>}
 
         {loading ? (
-          <div className="bf-mobile-card" style={{ padding: 24, textAlign: 'center', color: '#59685F' }}>Loading bookings…</div>
+          <div className="bf-mobile-card" style={{ padding: 24, textAlign: 'center', color: '#59685F' }}>{t('pooling.bookings.loading')}</div>
         ) : bookings.length === 0 ? (
           <div className="bf-mobile-card" style={{ padding: 24, display: 'grid', gap: 10 }}>
-            <strong style={{ color: '#153C2B' }}>No bookings yet</strong>
-            <p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>Join an open transport pool to reserve space for your harvest.</p>
-            <button type="button" className="bf-mobile-btn-primary" onClick={() => navigate('/farmer-pooling/pools')}>Browse pools</button>
+            <strong style={{ color: '#153C2B' }}>{t('pooling.bookings.emptyTitle')}</strong>
+            <p style={{ margin: 0, color: '#59685F', fontSize: 14 }}>{t('pooling.bookings.emptyDesc')}</p>
+            <button type="button" className="bf-mobile-btn-primary" onClick={() => navigate('/farmer-pooling/pools')}>{t('pooling.bookings.browsePools')}</button>
           </div>
         ) : (
           bookings.map((b) => {
@@ -74,18 +76,18 @@ export const MyBookingsPage: React.FC = () => {
                     {b.status}
                   </span>
                 </div>
-                <div style={{ fontSize: 13, color: '#59685F' }}>Pickup: {b.pickup_label || 'Farm pickup'}</div>
+                <div style={{ fontSize: 13, color: '#59685F' }}>{t('pooling.bookings.pickup')} {b.pickup_label || t('pooling.bookings.defaultPickup')}</div>
                 <div style={{ fontSize: 13, color: '#59685F' }}>
-                  Estimated Advance: <strong>₹{Math.round(Number(b.advance_paise || 0) / 100).toLocaleString()}</strong>
+                  {t('pooling.bookings.estAdvance')} <strong>₹{Math.round(Number(b.advance_paise || 0) / 100).toLocaleString()}</strong>
                 </div>
                 {b.status === 'pending_payment' && b.hold_expires_at && (
                   <div style={{ fontSize: 12, color: '#7A4C12', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <Clock size={13} /> Hold expires at {new Date(b.hold_expires_at).toLocaleTimeString()}
+                    <Clock size={13} /> {t('pooling.bookings.holdExpires')} {new Date(b.hold_expires_at).toLocaleTimeString()}
                   </div>
                 )}
                 <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
                   <button type="button" className="bf-mobile-btn-secondary" style={{ flex: 1 }} onClick={() => navigate(`/farmer-pooling/pools/${encodeURIComponent(b.pool_id)}`)}>
-                    View Pool
+                    {t('pooling.bookings.viewPool')}
                   </button>
                   {canCancel && (
                     <button
@@ -95,7 +97,7 @@ export const MyBookingsPage: React.FC = () => {
                       className="bf-mobile-btn-secondary"
                       style={{ flex: 1, color: '#A33D35', borderColor: '#E5B4B0' }}
                     >
-                      <XCircle size={15} /> {cancellingId === b.booking_id ? 'Cancelling…' : 'Cancel'}
+                      <XCircle size={15} /> {cancellingId === b.booking_id ? t('pooling.bookings.cancelling') : t('pooling.bookings.cancel')}
                     </button>
                   )}
                 </div>

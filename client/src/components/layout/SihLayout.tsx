@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { useTheme } from '../../context/ThemeContext.js';
+import { useLanguage } from '../../context/LanguageContext.js';
 
 interface SihShellProps {
  children: React.ReactNode;
@@ -21,14 +22,15 @@ export const SihLayout: React.FC<SihShellProps> = ({
  const navigate = useNavigate();
  const { user, logout } = useAuth();
  const { theme, toggleTheme } = useTheme();
+ const { t } = useLanguage();
  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
  const sihModules = [
- { id: 'climate-risk', label: 'Climate Risk', icon: '️', path: '/innovations/climate-risk' },
- { id: 'aggregation', label: 'Aggregation', icon: '', path: '/innovations/aggregation-optimizer' },
- { id: 'crop-risk-insurance', label: 'Crop Insurance', icon: '️', path: '/innovations/satellite-insurance' },
- { id: 'smart-mandi', label: 'Smart Mandi', icon: '', path: '/innovations/smart-mandi' },
- { id: 'sahayak', label: 'Sahayak & WA', icon: '', path: '/innovations/sahayak' },
+ { id: 'climate-risk', label: t('sih.climateRisk'), icon: '️', path: '/innovations/climate-risk' },
+ { id: 'aggregation', label: t('sih.aggregation'), icon: '', path: '/innovations/aggregation-optimizer' },
+ { id: 'crop-risk-insurance', label: t('sih.cropInsurance'), icon: '️', path: '/innovations/satellite-insurance' },
+ { id: 'smart-mandi', label: t('sih.smartMandi'), icon: '', path: '/innovations/smart-mandi' },
+ { id: 'sahayak', label: t('sih.sahayakWa'), icon: '', path: '/innovations/sahayak' },
  ];
 
  return (
@@ -73,7 +75,7 @@ export const SihLayout: React.FC<SihShellProps> = ({
  }}
  >
  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>arrow_back</span>
- <span>Module Home</span>
+ <span>{t('sih.moduleHome')}</span>
  </button>
 
  <div style={{ width: '1px', height: '24px', background: 'var(--border-subtle, rgba(255,255,255,0.15))' }} />
@@ -95,7 +97,7 @@ export const SihLayout: React.FC<SihShellProps> = ({
  {moduleBadge}
  </span>
  </div>
- <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>SIH INNOVATION WORKSPACE</span>
+ <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('sih.workspaceSubtitle')}</span>
  </div>
  </div>
  </div>
@@ -134,7 +136,7 @@ export const SihLayout: React.FC<SihShellProps> = ({
  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
  <button
  onClick={() => navigate('/dashboard')}
- title="Open Basic Farmer Needs Dashboard"
+ title={t('sih.basicNeedsTitle')}
  style={{
  background: 'rgba(255, 255, 255, 0.06)',
  border: '1px solid rgba(255, 255, 255, 0.15)',
@@ -150,7 +152,7 @@ export const SihLayout: React.FC<SihShellProps> = ({
  }}
  >
  <span>‍</span>
- <span className="sih-desktop-text">Basic Needs</span>
+ <span className="sih-desktop-text">{t('sih.basicNeeds')}</span>
  </button>
 
  <button

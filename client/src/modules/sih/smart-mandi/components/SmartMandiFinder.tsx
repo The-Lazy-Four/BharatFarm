@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import type { LiveMandiPriceRecord } from '../smartMandi.service.js';
+import { useLanguage } from '../../../../context/LanguageContext';
 
 export const WEST_BENGAL_DISTRICTS: string[] = [
  'Alipurduar',
@@ -365,6 +366,7 @@ export const SmartMandiFinder: React.FC<SmartMandiFinderProps> = ({
  initialCommodity = '',
  initialDistrict = ''
 }) => {
+ const { t } = useLanguage();
  const [commodity, setCommodity] = useState(initialCommodity);
  const [district, setDistrict] = useState(initialDistrict);
  const [submitted, setSubmitted] = useState(Boolean(initialCommodity));
@@ -459,7 +461,7 @@ export const SmartMandiFinder: React.FC<SmartMandiFinderProps> = ({
  display: 'grid',
  gap: 16
  }}
- aria-label="Smart Mandi Finder"
+ aria-label={t('smartMandi.finderAria')}
  >
  {/* ── Section Header ── */}
  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
@@ -479,13 +481,13 @@ export const SmartMandiFinder: React.FC<SmartMandiFinderProps> = ({
  }}
  >
  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#16A34A' }} />
- SMART MANDI FINDER · 100% REAL OFFICIAL PRICES
+ {t('smartMandi.finderBadge')}
  </div>
  <h3 style={{ margin: '8px 0 3px', color: '#14532D', fontSize: 20, fontWeight: 800 }}>
- Find the Best Mandi Price
+ {t('smartMandi.finderTitle')}
  </h3>
  <p style={{ margin: 0, color: '#475569', fontSize: 13 }}>
- Compare markets across West Bengal by latest official modal price. If today&apos;s data is not yet recorded, the latest available verified record (yesterday or past days) is automatically retrieved and clearly dated.
+ {t('smartMandi.finderDesc')}
  </p>
  </div>
 
@@ -509,7 +511,7 @@ export const SmartMandiFinder: React.FC<SmartMandiFinderProps> = ({
  {/* ── Popular Crop Quick-Chips ── */}
  <div>
  <div style={{ fontSize: 12, fontWeight: 700, color: '#64748B', marginBottom: 6 }}>
- Popular Crops (1-Tap Fast Selection):
+ {t('smartMandi.popularCropsHint')}
  </div>
  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
  {POPULAR_CROPS.map(c => {
@@ -556,7 +558,7 @@ export const SmartMandiFinder: React.FC<SmartMandiFinderProps> = ({
  <div ref={cropContainerRef} style={{ position: 'relative', display: 'grid', gap: 5 }}>
  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
  <label htmlFor="finder-crop-input" style={{ fontSize: 12, fontWeight: 800, color: '#334155' }}>
- Crop / Commodity ({allMasterCommodities.length} Available) <span style={{ color: '#DC2626' }}>*</span>
+ {t('smartMandi.cropCommodityAvailable', { count: allMasterCommodities.length })} <span style={{ color: '#DC2626' }}>*</span>
  </label>
  <span style={{ fontSize: 11, color: '#166534', fontWeight: 700 }}>
  Search or pick from list

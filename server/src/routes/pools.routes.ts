@@ -14,6 +14,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { getSupabaseAdminClient } from '../config/supabase.js';
 import { RoadRoutingService } from '../services/logistics/roadRouting.service.js';
+import { getOrComputePoolRoute } from '../services/logistics/poolRoute.service.js';
 import { geocodeMandi, getShortestRoute, reverseGeocodePoint } from '../services/logistics/routePreview.service.js';
 import { FarmerGroupingService } from '../services/logistics/farmerGrouping.service.js';
 import { CostAllocationService } from '../services/logistics/costAllocation.service.js';
@@ -235,42 +236,57 @@ router.get('/:poolId/driver-requests', asyncHandler(async (req: AuthenticatedReq
 router.get('/:poolId/route', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
-  const { data: pool, error } = await db.from('transport_pools')
-    .select('pool_id, creator_user_id, selected_driver_id, origin_location, mandi_id')
-    .eq('pool_id', req.params.poolId).maybeSingle();
+
+  const userId = req.user!.id;
+  const { poolId } = req.params;
+  const { data: pool, error } = await db
+    .from('transport_pools')
+    .select('pool_id, creator_user_id, selected_driver_id')
+    .eq('pool_id', poolId)
+    .maybeSingle();
+
   if (error || !pool) return ApiResponse.error(res, 'Pool not found', 'NOT_FOUND', 404);
-  if (pool.creator_user_id !== req.user!.id && pool.selected_driver_id !== req.user!.id) {
-    return ApiResponse.error(res, 'Only the pool organizer or selected driver can view exact route locations', 'FORBIDDEN', 403);
+
+  let isAuthorized = pool.creator_user_id === userId || pool.selected_driver_id === userId;
+  if (!isAuthorized) {
+    const { data: membership } = await db
+      .from('transport_pool_members')
+      .select('id')
+      .eq('pool_id', poolId)
+      .eq('farmer_user_id', userId)
+      .in('membership_status', ['ACTIVE', 'CONFIRMED', 'PENDING'])
+      .limit(1)
+      .maybeSingle();
+    isAuthorized = Boolean(membership);
   }
-  const pickup = (pool.origin_location || {}) as any;
-  const pickupLat = Number(pickup.latitude);
-  const pickupLng = Number(pickup.longitude);
-  if (!Number.isFinite(pickupLat) || !Number.isFinite(pickupLng)) {
-    return ApiResponse.error(res, 'The pool has no confirmed pickup coordinates. Edit the pickup before requesting a route.', 'PICKUP_COORDINATES_UNAVAILABLE', 422);
+
+  if (!isAuthorized) {
+    return ApiResponse.error(res, 'Only the pool organizer, joined farmers, or selected driver can view exact route locations', 'FORBIDDEN', 403);
   }
-  const { data: mandi } = await db.from('mandis').select('name, district, state, mandi_location_id').eq('id', pool.mandi_id).maybeSingle();
-  if (!mandi?.mandi_location_id) return ApiResponse.error(res, 'Verified destination coordinates are unavailable.', 'MANDI_COORDINATES_UNAVAILABLE', 422);
-  const { data: destination } = await db.from('mandi_locations').select('market_name, district, state, latitude, longitude')
-    .eq('mandi_id', mandi.mandi_location_id).eq('verification_status', 'VERIFIED').maybeSingle();
-  if (!destination) return ApiResponse.error(res, 'Verified destination coordinates are unavailable.', 'MANDI_COORDINATES_UNAVAILABLE', 422);
+
   try {
-    const routes = selectShortestAvailableRoute(await RoadRoutingService.fetchDirectionsAlternatives([
-      { id: 'pickup', label: String(pickup.pickup_label || 'Confirmed pickup'), latitude: pickupLat, longitude: pickupLng },
-      { id: 'destination', label: destination.market_name, latitude: Number(destination.latitude), longitude: Number(destination.longitude) },
-    ]));
-    if (!routes.length) return ApiResponse.error(res, 'No road route was returned. Retry after checking both locations.', 'ROUTE_NOT_FOUND', 422);
+    const persisted = await getOrComputePoolRoute(poolId, {
+      forceRefresh: req.query.refresh === 'true',
+    });
     return ApiResponse.success(res, {
-      provider: routes[0].provider,
+      ...persisted,
       objective: 'shortest_available_distance',
       isGloballyOptimal: false,
-      pickup: { label: String(pickup.pickup_label || 'Confirmed pickup'), latitude: pickupLat, longitude: pickupLng },
-      destination: { label: `${destination.market_name}, ${destination.district}`, latitude: Number(destination.latitude), longitude: Number(destination.longitude) },
-      shortestRouteId: routes[0].routeId,
-      routes,
+      shortestRouteId: 'persisted-ors',
+      routes: [
+        {
+          routeId: 'persisted-ors',
+          distanceKm: persisted.distanceKm,
+          durationMin: persisted.durationMin,
+          geometry: persisted.geometry,
+        },
+      ],
     });
   } catch (routeError: any) {
-    logger.warn('[pools.routes] road route preview failed', { message: routeError?.message });
-    return ApiResponse.error(res, routeError?.message || 'Road routing provider unavailable.', 'ROUTING_ERROR', 502);
+    const statusCode = routeError?.statusCode || 502;
+    const code = routeError?.code || 'ROUTING_ERROR';
+    logger.warn('[pools.routes] persisted pool route failed', { poolId, message: routeError?.message });
+    return ApiResponse.error(res, routeError?.message || 'Road routing provider unavailable.', code, statusCode);
   }
 }));
 
@@ -613,6 +629,11 @@ router.post('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =
     .select()
     .single();
   const finalPool = !publishError && joinablePool ? joinablePool : pool;
+
+  // Persist initial ORS road route in the background (non-blocking for pool creation)
+  void getOrComputePoolRoute(finalPool.pool_id).catch((err) => {
+    logger.warn('[pools.routes] initial route persistence failed', { poolId: finalPool.pool_id, message: err?.message });
+  });
 
   return ApiResponse.success(res, { pool: finalPool, destination: { mandi_id: resolvedMandiLocationId } }, 'Pool created', 201);
 }));

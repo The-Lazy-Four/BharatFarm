@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
+import { useLanguage } from '../../context/LanguageContext.js';
 import { MobileBottomNav } from '../../components/mobile/MobileBottomNav';
 
 interface VideoOption {
@@ -72,6 +73,7 @@ const DEMO_VIDEOS: VideoOption[] = [
 export const DemoPage: React.FC = () => {
  const navigate = useNavigate();
  const { user } = useAuth();
+ const { t } = useLanguage();
  const [selectedLang, setSelectedLang] = useState<string>('en');
 
  const currentVideo = DEMO_VIDEOS.find(v => v.id === selectedLang) || DEMO_VIDEOS[0];
@@ -120,10 +122,10 @@ export const DemoPage: React.FC = () => {
 
  <div>
  <h1 style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0F172A', margin: 0 }}>
- App Demo & Video Guide 
+ {t('demo.title')}
  </h1>
  <p style={{ fontSize: '0.75rem', color: '#64748B', margin: '0.1rem 0 0 0', fontWeight: 500 }}>
- Learn how to use BharatFarm in 3 languages
+ {t('demo.subtitle')}
  </p>
  </div>
  </div>
@@ -159,7 +161,7 @@ export const DemoPage: React.FC = () => {
  }}>
  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0F172A', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
  <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#16A34A' }}>translate</span>
- <span>Select Demo Video Language:</span>
+ <span>{t('demo.selectLanguage')}</span>
  </div>
 
  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
@@ -209,7 +211,7 @@ export const DemoPage: React.FC = () => {
  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
  >
  <source src={currentVideo.videoUrl} type="video/mp4" />
- Your browser does not support video playback.
+ {t('demo.videoUnsupported')}
  </video>
  <div style={{
  position: 'absolute',
@@ -229,9 +231,9 @@ export const DemoPage: React.FC = () => {
  <div style={{ padding: '1.25rem' }}>
  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
  <span className="badge badge-primary" style={{ background: '#DCFCE7', color: '#15803D', border: 'none', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 800 }}>
- Official Demonstration
+ {t('demo.officialDemo')}
  </span>
- <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>SIH Judge Demo Ready</span>
+ <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>{t('demo.judgeReady')}</span>
  </div>
 
  <h2 style={{ fontSize: '1.1rem', fontWeight: 900, color: '#0F172A', margin: '0 0 0.5rem 0', lineHeight: 1.3 }}>
@@ -249,7 +251,7 @@ export const DemoPage: React.FC = () => {
  border: '1px solid #E2E8F0'
  }}>
  <h3 style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0F172A', margin: '0 0 0.6rem 0' }}>
- Key Topics Covered in this Video:
+ {t('demo.keyTopics')}
  </h3>
  <ul style={{ margin: 0, paddingLeft: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
  {currentVideo.topics.map((topic, i) => (
@@ -271,10 +273,10 @@ export const DemoPage: React.FC = () => {
  boxShadow: '0 4px 14px rgba(22, 163, 74, 0.2)'
  }}>
  <h3 style={{ fontSize: '1rem', fontWeight: 900, margin: '0 0 0.3rem 0' }}>
- Ready to explore BharatFarm?
+ {t('demo.readyTitle')}
  </h3>
  <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.9)', margin: '0 0 1rem 0', lineHeight: 1.4 }}>
- Jump straight into SIH Innovations or Sahayak AI Assistant to test real features.
+ {t('demo.readySubtitle')}
  </p>
 
  <div style={{ display: 'flex', gap: '0.65rem' }}>
@@ -292,7 +294,7 @@ export const DemoPage: React.FC = () => {
  cursor: 'pointer'
  }}
  >
- Go to Home
+ {t('demo.goToHome')}
  </button>
  <button
  onClick={() => navigate('/sih/sahayak')}
@@ -308,7 +310,7 @@ export const DemoPage: React.FC = () => {
  cursor: 'pointer'
  }}
  >
- Open Sahayak
+ {t('demo.openSahayak')}
  </button>
  </div>
  </section>

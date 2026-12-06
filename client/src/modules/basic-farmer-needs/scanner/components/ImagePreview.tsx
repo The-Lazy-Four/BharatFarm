@@ -1,6 +1,8 @@
 import React from 'react';
+import { useLanguage } from '../../../../context/LanguageContext';
 
 export const ImagePreview: React.FC<{ imageUrl: string }> = ({ imageUrl }) => {
+  const { t } = useLanguage();
   return (
     <div style={{ textAlign: 'center', margin: '1rem 0' }}>
       <div
@@ -15,7 +17,7 @@ export const ImagePreview: React.FC<{ imageUrl: string }> = ({ imageUrl }) => {
       >
         <img
           src={imageUrl}
-          alt="Leaf ready for analysis"
+          alt={t('scanner.leafPreviewAlt')}
           style={{ width: '100%', maxHeight: '280px', objectFit: 'cover', display: 'block' }}
         />
       </div>

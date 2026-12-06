@@ -1,5 +1,6 @@
 import React from 'react';
 import { useOffline } from '../../context/OfflineContext.js';
+import { useLanguage } from '../../context/LanguageContext.js';
 
 /**
  * OfflineBanner
@@ -8,6 +9,7 @@ import { useOffline } from '../../context/OfflineContext.js';
  */
 export const OfflineBanner: React.FC = () => {
     const { isOnline } = useOffline();
+    const { t } = useLanguage();
 
     if (isOnline) return null;
 
@@ -38,7 +40,7 @@ export const OfflineBanner: React.FC = () => {
                 wifi_off
             </span>
             <span style={{ flex: 1 }}>
-                You're offline — Some live agriculture data may be unavailable until your connection returns.
+                {t('pwa.offlineMessage')}
             </span>
         </div>
     );

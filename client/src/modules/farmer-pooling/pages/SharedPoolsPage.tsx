@@ -5,7 +5,9 @@ import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { getSupabaseBrowserClient } from '../../../core/api/supabaseClient.js';
 import { ApiClient } from '../../../services/apiClient.js';
 import { FarmerPoolingService, TransportPoolDto } from '../farmerPooling.service.js';
+import { TransportRouteMap } from '../components/TransportRouteMap.js';
 import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const getId = (pool: TransportPoolDto) => pool.pool_id || pool.id || '';
 const getCrop = (pool: TransportPoolDto) => pool.commodity || pool.crop_name || 'Crop';
@@ -17,10 +19,12 @@ const getCapacity = (pool: TransportPoolDto) => {
 };
 
 export const SharedPoolsPage: React.FC = () => {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const mandi = searchParams.get('mandi') || '';
   const [mandiFilter, setMandiFilter] = useState(mandi);
+  const [routeModalPoolId, setRouteModalPoolId] = useState<string | null>(null);
   const [tab, setTab] = useState<'nearby' | 'mine'>('nearby');
   const [poolId, setPoolId] = useState('');
   const [pools, setPools] = useState<TransportPoolDto[]>([]);
@@ -48,7 +52,7 @@ export const SharedPoolsPage: React.FC = () => {
       setPools(result.pools);
       setTotalPools(result.total);
     } catch (err: any) {
-      setError(err?.message || 'Transport pools could not be loaded.');
+      setError(err?.message || t('pooling.sharedPools.loadError'));
     } finally {
       setLoading(false);
     }
@@ -139,6 +143,7 @@ export const SharedPoolsPage: React.FC = () => {
       {pool.my_booking && <div style={{ padding: 9, borderRadius: 9, background: '#E7EFE4', fontSize: 13 }}>Your join: {Number(pool.my_booking.quantity_kg || 0).toLocaleString()} kg · {String(pool.my_booking.status || 'JOINED').toUpperCase()}</div>}
       <div style={{ display: 'flex', gap: 9 }}>
         <button type="button" className="bf-mobile-btn-secondary" style={{ flex: 1 }} onClick={() => navigate(`/farmer-pooling/pools/${encodeURIComponent(id)}`)}>Details</button>
+        <button type="button" className="bf-mobile-btn-secondary" style={{ flex: 1, whiteSpace: 'nowrap' }} onClick={() => setRouteModalPoolId(id)}>View Route</button>
         {tab === 'nearby' && <button type="button" className="bf-mobile-btn-primary" disabled={!isOpen} style={{ flex: 1, padding: '0 10px', whiteSpace: 'nowrap', opacity: isOpen ? 1 : .55 }} onClick={() => void joinPool(id)}>{isOpen ? 'Join pool' : cap.remaining <= 0 ? 'Full' : 'Not open'} <ArrowRight size={16} /></button>}
         {tab === 'mine' && !['cancelled', 'completed'].includes(String(pool.pool_status || '').toLowerCase()) && (
           <button
@@ -165,7 +170,7 @@ export const SharedPoolsPage: React.FC = () => {
               }
             }}
           >
-            {cancellingPoolId === id ? 'Cancelling…' : 'Cancel pool'}
+            {cancellingPoolId === id ? t('pooling.sharedPools.cancelling') : t('pooling.sharedPools.cancelPool')}
           </button>
         )}
       </div>
@@ -268,6 +273,19 @@ export const SharedPoolsPage: React.FC = () => {
         {totalPools > 20 && <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12 }}><button type="button" className="bf-mobile-btn-secondary" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Previous</button><span>Page {page} · {totalPools} pools</span><button type="button" className="bf-mobile-btn-secondary" disabled={page * 20 >= totalPools} onClick={() => setPage((value) => value + 1)}>Next</button></div>}
       </main>
       <MobileBottomNav />
+      {routeModalPoolId && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pool route map"
+          style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15, 23, 42, 0.65)', display: 'grid', placeItems: 'center', padding: 16 }}
+          onClick={() => setRouteModalPoolId(null)}
+        >
+          <div style={{ width: '100%', maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+            <TransportRouteMap poolId={routeModalPoolId} onClose={() => setRouteModalPoolId(null)} />
+          </div>
+        </div>
+      )}
     </div></DesktopPageFrame>
   );
 };
