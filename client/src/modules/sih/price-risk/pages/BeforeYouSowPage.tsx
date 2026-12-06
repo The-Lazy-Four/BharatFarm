@@ -377,7 +377,7 @@ export const BeforeYouSowPage: React.FC = () => {
           {(!isMobile || step === 'map') && (
             <div style={cardStyle}>
               {selectedMandiId ? (
-                <MarketCentricMap externalMandiId={selectedMandiId} />
+                <MarketCentricMap externalMandiId={selectedMandiId.startsWith('agmarknet::') ? undefined : selectedMandiId} />
               ) : (
                 <div style={{ padding: 28, textAlign: 'center', color: '#52665B', fontSize: 14 }}>
                   Search and select a mandi to explore its 50 km agricultural catchment.
