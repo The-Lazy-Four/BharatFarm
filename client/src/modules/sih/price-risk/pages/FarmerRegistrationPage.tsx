@@ -81,7 +81,11 @@ export const FarmerRegistrationPage: React.FC = () => {
  };
 
  const handleFinish = async () => {
- if (!user || saving) return;
+ if (saving) return;
+ if (!user) {
+  navigate('/sih/price-risk', { replace: true });
+  return;
+ }
  setSaving(true);
  setSaveError('');
  try {
