@@ -24,6 +24,11 @@ export function startOptimizerProcess(): void {
   if (process.env.NODE_ENV === 'test' || process.env.SKIP_OPTIMIZER_SPAWN === 'true') {
     return;
   }
+  const configuredOptimizerUrl = process.env.OPTIMIZER_URL?.trim();
+  if (configuredOptimizerUrl && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\\d+)?\/?$/i.test(configuredOptimizerUrl)) {
+    logger.info(`[OptimizerProcess] Using remote optimizer at ${configuredOptimizerUrl}; local Python spawn skipped.`);
+    return;
+  }
   if (optimizerProc) {
     return;
   }
