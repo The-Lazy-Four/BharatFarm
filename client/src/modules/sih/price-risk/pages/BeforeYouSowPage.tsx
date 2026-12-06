@@ -14,6 +14,7 @@ import {
 import { useIsMobile } from '../../../../hooks/useIsMobile.js';
 import { usePriceRisk } from '../hooks/usePriceRisk.js';
 import { PriceRiskService } from '../priceRisk.service.js';
+import { SmartMandiService } from '../../smart-mandi/smartMandi.service.js';
 import { MarketCentricMap } from '../components/MarketCentricMap.js';
 
 const CROP_OPTIONS = [
@@ -68,14 +69,35 @@ export const BeforeYouSowPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    PriceRiskService.getMarketMap()
-      .then((data) => {
-        if (active && Array.isArray(data?.markets)) {
-          setAvailableMandis(data.markets);
+    Promise.allSettled([PriceRiskService.getMarketMap(), SmartMandiService.getLivePrices(false)])
+      .then(([mapRes, agmarkRes]) => {
+        if (!active) return;
+        const mapMarkets: any[] = mapRes.status === 'fulfilled' && Array.isArray(mapRes.value?.markets) ? mapRes.value.markets : [];
+        const agRecords: any[] = agmarkRes.status === 'fulfilled' && Array.isArray(agmarkRes.value?.records) ? agmarkRes.value.records : [];
+
+        const byKey = new Map<string, any>();
+        for (const m of mapMarkets) {
+          const key = `${String(m.market_name || '').trim().toLowerCase()}|${String(m.district || '').trim().toLowerCase()}`;
+          byKey.set(key, { ...m, hasCoords: true });
         }
-      })
-      .catch(() => {
-        if (active) setAvailableMandis([]);
+        for (const r of agRecords) {
+          const market = String(r.market || '').trim();
+          const district = String(r.district || '').trim();
+          const state = String(r.state || 'West Bengal').trim();
+          if (!market) continue;
+          const key = `${market.toLowerCase()}|${district.toLowerCase()}`;
+          if (!byKey.has(key)) {
+            byKey.set(key, {
+              mandi_id: `agmarknet::${key}`,
+              market_name: market,
+              district,
+              state,
+              hasCoords: false,
+            });
+          }
+        }
+        const merged = Array.from(byKey.values()).sort((a, b) => String(a.market_name).localeCompare(String(b.market_name)));
+        setAvailableMandis(merged);
       });
     return () => { active = false; };
   }, []);
@@ -312,7 +334,9 @@ export const BeforeYouSowPage: React.FC = () => {
                         }}
                       >
                         <strong style={{ color: '#173B2B', fontSize: 14 }}>{m.market_name}</strong>
-                        <div style={{ fontSize: 12, color: '#52665B' }}>{m.district}, {m.state} · Map-ready (verified)</div>
+                        <div style={{ fontSize: 12, color: '#52665B' }}>
+                          {m.district}, {m.state} · {m.hasCoords ? 'Map-ready (verified)' : 'AGMARKNET price-data'}
+                        </div>
                       </button>
                     );
                   })}
