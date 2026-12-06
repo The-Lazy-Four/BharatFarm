@@ -74,6 +74,8 @@ class RiskAnalysisResponse(BaseModel):
     crop: str
     season: str
     district: str
+    area_acres: float
+    expected_yield_quintals: float
     model_status: ModelStatusType
     risk_status: Literal["COMPUTED", "INSUFFICIENT_EVIDENCE"]
     profitability: ProfitabilityResult
