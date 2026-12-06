@@ -5,10 +5,10 @@ import { loadLeaflet } from '../../../farmer-pooling/components/TransportRouteMa
 
 const COLORS = ['#17613B', '#2563EB', '#D97706', '#9333EA', '#DC2626', '#0891B2', '#65A30D'];
 
-export const MarketCentricMap: React.FC<{ fallbackLocation?: { latitude?: number; longitude?: number } }> = ({ fallbackLocation }) => {
+export const MarketCentricMap: React.FC = () => {
   const mapElement = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<any>(null);
-  const [location, setLocation] = useState(fallbackLocation || {});
+  const [location, setLocation] = useState<{ latitude?: number; longitude?: number }>({});
   const [mapData, setMapData] = useState<any>(null);
   const [mandiId, setMandiId] = useState('');
   const [mandiSearch, setMandiSearch] = useState('');
@@ -17,9 +17,6 @@ export const MarketCentricMap: React.FC<{ fallbackLocation?: { latitude?: number
   const [locating, setLocating] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
-  useEffect(() => {
-    if (fallbackLocation?.latitude != null && fallbackLocation?.longitude != null) setLocation(fallbackLocation);
-  }, [fallbackLocation?.latitude, fallbackLocation?.longitude]);
   useEffect(() => {
     if (!navigator.geolocation) return;
     setLocating(true);
