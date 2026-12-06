@@ -11,6 +11,9 @@ export interface ShortestRoutePreview {
   distanceKm: number;
   durationSeconds: number | null;
   routeType: 'road' | 'straight-line';
+  alternatives?: Array<{ routeId: string; geometry: { type: 'LineString'; coordinates: number[][] }; distanceKm: number; durationSeconds: number | null }>;
+  alternativesAvailable?: boolean;
+  alternativesUnavailableReason?: string;
   message?: string;
 }
 
@@ -28,15 +31,6 @@ async function throttleOrsRequests(): Promise<void> {
 const isValidPoint = (point: RoutePreviewPoint) =>
   Number.isFinite(point.latitude) && Math.abs(point.latitude) <= 90
   && Number.isFinite(point.longitude) && Math.abs(point.longitude) <= 180;
-
-const straightDistanceKm = (from: RoutePreviewPoint, to: RoutePreviewPoint) => {
-  const radians = (degrees: number) => (degrees * Math.PI) / 180;
-  const dLat = radians(to.latitude - from.latitude);
-  const dLng = radians(to.longitude - from.longitude);
-  const a = Math.sin(dLat / 2) ** 2
-    + Math.cos(radians(from.latitude)) * Math.cos(radians(to.latitude)) * Math.sin(dLng / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-};
 
 const getApiBase = () => config.orsBaseUrl.replace(/\/$/, '');
 
@@ -92,70 +86,50 @@ export async function getShortestRoute(pickup: RoutePreviewPoint, destination: R
     [pickup.longitude, pickup.latitude],
     [destination.longitude, destination.latitude],
   ];
-  const includeAlternatives = straightDistanceKm(pickup, destination) <= 100;
-  const baseBody: Record<string, unknown> = {
-    coordinates,
-    preference: 'shortest',
-    instructions: false,
-    ...(includeAlternatives ? { alternative_routes: { target_count: 3, share_factor: 0.6, weight_factor: 1.4 } } : {}),
-  };
-
-  try {
-    let { response, data } = await requestDirections(baseBody);
-    if (isNoRoutablePoint(response, data)) {
-      ({ response, data } = await requestDirections({ ...baseBody, radiuses: [1000, 1000] }));
-      if (!response.ok && includeAlternatives && isAlternativeRouteError(response, data)) {
-        const noAlternatives = { ...baseBody };
-        delete noAlternatives.alternative_routes;
-        ({ response, data } = await requestDirections({ ...noAlternatives, radiuses: [1000, 1000] }));
-      }
-    } else if (!response.ok && includeAlternatives && isAlternativeRouteError(response, data)) {
-      const noAlternatives = { ...baseBody };
-      delete noAlternatives.alternative_routes;
-      ({ response, data } = await requestDirections(noAlternatives));
-      if (isNoRoutablePoint(response, data)) {
-        ({ response, data } = await requestDirections({ ...noAlternatives, radiuses: [1000, 1000] }));
-      }
-    } else if (!response.ok) {
-      if (response.status === 429 || response.status >= 500) {
-        throw new Error(`OpenRouteService returned HTTP ${response.status}.`);
-      }
-      ({ response, data } = await requestDirections(baseBody));
-      if (isNoRoutablePoint(response, data)) {
-        ({ response, data } = await requestDirections({ ...baseBody, radiuses: [1000, 1000] }));
-      }
+  const body: Record<string, unknown> = { coordinates, preference: 'shortest', instructions: false };
+  const directResponse = await requestDirections(body);
+  if (!directResponse.response.ok) throw new Error(`OpenRouteService direct route returned HTTP ${directResponse.response.status}.`);
+  const toCandidates = (features: any[]) => features.filter((feature) => feature?.geometry?.type === 'LineString'
+    && Array.isArray(feature.geometry.coordinates) && feature.geometry.coordinates.length >= 2
+    && Number.isFinite(Number(feature?.properties?.summary?.distance))
+    && Number.isFinite(Number(feature?.properties?.summary?.duration)))
+    .map((feature) => ({
+      routeId: '',
+      geometry: feature.geometry,
+      distanceKm: Number((Number(feature.properties.summary.distance) / 1000).toFixed(2)),
+      durationSeconds: Number(feature.properties.summary.duration),
+    }));
+  let candidates = toCandidates(Array.isArray(directResponse.data?.features) ? directResponse.data.features : []);
+  if (!candidates.length) throw new Error('OpenRouteService returned no valid direct road geometry.');
+  const primaryKm = Math.min(...candidates.map((route) => route.distanceKm));
+  let alternativesUnavailableReason: string | undefined;
+  if (primaryKm <= 100) {
+    const alternativeResponse = await requestDirections({ ...body, alternative_routes: { target_count: 3, share_factor: 0.6, weight_factor: 1.4 } });
+    if (alternativeResponse.response.ok) {
+      const returned = toCandidates(Array.isArray(alternativeResponse.data?.features) ? alternativeResponse.data.features : []);
+      if (returned.length) candidates = returned;
+      else alternativesUnavailableReason = 'OpenRouteService returned no additional valid alternatives.';
+    } else if (isAlternativeRouteError(alternativeResponse.response, alternativeResponse.data)) {
+      alternativesUnavailableReason = 'OpenRouteService does not support alternatives for this route.';
+    } else {
+      alternativesUnavailableReason = `Alternative routes unavailable (HTTP ${alternativeResponse.response.status}); the verified direct route is shown.`;
     }
-
-    if (!response.ok) throw new Error(`OpenRouteService returned HTTP ${response.status}.`);
-    const features = Array.isArray(data?.features) ? data.features : [];
-    const shortest = features
-      .filter((feature: any) => feature?.geometry && typeof feature?.properties?.summary?.distance === 'number'
-        && Number.isFinite(feature.properties.summary.distance))
-      .sort((a: any, b: any) => Number(a.properties.summary.distance) - Number(b.properties.summary.distance))[0];
-    if (!shortest) throw new Error('OpenRouteService returned no usable road route.');
-    const result: ShortestRoutePreview = {
-      geometry: shortest.geometry,
-      distanceKm: Number((Number(shortest.properties.summary.distance) / 1000).toFixed(2)),
-      durationSeconds: typeof shortest.properties.summary.duration === 'number' && Number.isFinite(shortest.properties.summary.duration)
-        ? shortest.properties.summary.duration
-        : null,
-      routeType: 'road',
-    };
-    routeCache.set(cacheKey, result);
-    return result;
-  } catch (error: any) {
-    const message = Number(/HTTP (\d+)/.exec(String(error?.message || ''))?.[1]) === 429
-      ? 'OpenRouteService is busy (rate limit). Showing straight-line distance'
-      : 'Showing straight-line distance';
-    const result: ShortestRoutePreview = {
-      geometry: { type: 'LineString', coordinates },
-      distanceKm: Number(straightDistanceKm(pickup, destination).toFixed(2)),
-      durationSeconds: null,
-      routeType: 'straight-line',
-      message,
-    };
-    return result;
+  } else {
+    alternativesUnavailableReason = 'Native OpenRouteService alternatives are limited to routes up to 100 km; the verified direct route is shown.';
   }
+  candidates = candidates.sort((a, b) => a.distanceKm - b.distanceKm).map((route, index) => ({ ...route, routeId: `ors-route-${index + 1}` }));
+  const shortest = candidates[0];
+  const result: ShortestRoutePreview = {
+    geometry: shortest.geometry,
+    distanceKm: shortest.distanceKm,
+    durationSeconds: shortest.durationSeconds,
+    routeType: 'road',
+    alternatives: candidates,
+    alternativesAvailable: candidates.length > 1,
+    alternativesUnavailableReason: candidates.length > 1 ? undefined : alternativesUnavailableReason || 'OpenRouteService returned only one route.',
+  };
+  routeCache.set(cacheKey, result);
+  return result;
 }
 
 export async function geocodeMandi(name: string, district: string, state: string): Promise<{ latitude: number; longitude: number }> {

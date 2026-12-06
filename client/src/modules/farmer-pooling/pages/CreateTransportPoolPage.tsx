@@ -1,14 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Map as MapIcon, MapPin, Package, Truck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock3, Map as MapIcon, MapPin, Package, Route, Truck } from 'lucide-react';
 import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives.js';
 import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { CropListingDto, DriverCandidateDto, FarmerPoolingService } from '../farmerPooling.service.js';
 import { MandiAutocomplete, MandiOption } from '../components/MandiAutocomplete.js';
 import { RoutePreviewMap } from '../components/RoutePreviewMap.js';
+import { RouteReviewMap } from '../components/RouteReviewMap.js';
 import { demoDriverWorkflow } from '../demoDriverWorkflow.js';
-import { resolveMandiCoordinates, RoutePoint } from '../routePreview.service.js';
+import { getShortestRoute, resolveMandiCoordinates, RoutePoint, RoutePreviewResult } from '../routePreview.service.js';
 import { useLanguage } from '../../../context/LanguageContext';
 
 const STEP_LABELS: Array<{ key: string; fallback: string }> = [
@@ -92,6 +93,9 @@ export const CreateTransportPoolPage: React.FC = () => {
   const [routeDestination, setRouteDestination] = useState<RoutePoint | null>(null);
   const [routeDestinationLoading, setRouteDestinationLoading] = useState(false);
   const [routeDestinationError, setRouteDestinationError] = useState('');
+  const [reviewRoute, setReviewRoute] = useState<RoutePreviewResult | null>(null);
+  const [reviewRouteLoading, setReviewRouteLoading] = useState(false);
+  const [selectedRouteId, setSelectedRouteId] = useState('');
   const [listings, setListings] = useState<CropListingDto[]>([]);
   const [listingIds, setListingIds] = useState<string[]>([]);
   const [vehicleCapacity, setVehicleCapacity] = useState('5000');
@@ -114,24 +118,12 @@ export const CreateTransportPoolPage: React.FC = () => {
     if (!selectedMandi) return;
     const requestedMandi = selectedMandi;
     setRoutePreviewOpen(true);
-    setRoutePickup(null);
+    setRoutePickup(DEFAULT_ROUTE_PICKUP);
     setRoutePickupError('');
-    setRoutePickupLoading(true);
+    setRoutePickupLoading(false);
     setRouteDestination(null);
     setRouteDestinationError('');
     setRouteDestinationLoading(true);
-
-    const pickupTask = (async () => {
-      try {
-        const gps = await getFreshPreciseLocation();
-        setRoutePickup(gps);
-      } catch (gpsError: any) {
-        setRoutePickupError(gpsError?.message || t('pooling.createPool.gpsUnavailable'));
-        setRoutePickup(DEFAULT_ROUTE_PICKUP);
-      } finally {
-        setRoutePickupLoading(false);
-      }
-    })();
 
     const destinationTask = resolveMandiCoordinates(requestedMandi.market, requestedMandi.district, requestedMandi.state)
       .then((coordinates) => {
@@ -145,8 +137,31 @@ export const CreateTransportPoolPage: React.FC = () => {
       .catch(() => setRouteDestinationError(t('pooling.createPool.mandiUnavailable')))
       .finally(() => setRouteDestinationLoading(false));
 
-    await Promise.all([pickupTask, destinationTask]);
+    await destinationTask;
   };
+
+  useEffect(() => {
+    if (step !== 3 || !selectedMandi) return;
+    let active = true;
+    setReviewRoute(null);
+    setReviewRouteLoading(true);
+    const loadRoute = async () => {
+      const destination = routeDestination || {
+        label: [selectedMandi.market, selectedMandi.district, selectedMandi.state].filter(Boolean).join(', '),
+        ...(await resolveMandiCoordinates(selectedMandi.market, selectedMandi.district, selectedMandi.state)),
+      };
+      if (!routeDestination) setRouteDestination(destination);
+      return getShortestRoute(DEFAULT_ROUTE_PICKUP, destination, { demoCapacityKg: Number(vehicleCapacity) });
+    };
+    void loadRoute().then((route) => { if (active) { setReviewRoute(route); setSelectedRouteId(route.journeyRoutes?.[0]?.routeId || route.alternatives?.[0]?.routeId || ''); } }).catch(() => { if (active) setReviewRoute(null); }).finally(() => { if (active) setReviewRouteLoading(false); });
+    return () => { active = false; };
+  }, [step, selectedMandi, routeDestination, vehicleCapacity]);
+
+  const selectedRoute = reviewRoute?.journeyRoutes?.find((candidate) => candidate.routeId === selectedRouteId) || reviewRoute?.alternatives?.find((candidate) => candidate.routeId === selectedRouteId) || (reviewRoute ? {
+    routeId: 'shortest', geometry: reviewRoute.geometry, distanceKm: reviewRoute.distanceKm, durationSeconds: reviewRoute.durationSeconds,
+  } : null);
+  const selectedJourney = reviewRoute?.journeyRoutes?.find((candidate) => candidate.routeId === selectedRouteId) || null;
+  const reviewRoutes = reviewRoute?.journeyRoutes?.length ? reviewRoute.journeyRoutes : reviewRoute?.alternatives?.length ? reviewRoute.alternatives : reviewRoute ? [{ routeId: 'shortest', geometry: reviewRoute.geometry, distanceKm: reviewRoute.distanceKm, durationSeconds: reviewRoute.durationSeconds }] : [];
 
   useEffect(() => {
     if (step !== 1 || listings.length) return;
@@ -285,13 +300,13 @@ export const CreateTransportPoolPage: React.FC = () => {
   }
 
   const capacityKg = Number(vehicleCapacity) || 0;
-  const STEP_KEYS = ['pooling.createPool.stepDestination', 'pooling.createPool.stepVehicle', 'pooling.createPool.stepTiming', 'pooling.createPool.stepReview'] as const;
+  const STEP_KEYS = ['Destination', 'Crop & Load', 'Pickup & Schedule', 'Route & Review'] as const;
 
   return <DesktopPageFrame className="bf-transport-shell"><div className="bf-mobile-shell bf-transport-page" style={{ minHeight: '100vh', paddingBottom: 90 }}>
-    <MobilePageHeader title={t('pooling.createPool.pageTitle')} subtitle={`${t('pooling.createPool.step')} ${step + 1} ${t('pooling.createPool.of')} ${STEP_KEYS.length} · ${t(STEP_KEYS[step])}`} backTo="/farmer-pooling/pools" />
+    <MobilePageHeader title={t('pooling.createPool.pageTitle')} subtitle={`${t('pooling.createPool.step')} ${step + 1} ${t('pooling.createPool.of')} ${STEP_KEYS.length} · ${STEP_KEYS[step]}`} backTo="/farmer-pooling/pools" />
     <main className="bf-transport-form-layout" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }} aria-label={`${t('pooling.createPool.step')} ${step + 1} ${t('pooling.createPool.of')} 4`}>
-        {STEP_KEYS.map((key, index) => <div key={key}><div style={{ height: 6, borderRadius: 99, background: index <= step ? '#246B48' : '#DCE3D9', marginBottom: 5 }} /><span style={{ fontSize: 11, color: index === step ? '#153C2B' : '#59685F', fontWeight: index === step ? 800 : 600 }}>{t(key)}</span></div>)}
+      <div className="bf-pool-stepper" aria-label={`${t('pooling.createPool.step')} ${step + 1} ${t('pooling.createPool.of')} 4`}>
+        {STEP_KEYS.map((key, index) => <div key={key} className={index === step ? 'is-current' : index < step ? 'is-done' : ''}><span>{index + 1}</span><b>{key}</b>{index < STEP_KEYS.length - 1 && <i>→</i>}</div>)}
       </div>
       {error && <div role="alert" className="bf-mobile-card" style={{ color: '#A33D35' }}>{error}</div>}
 
@@ -302,6 +317,8 @@ export const CreateTransportPoolPage: React.FC = () => {
           selectedMandi={selectedMandi}
           onSelect={(mandi) => {
             setSelectedMandi(mandi);
+            setRouteDestination(null);
+            setReviewRoute(null);
             if (!mandi) {
               setRoutePreviewOpen(false);
               setRoutePickup(null);
@@ -412,7 +429,19 @@ export const CreateTransportPoolPage: React.FC = () => {
       </section>}
 
       {step === 3 && <section className="bf-mobile-card" style={{ display: 'grid', gap: 12 }}>
-        <h2 style={{ margin: 0, color: '#153C2B' }}>{t('pooling.createPool.reviewTitle')}</h2>
+        <div className="bf-route-review-heading"><div><Route size={22} /><div><h2>Choose Your Route</h2><p>Compare optimized farmer pickup sequences connecting Haldia to your selected market.</p></div></div><button type="button" className="bf-mobile-btn-secondary" disabled={!selectedMandi} onClick={() => void showRoutePreview()}><MapIcon size={17} /> Route Map</button></div>
+        {reviewRouteLoading ? <div className="bf-route-choice">Finding verified farmer pickup routes...</div> : reviewRoute?.journeyRoutes?.length ? reviewRoute.journeyRoutes.map((candidate, index) => {
+          const isSelected = candidate.routeId === selectedRouteId;
+          const optimized = reviewRoute.journeyRoutes?.[0];
+          const delta = Math.max(0, candidate.distanceKm - (optimized?.distanceKm || candidate.distanceKm));
+          const extraMinutes = Math.max(0, Math.round((candidate.durationSeconds - (optimized?.durationSeconds || 0)) / 60));
+          return <button type="button" key={candidate.routeId} className={`bf-route-choice bf-journey-choice-${index} ${isSelected ? 'bf-route-choice-selected' : ''}`} onClick={() => setSelectedRouteId(candidate.routeId)}><span className="bf-route-choice-radio">{isSelected && <CheckCircle2 size={15} />}</span><span className="bf-route-choice-content"><strong>{candidate.label} {candidate.optimized && <span>Shortest ORS route</span>}</strong><span className="bf-route-metrics"><span><MapPin size={16} /> {candidate.distanceKm.toFixed(2)} km by road{index > 0 ? ` +${delta.toFixed(2)} km` : ''}</span><span><Clock3 size={16} /> {Math.floor(candidate.durationSeconds / 3600)} hr {Math.round((candidate.durationSeconds % 3600) / 60)} min{index > 0 ? ` +${extraMinutes} min` : ''}</span></span><span className="bf-route-via">Haldia {'>'} {candidate.orderedStops.map((stop) => stop.displayName).join(' > ')} {'>'} {selectedMandi?.market}</span></span></button>;
+        }) : <div className="bf-route-choice">{reviewRoute ? `Only the direct road route is available: ${reviewRoute.distanceKm.toFixed(2)} km.` : 'Route unavailable'}</div>}
+        {reviewRoute?.alternatives?.length ? <details className="bf-direct-route-options"><summary>Direct Haldia &gt; mandi routes (without farmer pickups)</summary>{reviewRoute.alternatives.map((route, index) => <div key={route.routeId}>{index === 0 ? 'Shortest direct route' : `Direct alternative ${index}`} - {route.distanceKm.toFixed(2)} km</div>)}</details> : null}
+        {reviewRoute?.demoModeEnabled && <div className="bf-route-notice">Demo farmer stops are for route preview only. They do not join this pool or create bookings.</div>}
+        {reviewRoute?.warnings?.map((warning) => <div key={warning} className="bf-route-notice">{warning}</div>)}
+        <div className="bf-route-review-layout"><div>{routeDestination && <RouteReviewMap pickup={DEFAULT_ROUTE_PICKUP} destination={routeDestination} routes={reviewRoutes} selectedRouteId={selectedRoute?.routeId || ''} />}</div><div className="bf-route-summary"><h3>Optimized Journey Summary</h3><div><span>Total road distance</span><strong>{selectedRoute ? `${selectedRoute.distanceKm.toFixed(2)} km` : 'Calculating...'}</strong></div><div><span>Estimated time</span><strong>{selectedRoute?.durationSeconds != null ? `${Math.floor(selectedRoute.durationSeconds / 3600)} hr ${Math.round((selectedRoute.durationSeconds % 3600) / 60)} min` : '?'}</strong></div><div><span>Pickup sequence</span><strong>{selectedJourney ? selectedJourney.orderedStops.map((stop) => stop.displayName).join(' > ') : 'Haldia > mandi'}</strong></div><div><span>Demo farmers</span><strong>{selectedJourney?.orderedStops.length ?? 0}</strong></div><div><span>Total load</span><strong>{availableKg.toLocaleString()} kg</strong></div><div><span>Vehicle</span><strong>{vehicleType} / {capacityKg.toLocaleString()} kg</strong></div><div className="bf-capacity-row"><span>Capacity utilization</span><strong>{capacityKg ? Math.min(100, Math.round(availableKg / capacityKg * 100)) : 0}%</strong><div><i style={{ width: `${capacityKg ? Math.min(100, Math.round(availableKg / capacityKg * 100)) : 0}%` }} /></div></div><div><span>Destination</span><strong>{selectedMandi ? `${selectedMandi.market}, ${selectedMandi.district}` : 'Not selected'}</strong></div><div><span>Departure</span><strong>{departureDate || t('pooling.createPool.todayDefault')}</strong></div><div><span>Pickup</span><strong>Haldia</strong></div></div></div>
+        {reviewRoute?.routeType === 'straight-line' && <div role="status" className="bf-route-notice">Road routing is unavailable right now; the displayed distance is a straight-line estimate.</div>}
         <div><small style={{ color: '#59685F' }}>{t('pooling.createPool.destinationLabel')}</small><div style={{ fontWeight: 700 }}>{selectedMandi ? `${selectedMandi.market}${selectedMandi.district ? ` (${selectedMandi.district})` : ''}` : ''}</div></div>
         <div><small style={{ color: '#59685F' }}>{t('pooling.createPool.cropListingsLabel')}</small><div style={{ fontWeight: 700 }}>{selected.map((item) => item.commodity || item.crop_name || 'Crop').join(', ')}</div></div>
         <div><small style={{ color: '#59685F' }}>{t('pooling.createPool.loadVehicleLabel')}</small><div style={{ fontWeight: 700 }}>{availableKg.toLocaleString()} kg · {vehicleType} / {capacityKg.toLocaleString()} kg</div></div>
@@ -432,6 +461,7 @@ export const CreateTransportPoolPage: React.FC = () => {
       pickupError={routePickupError}
       destinationLoading={routeDestinationLoading}
       destinationError={routeDestinationError}
+      demoCapacityKg={Number(vehicleCapacity)}
       onRetryPickup={() => void showRoutePreview()}
       onClose={() => { setRoutePreviewOpen(false); setRoutePickup(null); }}
     />}

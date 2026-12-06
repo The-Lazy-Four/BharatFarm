@@ -16,6 +16,7 @@ import { getSupabaseAdminClient } from '../config/supabase.js';
 import { RoadRoutingService } from '../services/logistics/roadRouting.service.js';
 import { getOrComputePoolRoute } from '../services/logistics/poolRoute.service.js';
 import { geocodeMandi, getShortestRoute, reverseGeocodePoint } from '../services/logistics/routePreview.service.js';
+import { buildDemoRoutePreview } from '../services/logistics/demoRoutePreview.service.js';
 import { FarmerGroupingService } from '../services/logistics/farmerGrouping.service.js';
 import { CostAllocationService } from '../services/logistics/costAllocation.service.js';
 import { PoolCompatibilityService } from '../services/logistics/poolCompatibility.service.js';
@@ -91,8 +92,16 @@ router.post('/route-preview', asyncHandler(async (req: AuthenticatedRequest, res
     return ApiResponse.error(res, 'Valid pickup and mandi coordinates are required.', 'BAD_REQUEST', 400);
   }
 
-  const pickupPoint = { label: 'Current GPS location', latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) };
-  const destinationPoint = { label: String(destination.label || 'Destination'), latitude: Number(destination.latitude), longitude: Number(destination.longitude) };
+  const pickupPoint = { id: 'origin-haldia', label: String(pickup.label || 'Haldia Pickup'), latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) };
+  const destinationPoint = { id: 'destination-mandi', label: String(destination.label || 'Destination'), latitude: Number(destination.latitude), longitude: Number(destination.longitude) };
+  if (req.body?.demoCapacityKg !== undefined) {
+    try {
+      const route = await buildDemoRoutePreview(pickupPoint, destinationPoint, Number(req.body.demoCapacityKg));
+      return ApiResponse.success(res, route, 'Optimized demo pickup route preview ready');
+    } catch (routeError: any) {
+      return ApiResponse.error(res, routeError?.message || 'Could not generate verified demo pickup routes.', routeError?.code || 'DEMO_ROUTE_PREVIEW_FAILED', routeError?.statusCode || 502);
+    }
+  }
   const [route, pickupPlaceName] = await Promise.all([
     getShortestRoute(pickupPoint, destinationPoint),
     reverseGeocodePoint(pickupPoint),

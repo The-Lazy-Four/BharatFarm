@@ -93,6 +93,35 @@ async function fetchWithRetry(url: string, init: RequestInit, retries = 2): Prom
   throw new Error('Routing unavailable: exhausted retries.');
 }
 
+function getOrsBaseUrl(): string {
+  const configured = config.orsBaseUrl.trim().replace(/\/$/, '');
+  try {
+    const parsed = new URL(configured);
+    // The legacy ORS host was shut down in November 2026. Normalize old
+    // deployment settings (and the old Playground's extra /heigit segment).
+    if (parsed.hostname === 'api.openrouteservice.org') {
+      parsed.hostname = 'api.heigit.org';
+      parsed.pathname = '/openrouteservice';
+    } else if (parsed.hostname === 'api.heigit.org') {
+      const path = parsed.pathname.replace(/\/+$/, '').replace(/^\/heigit(?=\/)/, '');
+      parsed.pathname = path === '' || path === '/' ? '/openrouteservice' : path;
+    }
+    return parsed.toString().replace(/\/$/, '');
+  } catch {
+    return configured;
+  }
+}
+
+async function orsFailureDetail(response: Response): Promise<string> {
+  try {
+    const data = await response.clone().json() as { error?: { message?: string; code?: number }; message?: string };
+    const message = data.error?.message || data.message;
+    return message ? ` (${String(message).slice(0, 240)})` : '';
+  } catch {
+    return '';
+  }
+}
+
 // ============================================================================
 // In-Memory Route/Matrix Cache (keyed by coordinates + profile)
 // ============================================================================
@@ -147,7 +176,7 @@ export class OrsRoutingProvider implements IRoadRoutingProvider {
     const cached = matrixCache.get(key);
     if (cached) return cached;
 
-    const baseUrl = config.orsBaseUrl.replace(/\/$/, '');
+    const baseUrl = getOrsBaseUrl();
     const locations = points.map((p) => [p.longitude, p.latitude]);
 
     const res = await fetchWithRetry(`${baseUrl}/v2/matrix/${profile}`, {
@@ -160,7 +189,7 @@ export class OrsRoutingProvider implements IRoadRoutingProvider {
       if (profile === 'driving-hgv') {
         return this.fetchMatrix(points, 'driving-car');
       }
-      throw new Error(`Routing unavailable: ORS Matrix returned HTTP ${res.status}`);
+      throw new Error(`Routing unavailable: ORS Matrix returned HTTP ${res.status}${await orsFailureDetail(res)}`);
     }
 
     const data = (await res.json()) as {
@@ -174,10 +203,10 @@ export class OrsRoutingProvider implements IRoadRoutingProvider {
 
     const result: RoadMatrix = {
       distancesKm: data.distances.map((row) =>
-        row.map((d) => (d === null || d === undefined ? null : Number((d / 1000).toFixed(2))))
+        row.map((d) => (d === null || d === undefined ? null : d / 1000))
       ),
       durationsMin: data.durations.map((row) =>
-        row.map((t) => (t === null || t === undefined ? null : Number((t / 60).toFixed(1))))
+        row.map((t) => (t === null || t === undefined ? null : t / 60))
       ),
       provider: this.name,
       profile
@@ -193,7 +222,7 @@ export class OrsRoutingProvider implements IRoadRoutingProvider {
     const cached = directionsCache.get(key);
     if (cached) return cached;
 
-    const baseUrl = config.orsBaseUrl.replace(/\/$/, '');
+    const baseUrl = getOrsBaseUrl();
     const coordinates = points.map((p) => [p.longitude, p.latitude]);
 
     const res = await fetchWithRetry(`${baseUrl}/v2/directions/${profile}/geojson`, {
@@ -206,7 +235,7 @@ export class OrsRoutingProvider implements IRoadRoutingProvider {
       if (profile === 'driving-hgv') {
         return this.fetchDirections(points, 'driving-car');
       }
-      throw new Error(`Routing unavailable: ORS Directions returned HTTP ${res.status}`);
+      throw new Error(`Routing unavailable: ORS Directions returned HTTP ${res.status}${await orsFailureDetail(res)}`);
     }
 
     const data = (await res.json()) as {
@@ -222,8 +251,8 @@ export class OrsRoutingProvider implements IRoadRoutingProvider {
     }
 
     const result: DirectionsResult = {
-      distanceKm: Number((summary.distance / 1000).toFixed(2)),
-      durationMin: Number((summary.duration / 60).toFixed(1)),
+      distanceKm: summary.distance / 1000,
+      durationMin: summary.duration / 60,
       geometry: data.features?.[0]?.geometry,
       provider: this.name,
       profile
@@ -238,7 +267,7 @@ export class OrsRoutingProvider implements IRoadRoutingProvider {
     const key = buildCacheKey(points, `ors-alternatives-${profile}`);
     const cached = alternativesCache.get(key);
     if (cached) return cached;
-    const baseUrl = config.orsBaseUrl.replace(/\/$/, '');
+    const baseUrl = getOrsBaseUrl();
     const coordinates = points.map((point) => [point.longitude, point.latitude]);
     const res = await fetchWithRetry(`${baseUrl}/v2/directions/${profile}/geojson`, {
       method: 'POST', headers: this.getHeaders(),
@@ -246,7 +275,7 @@ export class OrsRoutingProvider implements IRoadRoutingProvider {
     });
     if (!res.ok) {
       if (profile === 'driving-hgv') return this.fetchDirectionsAlternatives(points, 'driving-car');
-      throw new Error(`Routing unavailable: ORS alternative routes returned HTTP ${res.status}`);
+      throw new Error(`Routing unavailable: ORS alternative routes returned HTTP ${res.status}${await orsFailureDetail(res)}`);
     }
     const data = await res.json() as { features?: Array<{ geometry?: unknown; properties?: { summary?: { distance?: number; duration?: number } } }> };
     const routes = (data.features ?? []).flatMap((feature, index) => {

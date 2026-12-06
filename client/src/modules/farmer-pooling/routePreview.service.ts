@@ -18,6 +18,24 @@ export interface RoutePreviewResult {
   distanceKm: number;
   durationSeconds: number | null;
   routeType: 'road' | 'straight-line';
+  alternatives?: Array<{ routeId: string; geometry: { type: 'LineString'; coordinates: number[][] }; distanceKm: number; durationSeconds: number | null }>;
+  alternativesAvailable?: boolean;
+  alternativesUnavailableReason?: string;
+  journeyRoutes?: Array<{
+    routeId: string; label: string; optimized: boolean; geometry: { type: 'LineString'; coordinates: number[][] };
+    distanceKm: number; durationSeconds: number; matrixDistanceKm: number; matrixDurationMin: number;
+    addedDistanceKm: number; addedDurationSeconds: number;
+    orderedStops: Array<{ id: string; label: string; latitude: number; longitude: number; quantityKg?: number; demo?: boolean; displayName: string; farmLabel?: string; crop?: string; stopOrder: number }>;
+  }>;
+  directDistanceKm?: number;
+  selectedJourneyId?: string;
+  demoModeEnabled?: boolean;
+  demoFarmers?: number;
+  evaluatedPermutations?: number;
+  totalCargoKg?: number;
+  capacityKg?: number;
+  capacityUtilizationPct?: number;
+  warnings?: string[];
   message?: string;
   pickupPlaceName?: string | null;
 }
@@ -30,30 +48,14 @@ export async function resolveMandiCoordinates(name: string, district: string, st
   return { latitude: Number(response.data.latitude), longitude: Number(response.data.longitude) };
 }
 
-const straightLineFallback = (pickup: RoutePoint, destination: RoutePoint): RoutePreviewResult => {
-  const radians = (degrees: number) => (degrees * Math.PI) / 180;
-  const dLat = radians(destination.latitude - pickup.latitude);
-  const dLng = radians(destination.longitude - pickup.longitude);
-  const a = Math.sin(dLat / 2) ** 2
-    + Math.cos(radians(pickup.latitude)) * Math.cos(radians(destination.latitude)) * Math.sin(dLng / 2) ** 2;
-  return {
-    geometry: {
-      type: 'LineString',
-      coordinates: [[pickup.longitude, pickup.latitude], [destination.longitude, destination.latitude]],
-    },
-    distanceKm: Number((6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2)),
-    durationSeconds: null,
-    routeType: 'straight-line',
-    message: 'Showing straight-line distance',
-  };
-};
-
-export async function getShortestRoute(pickup: RoutePoint, destination: RoutePoint): Promise<RoutePreviewResult> {
+export async function getShortestRoute(pickup: RoutePoint, destination: RoutePoint, options?: { demoCapacityKg?: number }): Promise<RoutePreviewResult> {
+  let lastError = 'OpenRouteService did not return a valid road route.';
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const response = await ApiClient.post<RoutePreviewResult>('/pools/route-preview', { pickup, destination });
+    const response = await ApiClient.post<RoutePreviewResult>('/pools/route-preview', { pickup, destination, ...(options?.demoCapacityKg ? { demoCapacityKg: options.demoCapacityKg } : {}) });
     if (response.success && response.data?.geometry && Number.isFinite(Number(response.data.distanceKm))) {
       return response.data;
     }
+    lastError = response.error?.message || lastError;
   }
-  return straightLineFallback(pickup, destination);
+  throw new Error(lastError);
 }

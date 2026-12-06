@@ -833,6 +833,60 @@ a {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
+/* Route and review step: responsive transport journey summary */
+.bf-pool-stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border: 1px solid #e0e9df; border-radius: 15px; background: #fff; }
+.bf-pool-stepper > div { position: relative; display: flex; align-items: center; gap: 8px; color: #738177; font-size: 12px; }
+.bf-pool-stepper > div > span { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%; background: #e7eee8; font-weight: 800; }
+.bf-pool-stepper > div.is-done > span,.bf-pool-stepper > div.is-current > span { background: #23874c; color: white; }
+.bf-pool-stepper > div.is-current { color: #174a31; font-weight: 800; }
+.bf-pool-stepper > div > i { margin-left: 8px; color: #3b9863; font-style: normal; }
+.bf-route-review { border: 1px solid #dfe9df !important; border-radius: 19px !important; background: linear-gradient(155deg,#fff,#f7faf6) !important; box-shadow: 0 10px 28px rgba(19,60,39,.08) !important; }
+.bf-route-review-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.bf-route-review-heading > div { display: flex; align-items: flex-start; gap: 11px; color: #21834d; }
+.bf-route-review-heading h2 { margin: 0; color: #153c2b; font-size: 22px; }
+.bf-route-review-heading p { margin: 4px 0 0; color: #617369; font-size: 13px; }
+.bf-route-choice { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid #d8e5d9; border-radius: 14px; background: #fff; }
+.bf-route-choice-selected { border: 2px solid #3a9b5a; background: linear-gradient(110deg,#eef9ee,#fff); }
+.bf-route-choice-radio { display: grid; place-items: center; width: 25px; height: 25px; flex: none; border: 2px solid #318b4e; border-radius: 50%; color: #21834d; font-weight: 900; }
+.bf-route-choice-content { display: grid; gap: 9px; }
+.bf-route-choice-content > strong { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #173d29; font-size: 17px; }
+.bf-route-choice-content > strong span { padding: 4px 9px; border-radius: 999px; background: #d7f0d9; color: #27733d; font-size: 11px; }
+.bf-route-metrics { display: flex; flex-wrap: wrap; gap: 18px; color: #293c31; font-weight: 700; }
+.bf-route-metrics > span { display: inline-flex; align-items: center; gap: 7px; }
+.bf-route-review-layout { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(250px,.8fr); gap: 14px; }
+.bf-route-map-promo { position: relative; min-height: 240px; display: flex; align-items: center; justify-content: space-around; gap: 12px; padding: 22px; overflow: hidden; border-radius: 16px; color: white; background: linear-gradient(90deg,rgba(5,54,37,.86),rgba(12,86,65,.58)),url('/assets/images/unsplash/transport-truck.jpg') center/cover; }
+.bf-route-map-promo > span { padding: 8px 11px; border-radius: 10px; background: rgba(255,255,255,.94); color: #173d29; font-size: 12px; font-weight: 800; }
+.bf-route-map-promo > i { color: #ffcf53; font-size: 27px; font-style: normal; }
+.bf-route-map-promo > button { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 7px; padding: 9px 12px; border: 0; border-radius: 10px; background: #fff; color: #17613b; font-weight: 800; }
+.bf-route-review-map-wrap { position: relative; height: 360px; min-height: 260px; overflow: hidden; border: 1px solid #d7e1d8; border-radius: 16px; background: #e3e9e2; }
+.bf-route-review-map { position: absolute; inset: 0; }
+.bf-route-review-map-error { position: absolute; z-index: 500; top: 12px; left: 12px; padding: 8px 11px; border-radius: 9px; background: #fff; color: #9e3a31; }
+.bf-route-map-legend { position: absolute; z-index: 450; right: 12px; bottom: 12px; display: grid; gap: 6px; padding: 9px 11px; border-radius: 10px; background: rgba(255,255,255,.94); color: #294536; font-size: 12px; font-weight: 700; box-shadow: 0 2px 10px rgba(0,0,0,.16); }
+.bf-route-map-legend span { display: flex; align-items: center; gap: 7px; }
+.bf-route-map-legend i { width: 20px; height: 4px; border-radius: 4px; background: #168a45; }
+.bf-route-map-legend i.journey-alt-1 { background: #1687d4; }
+.bf-route-map-legend i.journey-alt-2 { background: #ed9415; }
+.bf-route-map-legend i.journey-alt-3 { background: #9855d5; }
+.bf-route-via { display:block;margin-top:7px;color:#607367;font-size:12px;line-height:1.45; }
+.bf-journey-choice-0 { border-left:4px solid #168a45; }
+.bf-journey-choice-1 { border-left:4px solid #1687d4; }
+.bf-journey-choice-2 { border-left:4px solid #ed9415; }
+.bf-journey-choice-3 { border-left:4px solid #9855d5; }
+.bf-direct-route-options { padding:10px 12px;border:1px solid #dfe8e0;border-radius:12px;background:#f8faf7;color:#51675a;font-size:12px; }
+.bf-direct-route-options summary { color:#244b34;font-weight:750;cursor:pointer; }
+.bf-direct-route-options div { padding-top:8px; }
+.bf-route-choice[type="button"],button.bf-route-choice { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+.bf-route-summary { display: grid; gap: 8px; padding: 14px; border: 1px solid #e0e9e0; border-radius: 15px; background: #fff; }
+.bf-route-summary h3 { margin: 0 0 3px; color: #174a31; }
+.bf-route-summary > div { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 7px; border-bottom: 1px solid #edf1ec; font-size: 13px; }
+.bf-route-summary > div span { color: #65766b; }
+.bf-route-summary > div strong { text-align: right; color: #1f3929; }
+.bf-route-summary > .bf-capacity-row { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.bf-route-summary > .bf-capacity-row > div { grid-column: 1 / -1; height: 9px; overflow: hidden; border-radius: 99px; background: #e5eee5; }
+.bf-route-summary > .bf-capacity-row > div > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#20a154,#72bd54); }
+.bf-route-notice { padding: 10px 12px; border-radius: 10px; background: #fff4d8; color: #795313; font-size: 13px; }
+@media(max-width:760px) { .bf-pool-stepper { overflow-x: auto; justify-content: flex-start; } .bf-pool-stepper > div { flex: 1 0 auto; } .bf-route-review-heading { align-items: flex-start; flex-direction: column; } .bf-route-review-layout { grid-template-columns: 1fr; } .bf-route-map-promo { min-height: 190px; } }
+
 /* Shared transport tracking page */
 .bf-farmer-listings { width: min(100% - 32px, 1050px); margin: 0 auto; padding: 26px 0 110px; display: grid; gap: 22px; color: #17352b; }
 .bf-farmer-listings > .flex:first-child { padding: 22px 24px; border-radius: 20px; background: linear-gradient(115deg,rgba(10,42,35,.9),rgba(17,86,61,.82)),url('/assets/images/unsplash/mandi-produce.jpg') center 52%/cover; color: #fff; box-shadow: 0 14px 34px rgba(20,70,50,.2); }
@@ -1190,6 +1244,50 @@ img, svg, canvas, video {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.bf-route-preview-footer {
+  flex: 0 0 auto;
+  max-height: 32vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.bf-route-map-legend {
+  position: absolute;
+  z-index: 450;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .8);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 5px 18px rgba(14, 35, 24, .2);
+  color: #24382c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bf-route-map-legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.bf-route-map-legend i {
+  display: inline-block;
+  width: 22px;
+  height: 4px;
+  border-radius: 5px;
+}
+
+@media (max-width: 680px) {
+  .bf-route-preview-footer { max-height: 42vh; }
+  .bf-route-map-legend { top: 10px; right: 10px; gap: 5px; padding: 7px 9px; font-size: 10px; }
+  .bf-route-map-legend i { width: 17px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
