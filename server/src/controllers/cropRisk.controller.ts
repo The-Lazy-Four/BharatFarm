@@ -283,7 +283,7 @@ export class CropRiskController {
     nearby.forEach((farm: any) => { const crop = String(farm.crop || '').trim(); if (crop) cropArea.set(crop, (cropArea.get(crop) || 0) + farm.areaAcres); });
     const totalCultivatedAreaAcres = [...cropArea.values()].reduce((sum, value) => sum + value, 0);
     const cropDistribution = [...cropArea.entries()].map(([crop, areaAcres]) => ({ crop, areaAcres, percentage: totalCultivatedAreaAcres > 0 ? Number((areaAcres / totalCultivatedAreaAcres * 100).toFixed(1)) : 0 })).sort((a, b) => b.areaAcres - a.areaAcres);
-    res.json({ success: true, data: { radiusKm: 50, selectedMandi: selected, mandis: availableMandis, farms: nearby, farmCount: new Set(nearby.map((farm: any) => farm.farmId)).size, polygonCount: nearby.filter((farm: any) => Boolean(farm.boundary)).length, pointBasedCount: nearby.filter((farm: any) => !farm.boundary).length, totalCultivatedAreaAcres, cropDistribution, dataCoverage: 'Verified registered farm and field records only', dataAsOf: new Date().toISOString() } });
+    res.json({ success: true, data: { radiusKm: 50, selectedMandi: selected, mandis: availableMandis, userLocation: hasGps ? { latitude, longitude } : null, distanceToMandiKm: hasGps ? Number(distanceKm(latitude, longitude, Number(selected.latitude), Number(selected.longitude)).toFixed(1)) : null, farms: nearby, farmCount: new Set(nearby.map((farm: any) => farm.farmId)).size, polygonCount: nearby.filter((farm: any) => Boolean(farm.boundary)).length, pointBasedCount: nearby.filter((farm: any) => !farm.boundary).length, totalCultivatedAreaAcres, cropDistribution, dataCoverage: 'Verified registered farm and field records only', dataAsOf: new Date().toISOString() } });
   };
   /**
    * POST /api/crop-risk/analyze

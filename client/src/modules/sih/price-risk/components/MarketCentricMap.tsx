@@ -51,9 +51,14 @@ export const MarketCentricMap: React.FC<{ fallbackLocation?: { latitude?: number
       mapInstance.current = map;
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
       const center: [number, number] = [Number(mapData.selectedMandi.latitude), Number(mapData.selectedMandi.longitude)];
-      L.circle(center, { radius: 50000, color: '#17613B', fillColor: '#8BC49D', fillOpacity: 0.1, weight: 2 }).addTo(map);
+      const catchment = L.circle(center, { radius: 50000, color: '#17613B', fillColor: '#8BC49D', fillOpacity: 0.1, weight: 3 }).addTo(map);
       L.marker(center).addTo(map).bindPopup(`<strong>${mapData.selectedMandi.market_name}</strong><br/>50 km catchment centre`).openPopup();
-      const bounds = L.latLngBounds([center]);
+      const bounds = catchment.getBounds();
+      if (mapData.userLocation) {
+        const userPoint: [number, number] = [Number(mapData.userLocation.latitude), Number(mapData.userLocation.longitude)];
+        L.circleMarker(userPoint, { radius: 7, color: '#1D4ED8', fillColor: '#60A5FA', fillOpacity: 1, weight: 2 }).addTo(map).bindPopup('Your GPS location');
+        bounds.extend(userPoint);
+      }
       (mapData.farms || []).forEach((farm: any) => {
         const point: [number, number] = [farm.latitude, farm.longitude];
         const color = cropColors.get(farm.crop) || '#64748B';
@@ -61,7 +66,7 @@ export const MarketCentricMap: React.FC<{ fallbackLocation?: { latitude?: number
         else L.circleMarker(point, { radius: 6, color, fillColor: color, fillOpacity: 0.85 }).addTo(map);
         bounds.extend(point);
       });
-      map.fitBounds(bounds, { padding: [24, 24], maxZoom: 11 });
+      map.fitBounds(bounds, { padding: [24, 24], maxZoom: 10 });
       window.setTimeout(() => map.invalidateSize(), 100);
     }).catch(() => setError('Map could not be displayed.'));
     return () => { active = false; if (mapInstance.current) { mapInstance.current.remove(); mapInstance.current = null; } };
@@ -70,7 +75,13 @@ export const MarketCentricMap: React.FC<{ fallbackLocation?: { latitude?: number
   const locate = () => {
     if (!navigator.geolocation) return;
     setLocating(true);
-    navigator.geolocation.getCurrentPosition((position) => { setLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude }); setMandiId(''); setLocating(false); }, () => setLocating(false));
+    setError('');
+    navigator.geolocation.getCurrentPosition((position) => {
+      setLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+      setMandiId('');
+      setMandiSearch('');
+      setLocating(false);
+    }, () => { setLocating(false); setError('Could not read your GPS location. Allow location access, then try again.'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   };
 
   const panelStyle: React.CSSProperties = expanded ? { position: 'fixed', inset: 12, zIndex: 1000, overflow: 'auto', background: '#F7FAF6', padding: 18 } : {};
@@ -81,7 +92,7 @@ export const MarketCentricMap: React.FC<{ fallbackLocation?: { latitude?: number
     </div>
     {mapData && <div><input aria-label="Search and select mandi" type="search" list="market-map-mandi-options" value={mandiSearch} placeholder="Search available mandis" onChange={(event) => { setMandiSearch(event.target.value); const match = mapData.mandis.find((m: any) => m.market_name.toLowerCase() === event.target.value.toLowerCase()); if (match) setMandiId(String(match.mandi_id)); }} onBlur={() => { const match = mapData.mandis.find((m: any) => m.market_name.toLowerCase() === mandiSearch.trim().toLowerCase()); if (match) { setMandiId(String(match.mandi_id)); setMandiSearch(match.market_name); } else setMandiSearch(mapData.mandis.find((m: any) => String(m.mandi_id) === mandiId)?.market_name || ''); }} style={{ width: '100%', minHeight: 44, border: '1px solid #CBD8CB', borderRadius: 10, padding: '0 12px', background: '#fff' }} /><datalist id="market-map-mandi-options">{mapData.mandis.map((mandi: any) => <option key={mandi.mandi_id} value={mandi.market_name}>{mandi.district}, {mandi.state}</option>)}</datalist></div>}
       {loading ? <div style={{ height: 320, display: 'grid', placeItems: 'center', background: '#F3F7F1', borderRadius: 12, color: '#52665B' }}>Loading verified cultivation…</div> : error ? <div role="alert" style={{ color: '#A33D35' }}>{error}</div> : !mapData?.selectedMandi ? <div style={{ minHeight: 180, display: 'grid', placeItems: 'center', textAlign: 'center', background: '#F3F7F1', borderRadius: 12, color: '#52665B', padding: 20 }}>Allow location access or select a verified mandi to calculate the real 50 km catchment.</div> : <>
-      <div style={{ position: 'relative' }}><div ref={mapElement} style={{ height: expanded ? 'calc(100vh - 270px)' : 340, minHeight: 280, width: '100%', borderRadius: 12, overflow: 'hidden', background: '#EAF2E8' }} aria-label="Map showing the selected mandi, 50 kilometre catchment and registered farm cultivation" /><div style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(255,255,255,.94)', borderRadius: 10, padding: '10px 12px', boxShadow: '0 2px 10px rgba(0,0,0,.12)', fontSize: 12, color: '#355347' }}><strong>{mapData.selectedMandi.market_name}</strong><br />50 km catchment</div></div>
+      <div style={{ position: 'relative' }}><div ref={mapElement} style={{ height: expanded ? 'calc(100vh - 270px)' : 340, minHeight: 280, width: '100%', borderRadius: 12, overflow: 'hidden', background: '#EAF2E8' }} aria-label="Map showing nearest verified mandi and 50 kilometre catchment" /><div style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(255,255,255,.94)', borderRadius: 10, padding: '10px 12px', boxShadow: '0 2px 10px rgba(0,0,0,.12)', fontSize: 12, color: '#355347' }}><strong>{mapData.selectedMandi.market_name}</strong><br />{mapData.distanceToMandiKm != null ? `${mapData.distanceToMandiKm} km from your GPS · ` : ''}50 km radius</div></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 8 }}><div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Registered farms</small><strong style={{ display: 'block', fontSize: 18 }}>{mapData.farmCount}</strong></div><div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Cultivated area</small><strong style={{ display: 'block', fontSize: 18 }}>{Number(mapData.totalCultivatedAreaAcres || 0).toLocaleString()} ac</strong></div><div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Boundary plots</small><strong style={{ display: 'block', fontSize: 18 }}>{mapData.polygonCount}</strong></div><div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Point-based plots</small><strong style={{ display: 'block', fontSize: 18 }}>{mapData.pointBasedCount}</strong></div></div>
       {mapData.cropDistribution.length > 0 ? <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', paddingTop: 2 }}>{mapData.cropDistribution.map((item: any) => <span key={item.crop} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#355347' }}><i style={{ width: 10, height: 10, borderRadius: 99, background: cropColors.get(item.crop) || '#64748B', display: 'inline-block' }} />{item.crop}: {item.percentage}%</span>)}</div> : <p style={{ margin: 0, fontSize: 13, color: '#52665B' }}>No verified farm data available in this area yet.</p>}
       <p style={{ margin: 0, fontSize: 11, color: '#708078' }}>{mapData.dataCoverage} · Updated {new Date(mapData.dataAsOf).toLocaleString()}</p>
