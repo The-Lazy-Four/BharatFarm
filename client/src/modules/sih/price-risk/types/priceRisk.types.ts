@@ -91,6 +91,7 @@ export interface MarketRiskAnalysisResponse {
   };
   limitations: string[];
   analysis_timestamp: string;
+  field_outlook?: { headline: string; guidance: string };
 }
 
 export interface CropCompareItem {

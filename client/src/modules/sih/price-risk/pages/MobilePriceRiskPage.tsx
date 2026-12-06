@@ -256,7 +256,7 @@ export const MobilePriceRiskPage: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {loading && (
               <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '24px', textAlign: 'center', fontSize: '14px', color: '#4A6158' }}>
-                Running price risk analysis...
+                Preparing your local market report…
               </div>
             )}
 
@@ -274,11 +274,12 @@ export const MobilePriceRiskPage: React.FC = () => {
 
             {activeResult && (
               <>
+                {activeResult.field_outlook && <div style={{ background: '#F0F7EF', borderRadius: '16px', border: '1px solid #CFE3CF', padding: '16px' }}><div style={{ fontSize: '11px', fontWeight: 800, color: '#246B48', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Field outlook</div><div style={{ fontSize: '16px', fontWeight: 800, color: '#15372F', marginTop: 5 }}>{activeResult.field_outlook.headline}</div><p style={{ margin: '6px 0 0', color: '#426052', lineHeight: 1.45, fontSize: 13 }}>{activeResult.field_outlook.guidance}</p></div>}
                 <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: '14px', fontWeight: 700 }}>{activeResult.crop} ({activeResult.season})</span>
                     <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '999px', background: '#E8F5E9', color: '#1B5E20', fontWeight: 600 }}>
-                      {activeResult.model_metadata.status}
+                      {activeResult.status}
                     </span>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', paddingTop: '6px' }}>

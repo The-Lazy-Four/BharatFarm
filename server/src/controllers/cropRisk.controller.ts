@@ -5,6 +5,7 @@ import { ApiResponse } from '../utils/apiResponse.js';
 import { logger } from '../utils/logger.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { getLocalCropSupplyContext } from '../services/cropRiskLocalData.service.js';
+import { AiClient } from '../utils/aiClient.js';
 
 const OPTIMIZER_URL = (process.env.OPTIMIZER_URL || 'http://127.0.0.1:8001').replace(/\/+$/, '');
 const OPTIMIZER_TIMEOUT_MS = Number(process.env.OPTIMIZER_TIMEOUT_MS || 60000);
@@ -178,6 +179,21 @@ function toFrontendRiskAnalysis(raw: any) {
   };
 }
 
+async function buildFieldOutlook(payload: any, result: any): Promise<{ headline: string; guidance: string } | null> {
+  if (!AiClient.isConfigured()) return null;
+  try {
+    const response = await AiClient.chat([
+      { role: 'system', content: 'You are a concise agricultural market advisor. Return JSON only with exactly two string fields: headline and guidance. Do not mention software, models, AI, APIs, or your process. Use practical language for an Indian farmer.' },
+      { role: 'user', content: JSON.stringify({ crop: payload.crop, season: payload.season, district: payload.district, area_acres: payload.area_acres, expected_yield_quintals: payload.expected_yield_quintals, break_even_price: result?.profitability?.break_even_price_inr_per_quintal, median_price: result?.median_price, risk_status: result?.risk_status, weather: result?.weather_exposure_status }) },
+    ], { responseFormat: 'json_object', maxTokens: 220, timeoutMs: 20000 });
+    const parsed = JSON.parse(response.replace(/^```json\s*|\s*```$/g, '').trim());
+    if (typeof parsed?.headline === 'string' && typeof parsed?.guidance === 'string') return { headline: parsed.headline.slice(0, 140), guidance: parsed.guidance.slice(0, 320) };
+  } catch (error: any) {
+    logger.warn(`[CropRisk] field outlook unavailable: ${error?.message || 'request failed'}`);
+  }
+  return null;
+}
+
 function toFrontendCropComparison(raw: any) {
   const comparisons = Array.isArray(raw?.comparisons) ? raw.comparisons : [];
   const ranked_crops: any[] = [];
@@ -258,7 +274,9 @@ export class CropRiskController {
       return;
     }
 
-    ApiResponse.success(res, toFrontendRiskAnalysis(result.data));
+    const analysis = toFrontendRiskAnalysis(result.data);
+    const fieldOutlook = await buildFieldOutlook(payload, result.data);
+    ApiResponse.success(res, fieldOutlook ? { ...analysis, field_outlook: fieldOutlook } : analysis);
   };
 
   /**

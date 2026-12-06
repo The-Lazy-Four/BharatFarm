@@ -67,11 +67,6 @@ export const DesktopPriceRiskPage: React.FC = () => {
                 {liveLocation.district}: {liveWeather.temperatureC}°C • {liveWeather.humidityPercent}% RH
               </span>
             )}
-            {activeResult && (
-              <span style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: 600, background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.28)' }}>
-                Model: {activeResult.model_metadata.status} (v{activeResult.model_metadata.version})
-              </span>
-            )}
             <button
               type="button"
               onClick={() => navigate('/home')}
@@ -248,7 +243,7 @@ export const DesktopPriceRiskPage: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {loading && (
               <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '32px', textAlign: 'center', fontSize: '14px', color: '#4A6158' }}>
-                Running deterministic profitability &amp; market risk engine...
+                Preparing your local market report…
               </div>
             )}
 
@@ -263,6 +258,7 @@ export const DesktopPriceRiskPage: React.FC = () => {
 
             {activeResult && (
               <>
+                {activeResult.field_outlook && <div style={{ background: '#F0F7EF', borderRadius: '16px', border: '1px solid #CFE3CF', padding: '18px 20px' }}><div style={{ fontSize: '12px', fontWeight: 800, color: '#246B48', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Field outlook</div><div style={{ fontSize: '18px', fontWeight: 800, color: '#15372F', marginTop: 6 }}>{activeResult.field_outlook.headline}</div><p style={{ margin: '6px 0 0', color: '#426052', lineHeight: 1.5 }}>{activeResult.field_outlook.guidance}</p></div>}
                 {/* Profitability Cards */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '16px' }}>
                   <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px' }}>
@@ -432,7 +428,7 @@ export const DesktopPriceRiskPage: React.FC = () => {
                 {/* Limitations & Provenance */}
                 {activeResult.limitations.length > 0 && (
                   <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '24px' }}>
-                    <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px 0' }}>Model Limitations &amp; Provenance</h3>
+                    <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px 0' }}>Data notes</h3>
                     <ul style={{ paddingLeft: '20px', fontSize: '12px', color: '#4A6158', margin: 0 }}>
                       {activeResult.limitations.map((lim, idx) => (
                         <li key={idx} style={{ marginBottom: '4px' }}>{lim}</li>
