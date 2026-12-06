@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Expand, MapPin, Minimize2 } from 'lucide-react';
 import { PriceRiskService } from '../priceRisk.service.js';
 import { addSatelliteLayer, loadLeaflet } from '../../../farmer-pooling/components/TransportRouteMap.js';
+import { useLanguage } from '../../../../context/LanguageContext';
 
 const CROP_COLORS = ['#17613B', '#2563EB', '#D97706', '#9333EA', '#DC2626', '#0891B2', '#65A30D'];
 const MOCK_FARMER_PLOTS = [

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FarmerPoolingService, CropListingDto, QuantityUnit } from '../farmerPooling.service';
 import { useLanguage } from '../../../context/LanguageContext';
+import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
+import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 
 export const FarmerListingsPage: React.FC = () => {
   const { t } = useLanguage();
@@ -15,6 +17,7 @@ export const FarmerListingsPage: React.FC = () => {
 
   const [listings, setListings] = useState<CropListingDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(returnTo === 'create-pool' || returnTo === 'pool');
@@ -54,6 +57,7 @@ export const FarmerListingsPage: React.FC = () => {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     setSuccess(null);
     const qtyNum = Number(quantity);
@@ -62,6 +66,7 @@ export const FarmerListingsPage: React.FC = () => {
       return;
     }
     const factor = quantityUnit === 'tonne' ? 1000 : quantityUnit === 'quintal' ? 100 : 1;
+    setSubmitting(true);
     try {
       await FarmerPoolingService.createListing({
         cropName,
@@ -91,6 +96,8 @@ export const FarmerListingsPage: React.FC = () => {
       if (msg.toLowerCase().includes('farm setup is required')) {
         setNeedsFarm(true);
       }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -107,7 +114,8 @@ export const FarmerListingsPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
+    <DesktopPageFrame>
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 pb-24 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">{t('pooling.listings.title')}</h1>
@@ -260,5 +268,7 @@ export const FarmerListingsPage: React.FC = () => {
         </div>
       )}
     </div>
+    <MobileBottomNav />
+    </DesktopPageFrame>
   );
 };

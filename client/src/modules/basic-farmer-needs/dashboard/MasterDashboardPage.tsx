@@ -297,6 +297,7 @@ export const MasterDashboardPage: React.FC = () => {
  desc: 'Instant visual leaf disease classification with organic treatment regimens.',
  icon: 'biotech',
  path: '/scanner',
+ image: '/assets/images/unsplash/before-you-sow.jpg',
  status: lastScan ? `Last Scan: ${lastScan.cropName}` : 'Camera Ready'
  },
  {
@@ -305,6 +306,7 @@ export const MasterDashboardPage: React.FC = () => {
  desc: 'Stage-by-stage crop monitoring from sowing to post-harvest storage.',
  icon: 'route',
  path: '/crop-roadmap',
+ image: '/assets/images/unsplash/climate-weather-field.jpg',
  status: roadmap ? `${roadmap.crop} Stage Active` : 'Schedule Available'
  },
  {
@@ -313,6 +315,7 @@ export const MasterDashboardPage: React.FC = () => {
  desc: 'Check live modal prices across regional mandis and pool transportation.',
  icon: 'bar_chart',
  path: '/sih/smart-mandi',
+ image: '/assets/images/unsplash/mandi-produce.jpg',
  status: 'APMC Rates Live'
  },
  {
@@ -321,6 +324,7 @@ export const MasterDashboardPage: React.FC = () => {
  desc: '24/7 AI conversational guidance in Hindi, Bengali, and English.',
  icon: 'chat',
  path: '/sih/sahayak',
+ image: '/assets/images/unsplash/home-farmer-hero.jpg',
  status: 'Voice & WhatsApp Ready'
  }
  ].map((item, idx) => (
@@ -331,7 +335,7 @@ export const MasterDashboardPage: React.FC = () => {
  background: '#FFFFFF',
  border: '1px solid #DCE2E8',
  borderRadius: 'var(--radius)',
- padding: '1.25rem',
+ overflow: 'hidden',
  textDecoration: 'none',
  display: 'flex',
  flexDirection: 'column',
@@ -341,14 +345,14 @@ export const MasterDashboardPage: React.FC = () => {
  }}
  >
  <div>
- <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.65rem' }}>
- <div style={{ width: '38px', height: '38px', borderRadius: '4px', background: '#F1F5F9', color: '#12345A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
- <span className="material-symbols-outlined" style={{ fontSize: '22px' }}>{item.icon}</span>
- </div>
- <span style={{ fontSize: '0.65rem', fontWeight: 700, color: '#168447', background: '#E8F5E9', padding: '0.15rem 0.45rem', borderRadius: '3px' }}>
+ <div style={{ position: 'relative', height: '132px', width: '100%', overflow: 'hidden', background: '#E2E8F0' }}>
+ <img src={item.image} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+ <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(15,23,42,0.08) 0%, rgba(15,23,42,0.52) 100%)' }} />
+ <span style={{ position: 'absolute', top: '10px', right: '10px', fontSize: '0.65rem', fontWeight: 700, color: '#168447', background: '#E8F5E9', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
  {item.status}
  </span>
  </div>
+ <div style={{ padding: '1rem 1.25rem 0 1.25rem' }}>
  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
  {item.category}
  </div>
@@ -358,6 +362,7 @@ export const MasterDashboardPage: React.FC = () => {
  <p style={{ fontSize: '0.8rem', color: '#475569', margin: 0, lineHeight: 1.4 }}>
  {item.desc}
  </p>
+ </div>
  </div>
 
  <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 700, color: '#12345A' }}>

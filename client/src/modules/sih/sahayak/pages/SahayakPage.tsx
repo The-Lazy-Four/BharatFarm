@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, RotateCcw, AlertCircle, Sparkles, MessageSquareText } from 'lucide-react';
+import { Send, RotateCcw, AlertCircle, Sparkles, MessageSquareText, Phone, MessageCircle } from 'lucide-react';
 import { useLanguage } from '../../../../context/LanguageContext.js';
 import { useAuth } from '../../../../context/AuthContext.js';
 import { useIsMobile } from '../../../../hooks/useIsMobile.js';
 import { ApiClient } from '../../../../services/apiClient.js';
 import { PageHeader } from '../../../../components/ui/PageHeader.js';
 import { MobileSahayakView } from '../components/MobileSahayakView.js';
+import { WhatsAppSimulatorModal } from '../components/WhatsAppSimulatorModal.js';
+import { CallSimulatorModal } from '../components/CallSimulatorModal.js';
 
 interface ChatMessage {
   id: string;
@@ -54,6 +56,8 @@ export const SahayakPage: React.FC = () => {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
+  const [isWhatsAppOpen, setIsWhatsAppOpen] = useState(false);
+  const [isCallOpen, setIsCallOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -371,8 +375,62 @@ export const SahayakPage: React.FC = () => {
               </button>
             ))}
           </div>
+
+          <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--bf-border)' }}>
+            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--bf-forest-green)', marginBottom: '10px' }}>
+              {lang === 'hi' ? 'सीधी सहायता' : lang === 'bn' ? 'সরাসরি সহায়তা' : 'Direct Support'}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => setIsCallOpen(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: 'var(--bf-forest-green)',
+                  color: '#FFFFFF',
+                  fontWeight: 600,
+                  fontSize: '0.85rem',
+                  cursor: 'pointer',
+                }}
+              >
+                <Phone size={15} />
+                <span>{lang === 'hi' ? 'कॉल सहायता' : lang === 'bn' ? 'কল সাপোর্ট' : 'Call Support'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsWhatsAppOpen(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: '#15803D',
+                  color: '#FFFFFF',
+                  fontWeight: 600,
+                  fontSize: '0.85rem',
+                  cursor: 'pointer',
+                }}
+              >
+                <MessageCircle size={15} />
+                <span>{lang === 'hi' ? 'व्हाट्सएप सहायता' : lang === 'bn' ? 'হোয়াটসঅ্যাপ সাপোর্ট' : 'WhatsApp Support'}</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
+
+      <WhatsAppSimulatorModal isOpen={isWhatsAppOpen} onClose={() => setIsWhatsAppOpen(false)} />
+      <CallSimulatorModal isOpen={isCallOpen} onClose={() => setIsCallOpen(false)} />
     </div>
   );
 };

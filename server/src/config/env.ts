@@ -22,6 +22,7 @@ export const config = {
   openRouterModel: process.env.OPENROUTER_MODEL || process.env.GEMINI_MODEL || 'google/gemini-2.5-flash',
   aiProviderApiKey: process.env.OPENROUTER_API_KEY || process.env.AI_PROVIDER_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'google/gemini-2.5-flash',
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
   weatherApiKey: process.env.WEATHER_API_KEY || '',
   dataGovInApiKey: process.env.DATA_GOV_IN_API_KEY || '',
   mandiSyncCronSecret: process.env.MANDI_SYNC_CRON_SECRET || '',

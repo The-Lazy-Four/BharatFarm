@@ -1,8 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowUpRight, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, ChevronRight, LayoutGrid, Sprout, CloudSun, CalendarCheck, Map as MapIcon, ShieldCheck, TrendingUp, Users, Truck, ScanLine, CalendarDays, FileText, Calculator, HandHeart, Landmark, Package, MessageSquareText, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
+
+const ICON_MAP: Record<string, LucideIcon> = {
+  grid_view: LayoutGrid,
+  yard: Sprout,
+  partly_cloudy_day: CloudSun,
+  event_available: CalendarCheck,
+  map: MapIcon,
+  shield: ShieldCheck,
+  monitoring: TrendingUp,
+  groups: Users,
+  local_shipping: Truck,
+  center_focus_strong: ScanLine,
+  calendar_month: CalendarDays,
+  description: FileText,
+  calculate: Calculator,
+  volunteer_activism: HandHeart,
+  account_balance: Landmark,
+  inventory_2: Package,
+  forum: MessageSquareText,
+};
 
 const destinations = [
   [
@@ -40,7 +60,7 @@ export const Sidebar: React.FC = () => {
     <nav className="bf-sidebar-nav" aria-label={currentNames[0][0]}>{destinations.map((items, sectionIndex) => <section className={`bf-nav-section${expandedSection === sectionIndex ? ' is-expanded' : ' is-collapsed'}`} key={sectionIndex}><h2><button type="button" className="bf-nav-section-toggle" aria-expanded={expandedSection === sectionIndex} onClick={() => setExpandedSection(expandedSection === sectionIndex ? -1 : sectionIndex)}>{currentNames[sectionIndex][0]}<ChevronDown size={13} aria-hidden="true"/></button></h2>{expandedSection === sectionIndex && items.map((item, itemIndex) => {
       const active = isItemActive(item.path, item.exact);
       const [to, query] = item.path.split('?');
-      return <Link key={item.path} to={query ? { pathname: to, search: `?${query}` } : to} className={`bf-nav-item${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}><span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span><span>{currentNames[sectionIndex][itemIndex + 1]}</span>{active && <ChevronRight className="bf-nav-current" size={14} aria-hidden="true"/>}</Link>;
+      return <Link key={item.path} to={query ? { pathname: to, search: `?${query}` } : to} className={`bf-nav-item${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}>{(() => { const Icon = ICON_MAP[item.icon] || LayoutGrid; return <Icon size={17} strokeWidth={1.9} aria-hidden="true" style={{ flexShrink: 0 }} />; })()}<span>{currentNames[sectionIndex][itemIndex + 1]}</span>{active && <ChevronRight className="bf-nav-current" size={14} aria-hidden="true"/>}</Link>;
     })}</section>)}</nav>
     <Link className="bf-sidebar-profile" to="/profile"><span className="bf-sidebar-avatar">{getUserInitials()}</span><span className="bf-sidebar-profile-copy"><strong>{user?.fullName || (language === 'hi' ? 'अपनी प्रोफ़ाइल पूरी करें' : language === 'bn' ? 'প্রোফাইল সম্পূর্ণ করুন' : 'Complete your profile')}</strong><small>{language === 'hi' ? 'प्रोफ़ाइल और सेटिंग' : language === 'bn' ? 'প্রোফাইল ও সেটিংস' : 'Profile & settings'}</small></span><ArrowUpRight size={15} aria-hidden="true"/></Link>
   </aside>;

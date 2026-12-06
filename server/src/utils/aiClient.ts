@@ -36,9 +36,64 @@ export interface AiMessage {
 export class AiClient {
   private static inFlightRequests = new Map<string, Promise<string>>();
 
-  /** Check if server has an OpenRouter API key configured. */
+  /** Check if server has an OpenRouter or Gemini API key configured. */
   static isConfigured(): boolean {
-    return !!config.openRouterApiKey && config.openRouterApiKey.trim().length > 0;
+    return (
+      (!!config.openRouterApiKey && config.openRouterApiKey.trim().length > 0) ||
+      (!!config.geminiApiKey && config.geminiApiKey.trim().length > 0)
+    );
+  }
+
+  /** Direct Gemini API fallback when OpenRouter is unavailable or fails. */
+  private static async callGeminiDirect(
+    messages: AiMessage[],
+    maxTokens: number,
+    timeoutMs: number
+  ): Promise<string> {
+    const geminiKey = config.geminiApiKey?.trim();
+    if (!geminiKey) {
+      throw new Error('GEMINI_API_KEY is not configured');
+    }
+    const modelName = (config.geminiModel || 'gemini-2.5-flash').replace(/^google\//, '').replace(/:free$/, '');
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+
+    const systemMsg = messages.find((m) => m.role === 'system');
+    const contents = messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: typeof m.content === 'string' ? m.content : m.content.map((p) => p.text || '').join('\n') }],
+      }));
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const body: Record<string, unknown> = {
+        contents,
+        generationConfig: { maxOutputTokens: maxTokens },
+      };
+      if (systemMsg && typeof systemMsg.content === 'string') {
+        body.systemInstruction = { parts: [{ text: systemMsg.content }] };
+      }
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`Gemini API error (Status ${res.status}): ${errText.slice(0, 200)}`);
+      }
+      const data: any = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text || !text.trim()) {
+        throw new Error('Gemini API returned an empty response');
+      }
+      return text.trim();
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   /**
@@ -47,6 +102,14 @@ export class AiClient {
   static async chat(messages: AiMessage[], options?: AiChatOptions | string): Promise<string> {
     const apiKey = config.openRouterApiKey;
     if (!apiKey) {
+      if (config.geminiApiKey) {
+        logger.info('[AiClient] OPENROUTER_API_KEY missing; using direct Gemini fallback');
+        return this.callGeminiDirect(
+          messages,
+          Math.min(typeof options === 'object' ? options?.maxTokens || 250 : 250, 1200),
+          (typeof options === 'object' ? options?.timeoutMs : undefined) || DEFAULT_TIMEOUT_MS
+        );
+      }
       logger.error('[AiClient] OPENROUTER_API_KEY is not configured in server environment');
       throw new Error('OPENROUTER_API_KEY is not configured on server');
     }

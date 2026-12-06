@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+
+declare const L: any;
 import { Link, useNavigate } from 'react-router-dom';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { ArrowLeft, Calendar, CheckCircle2, MapPin, Plus, Search, Sprout } from 'lucide-react';
 import { usePriceRisk } from '../hooks/usePriceRisk.js';
 import { PriceRiskService } from '../priceRisk.service.js';

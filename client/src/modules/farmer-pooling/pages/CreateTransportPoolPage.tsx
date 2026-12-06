@@ -11,11 +11,11 @@ import { demoDriverWorkflow } from '../demoDriverWorkflow.js';
 import { resolveMandiCoordinates, RoutePoint } from '../routePreview.service.js';
 import { useLanguage } from '../../../context/LanguageContext';
 
-const STEP_KEYS = [
-  'pooling.createPool.stepRoute',
-  'pooling.createPool.stepCropLoad',
-  'pooling.createPool.stepVehicle',
-  'pooling.createPool.stepReview',
+const STEP_LABELS: Array<{ key: string; fallback: string }> = [
+  { key: 'pooling.createPool.stepRoute', fallback: 'Destination' },
+  { key: 'pooling.createPool.stepCropLoad', fallback: 'Crop & Load' },
+  { key: 'pooling.createPool.stepVehicle', fallback: 'Pickup & Schedule' },
+  { key: 'pooling.createPool.stepReview', fallback: 'Review & Create' },
 ];
 const DEFAULT_ROUTE_PICKUP: RoutePoint = {
   label: 'Haldia Pickup',
@@ -285,6 +285,7 @@ export const CreateTransportPoolPage: React.FC = () => {
   }
 
   const capacityKg = Number(vehicleCapacity) || 0;
+  const STEP_KEYS = ['pooling.createPool.stepDestination', 'pooling.createPool.stepVehicle', 'pooling.createPool.stepTiming', 'pooling.createPool.stepReview'] as const;
 
   return <DesktopPageFrame className="bf-transport-shell"><div className="bf-mobile-shell bf-transport-page" style={{ minHeight: '100vh', paddingBottom: 90 }}>
     <MobilePageHeader title={t('pooling.createPool.pageTitle')} subtitle={`${t('pooling.createPool.step')} ${step + 1} ${t('pooling.createPool.of')} ${STEP_KEYS.length} · ${t(STEP_KEYS[step])}`} backTo="/farmer-pooling/pools" />

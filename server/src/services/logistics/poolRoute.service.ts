@@ -80,18 +80,34 @@ export async function getOrComputePoolRoute(
 
   const { data: rawPool, error: poolErr } = await db
     .from('transport_pools')
-    .select('pool_id, creator_user_id, selected_driver_id, origin_location, mandi_id, destination_mandi_id, route_geometry, route_stops, route_distance_meters, route_duration_seconds, route_provider, route_profile, route_status, route_error, route_input_hash, route_version, route_generated_at')
+    .select('pool_id, creator_user_id, origin_location, destination_mandi_id')
     .eq('pool_id', poolId)
     .maybeSingle();
 
-  const pool = rawPool as any;
+  if (poolErr) {
+    logger.error('[poolRoute] Failed to query transport_pools', { poolId, error: poolErr.message });
+    const err: any = new Error('Database error while loading pool');
+    err.statusCode = 500;
+    err.code = 'DB_ERROR';
+    throw err;
+  }
 
-  if (poolErr || !pool) {
+  if (!rawPool) {
     const err: any = new Error('Pool not found');
     err.statusCode = 404;
     err.code = 'NOT_FOUND';
     throw err;
   }
+
+  // Query persisted route columns separately so missing migration columns never cause a false 404
+  const { data: routeRow, error: routeColErr } = await db
+    .from('transport_pools')
+    .select('route_geometry, route_stops, route_distance_meters, route_duration_seconds, route_provider, route_profile, route_status, route_error, route_input_hash, route_version, route_generated_at')
+    .eq('pool_id', poolId)
+    .maybeSingle();
+
+  const canPersistRouteColumns = !routeColErr;
+  const pool = { ...(rawPool as any), ...((routeRow as any) || {}) };
 
   const origin = (pool.origin_location || {}) as Record<string, any>;
   const pickupLat = Number(origin.latitude ?? origin.lat);
@@ -173,25 +189,27 @@ export async function getOrComputePoolRoute(
       ? (pool.route_version || 1) + 1
       : (pool.route_version || 1);
 
-    const { error: updateErr } = await db
-      .from('transport_pools')
-      .update({
-        route_geometry: directions.geometry,
-        route_stops: stops,
-        route_distance_meters: distanceMeters,
-        route_duration_seconds: durationSeconds,
-        route_provider: directions.provider,
-        route_profile: directions.profile,
-        route_status: 'READY',
-        route_error: null,
-        route_input_hash: inputHash,
-        route_version: nextVersion,
-        route_generated_at: generatedAt,
-      })
-      .eq('pool_id', poolId);
+    if (canPersistRouteColumns) {
+      const { error: updateErr } = await db
+        .from('transport_pools')
+        .update({
+          route_geometry: directions.geometry,
+          route_stops: stops,
+          route_distance_meters: distanceMeters,
+          route_duration_seconds: durationSeconds,
+          route_provider: directions.provider,
+          route_profile: directions.profile,
+          route_status: 'READY',
+          route_error: null,
+          route_input_hash: inputHash,
+          route_version: nextVersion,
+          route_generated_at: generatedAt,
+        })
+        .eq('pool_id', poolId);
 
-    if (updateErr) {
-      logger.warn('[poolRoute] Failed to persist route to DB', { poolId, error: updateErr.message });
+      if (updateErr) {
+        logger.warn('[poolRoute] Failed to persist route to DB', { poolId, error: updateErr.message });
+      }
     }
 
     return {
@@ -215,14 +233,16 @@ export async function getOrComputePoolRoute(
     };
   } catch (routeErr: any) {
     const message = routeErr?.message || 'Road routing provider unavailable.';
-    await db
-      .from('transport_pools')
-      .update({
-        route_status: 'FAILED',
-        route_error: message,
-        route_input_hash: inputHash,
-      })
-      .eq('pool_id', poolId);
+    if (canPersistRouteColumns) {
+      await db
+        .from('transport_pools')
+        .update({
+          route_status: 'FAILED',
+          route_error: message,
+          route_input_hash: inputHash,
+        })
+        .eq('pool_id', poolId);
+    }
 
     const err: any = new Error(message);
     err.statusCode = 502;
