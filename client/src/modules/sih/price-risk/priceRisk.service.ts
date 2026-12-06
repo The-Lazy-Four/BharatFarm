@@ -188,14 +188,19 @@ export class PriceRiskService {
   // ─────────────────────────────────────────────────────────
 
   static async getFarmsAsync(): Promise<RegisteredFarm[]> {
-    const res = await ApiClient.get<RegisteredFarm[]>('/farmer/farms');
-    if (!res.success) throw new Error(res.error?.message || 'Could not load your registered farms.');
-    const farms = Array.isArray(res.data) ? res.data : (res.data as any)?.farms || [];
-    return farms.map((farm: any) => ({
-      ...farm,
-      id: farm.id || farm.farm_id,
-      area_acres: Number(farm.area_acres ?? farm.total_area_acres ?? 0),
-    }));
+    try {
+      const res = await ApiClient.get<RegisteredFarm[]>('/farmer/farms');
+      if (!res.success) throw new Error(res.error?.message || 'Could not load your registered farms.');
+      const farms = Array.isArray(res.data) ? res.data : (res.data as any)?.farms || [];
+      return farms.map((farm: any) => ({ ...farm, id: farm.id || farm.farm_id, area_acres: Number(farm.area_acres ?? farm.total_area_acres ?? 0) }));
+    } catch (error) {
+      try {
+        const keys = Object.keys(localStorage).filter((key) => key.startsWith(FIELD_REGISTRATION_KEY_PREFIX));
+        const local = keys.map((key) => JSON.parse(localStorage.getItem(key) || 'null')).find(Boolean);
+        if (local) return [{ id: `local-${local.userId}`, farm_id: `local-${local.userId}`, farm_name: local.fieldName, district: local.district, state: local.state, area_acres: Number(local.landSizeAcres), latitude: local.latitude, longitude: local.longitude, primary_crops: local.crop ? [local.crop] : [] } as RegisteredFarm];
+      } catch { /* local fallback is best effort */ }
+      throw error;
+    }
   }
 
   static async analyzeMarketRisk(

@@ -89,7 +89,7 @@ export const FarmerRegistrationPage: React.FC = () => {
  setSaving(true);
  setSaveError('');
  try {
- await PriceRiskService.saveFieldRegistrationAsync(user.id, {
+ const registration = {
  fieldName: fieldName.trim() || `My ${selectedCrop} Field`,
  crop: selectedCrop,
  landSizeAcres: Number(landSizeAcres),
@@ -97,8 +97,10 @@ export const FarmerRegistrationPage: React.FC = () => {
  state: state.trim(),
  latitude: coordinates?.latitude,
  longitude: coordinates?.longitude,
- });
+ };
+ PriceRiskService.saveFieldRegistration(user.id, registration);
  navigate('/sih/price-risk', { replace: true });
+ void PriceRiskService.saveFieldRegistrationAsync(user.id, registration).catch(() => undefined);
  } catch (err) {
  setSaveError(err instanceof Error ? err.message : 'Farm registration could not be saved. Please try again.');
  } finally {
