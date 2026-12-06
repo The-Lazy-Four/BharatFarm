@@ -115,7 +115,7 @@ export const FarmerListingsPage: React.FC = () => {
 
   return (
     <DesktopPageFrame>
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 pb-24 space-y-6">
+    <div className="bf-farmer-listings">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">{t('pooling.listings.title')}</h1>
@@ -170,7 +170,7 @@ export const FarmerListingsPage: React.FC = () => {
       {success && <div className="p-3 rounded-lg bg-emerald-50 text-emerald-700 text-sm border border-emerald-200">{success}</div>}
 
       {showForm && (
-        <form onSubmit={handleCreate} className="p-4 sm:p-6 bg-white rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={handleCreate} className="bf-listing-form">
           <label className="text-sm">
             <span className="font-medium text-slate-700">{t('pooling.listings.cropLabel')}</span>
             <input
@@ -235,12 +235,12 @@ export const FarmerListingsPage: React.FC = () => {
           {t('pooling.listings.empty')}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bf-listing-grid">
           {listings.map((item) => {
             const id = item.listing_id || item.id || '';
             const status = item.status || item.listing_status || 'ACTIVE';
             return (
-              <div key={id} className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm space-y-2">
+              <div key={id} className="bf-listing-card">
                 <div className="flex items-center justify-between">
                   <h2 className="font-semibold text-slate-900">
                     {item.commodity || item.crop_name} {item.variety ? `(${item.variety})` : ''}

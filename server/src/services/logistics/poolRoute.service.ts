@@ -66,6 +66,28 @@ async function resolvePoolDestination(db: any, pool: any): Promise<{ label: stri
     }
   }
 
+  // The create-pool fallback stores the selected market label in origin_location
+  // and its resolved location id separately. Resolve by that saved selection if
+  // the canonical mandi relation is missing or stale.
+  const selectedMarket = String(pool.origin_location?.mandi || pool.target_mandi || pool.destination_mandi || '').trim();
+  const selectedDistrict = String(pool.origin_location?.district || pool.target_district || '').trim();
+  const selectedState = String(pool.origin_location?.state || pool.target_state || '').trim();
+  if (selectedMarket) {
+    let query = db.from('mandi_locations')
+      .select('market_name, district, state, latitude, longitude')
+      .ilike('market_name', selectedMarket);
+    if (selectedDistrict) query = query.ilike('district', selectedDistrict);
+    if (selectedState) query = query.ilike('state', selectedState);
+    const { data: loc } = await query.eq('verification_status', 'VERIFIED').limit(1).maybeSingle();
+    if (loc && Number.isFinite(Number(loc.latitude)) && Number.isFinite(Number(loc.longitude))) {
+      return {
+        label: [loc.market_name || selectedMarket, loc.district || selectedDistrict, loc.state || selectedState].filter(Boolean).join(', '),
+        latitude: Number(loc.latitude),
+        longitude: Number(loc.longitude),
+      };
+    }
+  }
+
   return null;
 }
 
@@ -78,11 +100,26 @@ export async function getOrComputePoolRoute(
 
   const profile: RoutingProfile = options.profile || 'driving-car';
 
-  const { data: rawPool, error: poolErr } = await db
+  let { data: rawPool, error: poolErr } = await db
     .from('transport_pools')
-    .select('pool_id, creator_user_id, origin_location, destination_mandi_id')
+    .select('pool_id, creator_user_id, origin_location, destination_mandi_id, mandi_id')
     .eq('pool_id', poolId)
     .maybeSingle();
+
+  // Support legacy rows whose external identifier is stored in `id` while
+  // newer rows use `pool_id`.
+  if (!poolErr && !rawPool) {
+    const legacy = await db.from('transport_pools')
+      .select('id, creator_user_id, origin_location, destination_mandi_id, mandi_id')
+      .eq('id', poolId).maybeSingle();
+    if (!legacy.error && legacy.data) rawPool = { ...legacy.data, pool_id: legacy.data.id } as any;
+  }
+  if (!poolErr && !rawPool) {
+    const byCode = await db.from('transport_pools')
+      .select('pool_id, id, creator_user_id, origin_location, destination_mandi_id, mandi_id')
+      .ilike('pool_code', poolId).maybeSingle();
+    if (!byCode.error && byCode.data) rawPool = { ...byCode.data, pool_id: byCode.data.pool_id || byCode.data.id } as any;
+  }
 
   if (poolErr) {
     logger.error('[poolRoute] Failed to query transport_pools', { poolId, error: poolErr.message });

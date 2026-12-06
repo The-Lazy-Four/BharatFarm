@@ -834,6 +834,28 @@ a {
 }
 
 /* Shared transport tracking page */
+.bf-farmer-listings { width: min(100% - 32px, 1050px); margin: 0 auto; padding: 26px 0 110px; display: grid; gap: 22px; color: #17352b; }
+.bf-farmer-listings > .flex:first-child { padding: 22px 24px; border-radius: 20px; background: linear-gradient(115deg,rgba(10,42,35,.9),rgba(17,86,61,.82)),url('/assets/images/unsplash/mandi-produce.jpg') center 52%/cover; color: #fff; box-shadow: 0 14px 34px rgba(20,70,50,.2); }
+.bf-farmer-listings > .flex:first-child h1 { color: #fff; font-size: clamp(24px,4vw,32px); letter-spacing: -.03em; }
+.bf-farmer-listings > .flex:first-child p { color: rgba(255,255,255,.82); margin-top: 5px; }
+.bf-farmer-listings > .flex:first-child button { min-height: 44px; padding: 0 17px; border: 0; border-radius: 12px; background: #f7c948; color: #23351d; font-weight: 800; box-shadow: 0 5px 14px rgba(8,35,23,.18); }
+.bf-listing-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 17px; padding: 22px; border: 1px solid #dce9df; border-radius: 18px; background: linear-gradient(145deg,#fff,#f5faf5); box-shadow: 0 10px 28px rgba(21,58,39,.07); }
+.bf-farmer-listings label { display: grid; gap: 7px; color: #3f5c4a; font-size: 13px; font-weight: 700; }
+.bf-farmer-listings input,.bf-farmer-listings select { width: 100%; min-height: 46px; box-sizing: border-box; padding: 0 13px; border: 1px solid #cbdacf; border-radius: 11px; background: #fff; color: #19392a; font: inherit; font-size: 14px; outline: none; }
+.bf-farmer-listings input:focus,.bf-farmer-listings select:focus { border-color: #239364; box-shadow: 0 0 0 3px rgba(35,147,100,.13); }
+.bf-listing-form > div:last-child button { min-height: 46px; padding: 0 22px; border: 0; border-radius: 12px; background: linear-gradient(120deg,#16814e,#22a36d); color: white; font-weight: 800; box-shadow: 0 7px 15px rgba(22,129,78,.2); }
+.bf-listing-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.bf-listing-card { position: relative; overflow: hidden; padding: 18px; border: 1px solid #dce8df; border-radius: 17px; background: #fff; box-shadow: 0 8px 22px rgba(22,55,38,.065); display: grid; gap: 10px; transition: transform .18s ease,box-shadow .18s ease; }
+.bf-listing-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: linear-gradient(#29a96d,#f4c64e); }
+.bf-listing-card:hover { transform: translateY(-2px); box-shadow: 0 13px 28px rgba(22,55,38,.11); }
+.bf-listing-card h2 { color: #19392a; font-size: 17px; }
+.bf-listing-card > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bf-listing-card > div:first-child > span { padding: 5px 10px; border-radius: 999px; background: #e5f7ed; color: #137345; font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.bf-listing-card p { margin: 0; line-height: 1.5; color: #5a7164; font-size: 13px; }
+.bf-listing-card p strong { color: #163d2a; font-size: 15px; }
+.bf-listing-card button { justify-self: start; padding: 7px 11px; border: 1px solid #f3d6d2; border-radius: 9px; background: #fff7f5; color: #b34337; font-weight: 700; }
+@media(max-width:640px) { .bf-farmer-listings { width: calc(100% - 24px); padding-top: 14px; gap: 16px; } .bf-farmer-listings > .flex:first-child { padding: 18px; border-radius: 17px; } .bf-listing-form,.bf-listing-grid { grid-template-columns: 1fr; } .bf-listing-form { padding: 16px; gap: 13px; border-radius: 16px; } .bf-listing-card { padding: 16px; } }
+
 .transport-tracking-page > .transport-tracking-hero {
   min-height: 150px;
   padding: 1.65rem 1.85rem;

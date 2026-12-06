@@ -239,11 +239,24 @@ router.get('/:poolId/route', asyncHandler(async (req: AuthenticatedRequest, res:
 
   const userId = req.user!.id;
   const { poolId } = req.params;
-  const { data: pool, error } = await db
+  let { data: pool, error } = await db
     .from('transport_pools')
     .select('pool_id, creator_user_id, selected_driver_id')
     .eq('pool_id', poolId)
     .maybeSingle();
+
+  if (!error && !pool) {
+    const legacy = await db.from('transport_pools')
+      .select('id, creator_user_id, selected_driver_id')
+      .eq('id', poolId).maybeSingle();
+    if (!legacy.error && legacy.data) pool = { ...legacy.data, pool_id: legacy.data.id } as any;
+  }
+  if (!error && !pool) {
+    const byCode = await db.from('transport_pools')
+      .select('pool_id, creator_user_id, selected_driver_id')
+      .ilike('pool_code', poolId).maybeSingle();
+    if (!byCode.error && byCode.data) pool = byCode.data;
+  }
 
   if (error || !pool) return ApiResponse.error(res, 'Pool not found', 'NOT_FOUND', 404);
 
