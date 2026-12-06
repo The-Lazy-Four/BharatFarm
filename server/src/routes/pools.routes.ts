@@ -663,6 +663,12 @@ router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Respo
   const isDriver = pool.selected_driver_id === callerId;
   const callerBooking = (bookings ?? []).find((booking: any) => booking.farmer_user_id === callerId) ?? null;
   const isJoinedFarmer = Boolean(callerBooking) || (members ?? []).some((m: any) => m.farmer_user_id === callerId);
+  const joinedMemberCount = new Set([
+    ...(members ?? []).map((member: any) => String(member.farmer_user_id)),
+    ...(bookings ?? []).map((booking: any) => String(booking.farmer_user_id)),
+  ]).size;
+  const joinedQuantityKg = (bookings ?? []).reduce((sum: number, booking: any) => sum + Number(booking.quantity_kg || 0), 0)
+    + (members ?? []).reduce((sum: number, member: any) => sum + Number(member.quantity_quintals || 0) * 100, 0);
 
   const safePool = isOrganizer || isDriver
     ? pool
@@ -676,6 +682,8 @@ router.get('/:poolId', asyncHandler(async (req: AuthenticatedRequest, res: Respo
         origin_location: { pickup_label: pool.origin_location?.pickup_label || pool.origin_location?.pickupLabel || null },
         total_required_capacity: pool.total_required_capacity,
         available_capacity: pool.available_capacity,
+        joined_member_count: joinedMemberCount,
+        joined_quantity_kg: joinedQuantityKg,
         transport_date: pool.transport_date,
         departure_window: pool.departure_window,
         road_distance_km: pool.road_distance_km,
