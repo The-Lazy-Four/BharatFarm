@@ -14,6 +14,7 @@ export const DesktopPriceRiskPage: React.FC = () => {
   const { location: liveLocation, weather: liveWeather } = useLocationWeather();
   const {
     farms,
+    mandiOptions,
     farmsLoading,
     form,
     setForm,
@@ -152,7 +153,8 @@ export const DesktopPriceRiskPage: React.FC = () => {
 
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4A6158', marginBottom: '4px' }}>Mandi / Market</label>
-              <input type="text" value={form.mandi} placeholder="Selected market" onChange={(e) => setForm({ ...form, mandi: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', borderRadius: '10px', border: '1px solid #CBD8CB', padding: '8px 12px', fontSize: '14px' }} />
+              <input type="search" list="price-risk-mandis" value={form.mandi} placeholder="Search mandi or market" onChange={(e) => setForm({ ...form, mandi: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', borderRadius: '10px', border: '1px solid #CBD8CB', padding: '8px 12px', fontSize: '14px' }} />
+              <datalist id="price-risk-mandis">{mandiOptions.map((market) => <option key={market.mandi_id} value={market.market_name}>{market.district}, {market.state}</option>)}</datalist>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>

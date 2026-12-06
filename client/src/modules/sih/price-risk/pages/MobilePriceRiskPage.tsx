@@ -11,6 +11,7 @@ export const MobilePriceRiskPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     farms,
+    mandiOptions,
     farmsLoading,
     form,
     setForm,
@@ -155,6 +156,7 @@ export const MobilePriceRiskPage: React.FC = () => {
         {/* Step 2: Select Crop */}
         {step === 2 && (
           <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div><label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4A6158', marginBottom: '4px' }}>Mandi / Market</label><input type="search" list="mobile-price-risk-mandis" value={form.mandi} placeholder="Search available mandis" onChange={(e) => setForm({ ...form, mandi: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', borderRadius: 10, border: '1px solid #CBD8CB', padding: '10px 12px', fontSize: 14 }} /><datalist id="mobile-price-risk-mandis">{mandiOptions.map((market) => <option key={market.mandi_id} value={market.market_name}>{market.district}, {market.state}</option>)}</datalist></div>
             <h2 style={{ fontSize: '16px', fontWeight: 600, margin: 0 }}>Step 2 — Select Your Crop</h2>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4A6158', marginBottom: '4px' }}>Crop</label>

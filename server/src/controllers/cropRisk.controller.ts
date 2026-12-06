@@ -319,13 +319,17 @@ export class CropRiskController {
       radiusKm: payload.radius_km,
     });
 
-    const mandi = String(body.mandi || body.market || payload.district).trim();
+    const mandi = String(body.mandi || body.market || '').trim();
+    if (!mandi) { res.status(422).json({ success: false, error: 'MANDI_REQUIRED', message: 'Select a mandi from the available market list.' }); return; }
     const db = getSupabaseAdminClient();
-    const { data: records } = db ? await db.from('mandi_price_records').select('arrival_date, min_price, max_price, modal_price, arrivals_tonnes').eq('market', mandi).eq('commodity', payload.crop).order('arrival_date', { ascending: false }).limit(365) : { data: [] };
+    const { data: selectedMandi } = db ? await db.from('mandi_locations').select('market_name, district, state').eq('verification_status', 'VERIFIED').ilike('market_name', mandi).maybeSingle() : { data: null };
+    if (!selectedMandi) { res.status(422).json({ success: false, error: 'MANDI_NOT_FOUND', message: 'Select a verified mandi from the available market list.' }); return; }
+    const canonicalMandi = selectedMandi.market_name;
+    const { data: records } = db ? await db.from('mandi_price_records').select('arrival_date, min_price, max_price, modal_price, arrivals_tonnes').eq('market', canonicalMandi).eq('commodity', payload.crop).order('arrival_date', { ascending: false }).limit(365) : { data: [] };
     if (!AiClient.isConfigured()) { res.status(503).json({ success: false, error: 'PRICE_RISK_UNAVAILABLE', message: 'Price intelligence is temporarily unavailable.' }); return; }
     try {
-      const geminiAnalysis = await generateGeminiPriceRisk(payload, mandi, localSupply, records || []);
-      ApiResponse.success(res, { crop: payload.crop, mandi, gemini_analysis: geminiAnalysis, analysis_timestamp: new Date().toISOString() });
+      const geminiAnalysis = await generateGeminiPriceRisk(payload, canonicalMandi, localSupply, records || []);
+      ApiResponse.success(res, { crop: payload.crop, mandi: canonicalMandi, gemini_analysis: geminiAnalysis, analysis_timestamp: new Date().toISOString() });
     } catch (error: any) {
       logger.error(`[CropRisk] Gemini price-risk failed: ${error?.message || 'request failed'}`);
       res.status(503).json({ success: false, error: 'PRICE_RISK_UNAVAILABLE', message: 'Price intelligence is temporarily unavailable. Please try again.' });

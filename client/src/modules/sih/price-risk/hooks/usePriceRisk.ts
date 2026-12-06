@@ -143,6 +143,7 @@ export function usePriceRisk() {
   const [farms, setFarms] = useState<RegisteredFarm[]>([]);
   const [farmsLoading, setFarmsLoading] = useState(true);
   const [farmsError, setFarmsError] = useState<string | null>(null);
+  const [mandiOptions, setMandiOptions] = useState<Array<{ mandi_id: string; market_name: string; district: string; state: string }>>([]);
   const [form, setForm] = useState<PriceRiskFormState>(DEFAULT_FORM);
 
   const [analysis, setAnalysis] = useState<MarketRiskAnalysisResponse | null>(null);
@@ -159,6 +160,7 @@ export function usePriceRisk() {
 
   useEffect(() => {
     let mounted = true;
+    PriceRiskService.getMarketMap().then((map) => { if (mounted) setMandiOptions(map.mandis || []); }).catch(() => undefined);
     (async () => {
       setFarmsLoading(true);
       try {
@@ -310,6 +312,7 @@ export function usePriceRisk() {
     farms,
     farmsLoading,
     farmsError,
+    mandiOptions,
     form,
     setForm,
     selectFarm,
