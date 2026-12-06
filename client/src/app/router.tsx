@@ -97,7 +97,7 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from;
     let storedDestination = '';
     try { storedDestination = sessionStorage.getItem('bf_auth_return_to') || ''; } catch { /* session storage is optional */ }
-    const destination = from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : storedDestination || '/dashboard';
+    const destination = from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : storedDestination || '/home';
     return <Navigate to={destination} replace />;
   }
 
@@ -212,7 +212,9 @@ export const AppRouter: React.FC = () => {
         path="/sih/sahayak"
         element={
           <ProtectedRoute>
-            <SahayakPage />
+            <AppLayout>
+              <SahayakPage />
+            </AppLayout>
           </ProtectedRoute>
         }
       />
@@ -292,9 +294,10 @@ export const AppRouter: React.FC = () => {
         element={<ProtectedRoute><AppLayout><MasterDashboardPage /></AppLayout></ProtectedRoute>}
       />
       <Route
-        path="/dashboard"
+        path="/basic-needs"
         element={<ProtectedRoute><AppLayout><MasterDashboardPage /></AppLayout></ProtectedRoute>}
       />
+      <Route path="/dashboard" element={<Navigate to="/home" replace />} />
       <Route
         path="/scanner"
         element={

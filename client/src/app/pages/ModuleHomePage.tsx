@@ -73,7 +73,7 @@ export const ModuleHomePage: React.FC = () => {
                 <p>{homeText.intro}</p>
                 <div className="bf-home-hero-actions">
                   <Link className="bf-button-light" to="/sih/smart-mandi">{homeText.live} <ArrowRight size={17} /></Link>
-                  <Link className="bf-text-link-light" to="/dashboard">{homeText.workspace} <ArrowUpRight size={16} /></Link>
+                  <Link className="bf-text-link-light" to="/basic-needs">{language === 'hi' ? 'बुनियादी किसान सेवाएँ' : language === 'bn' ? 'মৌলিক কৃষক পরিষেবা' : 'Basic Farmer Needs'} <ArrowUpRight size={16} /></Link>
                 </div>
               </div>
               <div className="bf-home-hero-caption">
