@@ -70,7 +70,7 @@ export const OrdersDeliveryPage: React.FC = () => {
             Orders & Delivery — Active Fulfillment Tracker
           </h1>
           <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.9rem', marginTop: '0.2rem' }}>
-            Real-time status updates on input orders, group buying shipments, and marketplace deliveries.
+            Real-time status updates on input orders, shared transport shipments, and farm deliveries.
           </p>
         </div>
       </div>

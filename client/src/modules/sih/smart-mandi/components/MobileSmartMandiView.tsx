@@ -106,7 +106,7 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  const unreadNotifCount = props.notifications.filter(n => !n.read).length;
 
  return (
- <div style={{
+ <div role="tablist" aria-label="Smart Mandi sections" style={{
  display: 'flex',
  flexDirection: 'column',
  gap: '0.85rem',
@@ -156,9 +156,9 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  </div>
 
  {/* ── 2. CLEAN HORIZONTAL SEGMENTED PILL TABS ───────────────── */}
- <div style={{
+ <div role="tablist" aria-label="Smart Mandi sections" style={{
  display: 'grid',
- gridTemplateColumns: 'repeat(3, 1fr)',
+ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
  background: '#F1F5F9',
  padding: '0.25rem',
  borderRadius: '14px',
@@ -167,55 +167,11 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  }}>
  <button
  type="button"
- onClick={() => props.setActiveTab('buy')}
- style={{
- height: '38px',
- borderRadius: '10px',
- border: 'none',
- background: props.activeTab === 'buy' ? '#16A34A' : 'transparent',
- color: props.activeTab === 'buy' ? '#FFFFFF' : '#475569',
- fontWeight: 800,
- fontSize: '0.76rem',
- cursor: 'pointer',
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'center',
- gap: '0.25rem',
- transition: 'all 0.2s ease'
- }}
- >
- <span></span>
- <span>{t('aggregationPage.buyingPools')}</span>
- </button>
-
- <button
- type="button"
- onClick={() => props.setActiveTab('sell')}
- style={{
- height: '38px',
- borderRadius: '10px',
- border: 'none',
- background: props.activeTab === 'sell' ? '#16A34A' : 'transparent',
- color: props.activeTab === 'sell' ? '#FFFFFF' : '#475569',
- fontWeight: 800,
- fontSize: '0.76rem',
- cursor: 'pointer',
- display: 'flex',
- alignItems: 'center',
- justifyContent: 'center',
- gap: '0.25rem',
- transition: 'all 0.2s ease'
- }}
- >
- <span></span>
- <span>{t('aggregationPage.sellingPools')}</span>
- </button>
-
- <button
- type="button"
+ role="tab"
+ aria-selected={props.activeTab === 'mandi-rates'}
  onClick={() => props.setActiveTab('mandi-rates')}
  style={{
- height: '38px',
+ height: '42px',
  borderRadius: '10px',
  border: 'none',
  background: props.activeTab === 'mandi-rates' ? '#16A34A' : 'transparent',
@@ -231,8 +187,31 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  }}
  >
  <span></span>
- <span>{t('mobileHome.marketPrices')}</span>
+ <span>Live Mandi</span>
  </button>
+<button
+ type="button"
+ role="tab"
+ onClick={() => props.setActiveTab('notifications')}
+ aria-selected={props.activeTab === 'notifications'}
+ style={{
+ height: '42px',
+ borderRadius: '10px',
+ border: 'none',
+ background: props.activeTab === 'notifications' ? '#16A34A' : 'transparent',
+ color: props.activeTab === 'notifications' ? '#FFFFFF' : '#475569',
+ fontWeight: 800,
+ fontSize: '0.78rem',
+ cursor: 'pointer',
+ display: 'flex',
+ alignItems: 'center',
+ justifyContent: 'center',
+ gap: '0.35rem'
+ }}
+>
+ <span>{t('common.notifications')}</span>
+ {unreadNotifCount > 0 && <span style={{ background: '#EF4444', color: '#FFF', fontSize: '0.68rem', fontWeight: 900, borderRadius: '10px', padding: '0.1rem 0.4rem', lineHeight: 1 }}>{unreadNotifCount}</span>}
+</button>
  </div>
 
  {/* Notification prompt pill if any unread */}
@@ -286,7 +265,7 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  )}
 
  {/* ── 3. COMPACT SIH DEMO CARD (Prominent & Clean) ──────────── */}
- <div style={{
+ {props.activeTab === 'buy' && <div style={{
  background: 'linear-gradient(135deg, #0A3B1E 0%, #15803D 100%)',
  color: '#FFFFFF',
  borderRadius: '16px',
@@ -305,13 +284,13 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  letterSpacing: '0.05em',
  textTransform: 'uppercase'
  }}>
- Group Buying & Selling
+ Shared Transport Pool
  </div>
  <div style={{ fontSize: '0.92rem', fontWeight: 900, color: '#FFFFFF', marginTop: '0.1rem' }}>
  Collective Market Pool
  </div>
  <div style={{ fontSize: '0.7rem', color: '#D1FAE5', marginTop: '0.1rem', lineHeight: 1.2 }}>
- Multi-farmer group buying &amp; collective selling pool
+ Create or join a shared transport pool for your harvest
  </div>
  </div>
 
@@ -361,10 +340,10 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  <span>Speak to AI</span>
  </button>
  </div>
- </div>
+ </div>}
 
  {/* AI Voice / NLP Expandable prompt */}
- {showNlpCard && (
+ {props.activeTab === 'buy' && showNlpCard && (
  <div style={{
  background: '#FFFFFF',
  border: '1.5px solid #BFDBFE',
@@ -1227,8 +1206,7 @@ export const MobileSmartMandiView: React.FC<MobileSmartMandiViewProps> = (props)
  onClick={() => {
  SmartMandiService.markNotificationRead(n.id);
  props.setNotifications(prev => prev.map(item => item.id === n.id ? { ...item, read: true } : item));
- if (n.recipientRole === 'BUYER') props.setActiveTab('buy');
- else props.setActiveTab('sell');
+ props.setActiveTab('mandi-rates');
  }}
  style={{
  background: '#0F172A',

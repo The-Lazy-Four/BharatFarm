@@ -33,6 +33,15 @@ router.post('/farms', asyncHandler(async (req: AuthenticatedRequest, res: Respon
   if (!name || !district || !state) {
     return ApiResponse.error(res, 'name, district, and state are required', 'BAD_REQUEST', 400);
   }
+  const numericLatitude = Number(latitude);
+  const numericLongitude = Number(longitude);
+  const numericArea = Number(areaAcres);
+  if (!Number.isFinite(numericLatitude) || numericLatitude < -90 || numericLatitude > 90 || !Number.isFinite(numericLongitude) || numericLongitude < -180 || numericLongitude > 180) {
+    return ApiResponse.error(res, 'A valid farm GPS location is required', 'BAD_REQUEST', 400);
+  }
+  if (!Number.isFinite(numericArea) || numericArea <= 0) {
+    return ApiResponse.error(res, 'Farm area must be greater than zero', 'BAD_REQUEST', 400);
+  }
 
   const db = getSupabaseAdminClient();
   if (!db) return ApiResponse.error(res, 'Database unavailable', 'SERVER_ERROR', 503);
@@ -45,9 +54,9 @@ router.post('/farms', asyncHandler(async (req: AuthenticatedRequest, res: Respon
       district: district.trim(),
       state: state.trim(),
       village: village?.trim() ?? null,
-      area_acres: areaAcres ? Number(areaAcres) : null,
-      latitude: latitude ? Number(latitude) : null,
-      longitude: longitude ? Number(longitude) : null,
+      total_area_acres: numericArea,
+      latitude: numericLatitude,
+      longitude: numericLongitude,
       primary_crops: primaryCrops ?? null
     })
     .select()

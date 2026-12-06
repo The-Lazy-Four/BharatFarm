@@ -28,6 +28,7 @@ export const config = {
   routingProvider: (process.env.ROUTING_PROVIDER || 'ors') as 'ors' | 'osrm',
   orsApiKey: process.env.ORS_API_KEY || '',
   orsBaseUrl: process.env.ORS_BASE_URL || 'https://api.heigit.org/openrouteservice',
+  orsGeocodeBaseUrl: process.env.ORS_GEOCODE_BASE_URL || 'https://api.heigit.org/pelias/v1',
   osrmBaseUrl: process.env.OSRM_BASE_URL || 'https://router.project-osrm.org',
   osrmTimeoutMs: parseInt(process.env.OSRM_TIMEOUT_MS || '10000', 10),
   optimizerBaseUrl: process.env.OPTIMIZER_BASE_URL || '',

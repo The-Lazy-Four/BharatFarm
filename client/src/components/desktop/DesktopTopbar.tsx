@@ -11,8 +11,6 @@ const ROUTE_TITLES: Record<string, { en: string; hi: string; bn: string }> = {
   '/home': { en: 'Platform Overview', hi: 'प्लेटफ़ॉर्म अवलोकन', bn: 'প্ল্যাটফর্ম বিবরণ' },
   '/sih/smart-mandi': { en: 'Live Mandi & Price Engine', hi: 'लाइव मंडी और मूल्य इंजन', bn: 'লাইভ মাণ্ডি ও মূল্য ইঞ্জিন' },
   '/calculator': { en: 'Net Profit Calculator', hi: 'शुद्ध लाभ कैलकुलेटर', bn: 'নিট লাভ ক্যালকুলেটর' },
-  '/marketplace': { en: 'Crop Listings & Marketplace', hi: 'फसल बाज़ार', bn: 'ফসলের তালিকা ও বাজার' },
-  '/groupbuying': { en: 'Group Buying & Input Pooling', hi: 'सामूहिक खरीद', bn: 'সমবায়ে কেনা' },
   '/farmer-pooling/pools': { en: 'Shared Transport Pools', hi: 'साझा परिवहन पूल', bn: 'সমবায় পরিবহন পুল' },
   '/orders': { en: 'Orders & Delivery Tracker', hi: 'ऑर्डर और डिलीवरी', bn: 'অর্ডার ও ডেলিভারি' },
   '/sih/price-risk': { en: 'Before You Sow', hi: 'बुवाई से पहले', bn: 'বপনের আগে' },

@@ -12,7 +12,6 @@ export const MobileBasicFarmerHome: React.FC = () => {
   const tools = [
     { title: t('mobileHome.weather'), icon: 'partly_cloudy_day', path: '/sih/climate-risk', color: '#0284C7', bg: '#E0F2FE' },
     { title: t('mobileHome.cropGuide'), icon: 'route', path: '/crop-roadmap', color: '#16A34A', bg: '#DCFCE7' },
-    { title: t('mobileHome.marketPrices'), icon: 'storefront', path: '/marketplace', color: '#D97706', bg: '#FEF3C7' },
     { title: t('mobileHome.leafScanner'), icon: 'biotech', path: '/scanner', color: '#059669', bg: '#D1FAE5' },
     { title: t('mobileHome.costCalculator'), icon: 'calculate', path: '/calculator', color: '#7C3AED', bg: '#EDE9FE' },
     { title: t('mobileHome.myFarm'), icon: 'description', path: '/records', color: '#DC2626', bg: '#FEE2E2' },

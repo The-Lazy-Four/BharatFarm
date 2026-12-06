@@ -9,14 +9,14 @@ const destinations = [
     { path: '/home', icon: 'grid_view', exact: true }, { path: '/dashboard', icon: 'yard', exact: true }, { path: '/sih/climate-risk', icon: 'partly_cloudy_day' }, { path: '/sih/price-risk', icon: 'event_available' }, { path: '/sih/field-mapping', icon: 'map' }, { path: '/sih/crop-insurance', icon: 'shield' },
   ],
   [
-    { path: '/sih/smart-mandi', icon: 'monitoring' }, { path: '/sih/smart-mandi?tab=sell', icon: 'groups' }, { path: '/marketplace', icon: 'storefront' }, { path: '/groupbuying', icon: 'shopping_basket' }, { path: '/farmer-pooling/pools', icon: 'local_shipping' },
+    { path: '/sih/smart-mandi', icon: 'monitoring' }, { path: '/sih/smart-mandi?tab=sell', icon: 'groups' }, { path: '/farmer-pooling/pools', icon: 'local_shipping' },
   ],
   [
     { path: '/scanner', icon: 'center_focus_strong' }, { path: '/crop-roadmap', icon: 'calendar_month' }, { path: '/records', icon: 'description' }, { path: '/calculator', icon: 'calculate' }, { path: '/schemes', icon: 'volunteer_activism' }, { path: '/loan-eligibility', icon: 'account_balance' }, { path: '/orders', icon: 'inventory_2' }, { path: '/sih/sahayak', icon: 'forum' },
   ],
 ];
 const names = {
-  en: [['Your farm', 'Overview', 'Farm workspace', 'Climate & weather', 'Before You Sow', 'My fields', 'Crop insurance'], ['Markets & movement', 'Live Mandi', 'Group Selling', 'Marketplace', 'Group Buying', 'Group Transport'], ['Everyday tools', 'Crop health scan', 'Crop calendar', 'Farm records', 'Cost calculator', 'Schemes & support', 'Credit & loans', 'Orders', 'Ask Sahayak']],
+  en: [['Your farm', 'Overview', 'Farm workspace', 'Climate & weather', 'Before You Sow', 'My fields', 'Crop insurance'], ['Markets & movement', 'Live Mandi', 'Group Selling', 'Group Transport'], ['Everyday tools', 'Crop health scan', 'Crop calendar', 'Farm records', 'Cost calculator', 'Schemes & support', 'Credit & loans', 'Orders', 'Ask Sahayak']],
   hi: [['आपका खेत', 'मुख्य पृष्ठ', 'खेत कार्यक्षेत्र', 'मौसम और जलवायु', 'बुवाई से पहले', 'मेरे खेत', 'फसल बीमा'], ['बाज़ार और ढुलाई', 'मंडी भाव', 'सामूहिक बिक्री', 'बाज़ार', 'सामूहिक खरीद', 'सामूहिक परिवहन'], ['रोज़मर्रा के औज़ार', 'फसल स्वास्थ्य जाँच', 'फसल कैलेंडर', 'खेत के रिकॉर्ड', 'लागत कैलकुलेटर', 'योजनाएँ और सहायता', 'ऋण और कर्ज़', 'ऑर्डर', 'सहायक से पूछें']],
   bn: [['আপনার খামার', 'মূল পাতা', 'খামার কর্মক্ষেত্র', 'আবহাওয়া ও জলবায়ু', 'বপনের আগে', 'আমার ক্ষেত', 'ফসল বিমা'], ['বাজার ও পরিবহন', 'মাণ্ডি দর', 'সমবায়ে বিক্রি', 'বাজার', 'সমবায়ে কেনা', 'সমবায় পরিবহন'], ['দৈনন্দিন সরঞ্জাম', 'ফসলের স্বাস্থ্য পরীক্ষা', 'ফসল ক্যালেন্ডার', 'খামারের নথি', 'খরচের হিসাব', 'প্রকল্প ও সহায়তা', 'ঋণ ও ক্রেডিট', 'অর্ডার', 'সহায়ককে জিজ্ঞাসা']],
 } as const;

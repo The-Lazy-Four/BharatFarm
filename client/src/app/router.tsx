@@ -22,8 +22,6 @@ import {
 import {
   MasterDashboardPage,
   ScannerPage,
-  MarketplacePage, CreateListingPage, ProductPage,
-  GroupBuyingPage,
   SchemesPage, SchemeDetailsPage,
   FarmRecordsPage,
   FarmCalculatorPage,
@@ -41,7 +39,6 @@ import { TransportPoolDetailPage } from '../modules/farmer-pooling/pages/Transpo
 import { DriverDashboardPage } from '../modules/farmer-pooling/pages/DriverDashboardPage.js';
 import { MyBookingsPage } from '../modules/farmer-pooling/pages/MyBookingsPage.js';
 import { MarketDetailsPage } from '../modules/sih/smart-mandi/pages/MarketDetailsPage.js';
-import { GroupDetailsPage } from '../modules/basic-farmer-needs/group-buying/pages/GroupDetailsPage.js';
 
 /**
  * ProtectedRoute component — Redirects unauthenticated users to /login
@@ -289,8 +286,15 @@ export const AppRouter: React.FC = () => {
       <Route path="/innovations/price-risk" element={<Navigate to="/sih/price-risk" replace />} />
       <Route path="/innovations/field-mapping" element={<Navigate to="/sih/field-mapping" replace />} />
 
-      {/* 5. Basic Farmer Needs Section (Detached Platform wrapped in AppLayout) */}
-      <Route path="/dashboard" element={<Navigate to="/home" replace />} />
+      {/* 5. Basic Farmer Needs / Farmer Essentials hub */}
+      <Route
+        path="/farmer-essentials"
+        element={<ProtectedRoute><AppLayout><MasterDashboardPage /></AppLayout></ProtectedRoute>}
+      />
+      <Route
+        path="/dashboard"
+        element={<ProtectedRoute><AppLayout><MasterDashboardPage /></AppLayout></ProtectedRoute>}
+      />
       <Route
         path="/scanner"
         element={
@@ -301,35 +305,10 @@ export const AppRouter: React.FC = () => {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/marketplace/*"
-        element={
-          <ProtectedRoute>
-            <AppLayout>
-              <Routes>
-                <Route path="" element={<MarketplacePage />} />
-                <Route path="new" element={<CreateListingPage />} />
-                <Route path=":id" element={<ProductPage />} />
-              </Routes>
-            </AppLayout>
-          </ProtectedRoute>
-        }
-      />
+      <Route path="/marketplace/*" element={<Navigate to="/home" replace />} />
       {/* Legacy weather URL */}
       <Route path="/weather" element={<Navigate to="/sih/climate-risk" replace />} />
-      <Route
-        path="/groupbuying/*"
-        element={
-          <ProtectedRoute>
-            <AppLayout>
-              <Routes>
-                <Route path="" element={<GroupBuyingPage />} />
-                <Route path=":id" element={<GroupDetailsPage />} />
-              </Routes>
-            </AppLayout>
-          </ProtectedRoute>
-        }
-      />
+      <Route path="/groupbuying/*" element={<Navigate to="/sih/smart-mandi?tab=sell" replace />} />
       <Route
         path="/schemes/*"
         element={

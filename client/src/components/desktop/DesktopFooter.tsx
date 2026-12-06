@@ -16,7 +16,6 @@ export const DesktopFooter: React.FC = () => {
       links2: [
         { to: '/sih/smart-mandi', label: 'Live Mandi' },
         { to: '/calculator', label: 'Net Profit Calculator' },
-        { to: '/marketplace', label: 'Crop Listings' },
         { to: '/farmer-pooling/pools', label: 'Shared Transport' },
       ],
       links3: [
@@ -41,7 +40,6 @@ export const DesktopFooter: React.FC = () => {
       links2: [
         { to: '/sih/smart-mandi', label: 'लाइव मंडी' },
         { to: '/calculator', label: 'शुद्ध लाभ कैलकुलेटर' },
-        { to: '/marketplace', label: 'फसल बाज़ार' },
         { to: '/farmer-pooling/pools', label: 'साझा परिवहन' },
       ],
       links3: [
@@ -66,7 +64,6 @@ export const DesktopFooter: React.FC = () => {
       links2: [
         { to: '/sih/smart-mandi', label: 'লাইভ মাণ্ডি' },
         { to: '/calculator', label: 'নিট লাভ ক্যালকুলেটর' },
-        { to: '/marketplace', label: 'ফসলের তালিকা' },
         { to: '/farmer-pooling/pools', label: 'সমবায় পরিবহন' },
       ],
       links3: [

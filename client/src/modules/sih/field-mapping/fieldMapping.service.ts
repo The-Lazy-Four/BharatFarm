@@ -79,6 +79,21 @@ export const fieldMappingService = {
             created_at
         };
 
+        // Real GPS mappings are persisted to the authenticated farm record as the
+        // source of truth. Demo mappings remain local and are clearly labelled.
+        if (fieldData.mapping_mode === 'REAL_GPS') {
+            const response = await ApiClient.post<any>('/farmer/farms', {
+                name: fieldData.field_name,
+                district: fieldData.location_address?.split(',')[0]?.trim() || 'Unknown district',
+                state: fieldData.location_address?.split(',')[1]?.trim() || 'Unknown state',
+                areaAcres: fieldData.area_acres,
+                latitude: fieldData.latitude,
+                longitude: fieldData.longitude,
+                primaryCrops: [fieldData.crop_name]
+            });
+            if (!response.success) throw new Error(response.error?.message || 'Farm mapping could not be saved.');
+        }
+
         // Cache locally in localStorage
         try {
             const existingStr = localStorage.getItem(LOCAL_STORAGE_KEY) || '[]';
@@ -226,4 +241,6 @@ export const fieldMappingService = {
         };
     }
 };
+
+import { ApiClient } from '../../../services/apiClient.js';
 

@@ -1,0 +1,57 @@
+.bf-join-pool-overlay {
+  box-sizing: border-box;
+}
+
+.bf-join-pool-dialog {
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+
+.bf-join-pool-dialog button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bf-join-pool-dialog [role="alert"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 600px) {
+  .bf-join-pool-overlay {
+    align-items: flex-end !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+
+  .bf-join-pool-dialog {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: 90dvh !important;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    border-radius: 20px 20px 0 0 !important;
+    gap: 12px !important;
+  }
+
+  .bf-join-pool-dialog > div:first-child {
+    align-items: flex-start !important;
+  }
+
+  .bf-join-pool-dialog > div:first-child strong {
+    min-width: 0;
+    line-height: 1.35;
+  }
+
+  .bf-join-pool-dialog .bf-mobile-btn-primary,
+  .bf-join-pool-dialog .bf-mobile-btn-secondary {
+    width: 100%;
+    min-height: 48px;
+    box-sizing: border-box;
+  }
+}

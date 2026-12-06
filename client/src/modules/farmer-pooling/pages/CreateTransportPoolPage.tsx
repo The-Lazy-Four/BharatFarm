@@ -1,14 +1,66 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, MapPin, Package, Truck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Map as MapIcon, MapPin, Package, Truck } from 'lucide-react';
 import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives.js';
 import { DesktopPageFrame } from '../../../components/layout/DesktopPageFrame.js';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
 import { CropListingDto, DriverCandidateDto, FarmerPoolingService } from '../farmerPooling.service.js';
 import { MandiAutocomplete, MandiOption } from '../components/MandiAutocomplete.js';
+import { RoutePreviewMap } from '../components/RoutePreviewMap.js';
 import { demoDriverWorkflow } from '../demoDriverWorkflow.js';
+import { resolveMandiCoordinates, RoutePoint } from '../routePreview.service.js';
 
 const STEPS = ['Route', 'Crop & Load', 'Vehicle', 'Review'];
+const DEFAULT_ROUTE_PICKUP: RoutePoint = {
+  label: 'Gandhi Nagar, Haldia (approximate default pickup)',
+  latitude: 22.0538,
+  longitude: 88.0768,
+  source: 'default',
+};
+
+function getFreshPreciseLocation(): Promise<RoutePoint> {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      reject(new Error('This browser does not provide location. Open the page in a browser with location access.'));
+      return;
+    }
+
+    let watchId: number | null = null;
+    let timeoutId: number | null = null;
+    let bestAccuracy = Number.POSITIVE_INFINITY;
+    const finish = (callback: () => void) => {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      callback();
+    };
+
+    watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const { latitude, longitude, accuracy } = position.coords;
+        if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180) return;
+        if (Number.isFinite(accuracy) && accuracy > 0) bestAccuracy = Math.min(bestAccuracy, accuracy);
+        // Browsers may report a rough network estimate before a precise device fix.
+        // Wait for a fresh fix within 100 m and never route from the rough estimate.
+        if (Number.isFinite(accuracy) && accuracy > 0 && accuracy <= 100) {
+          finish(() => resolve({ label: 'Current GPS position', latitude, longitude, accuracyMeters: accuracy, source: 'gps' }));
+        }
+      },
+      (locationError) => {
+        if (locationError.code === locationError.PERMISSION_DENIED) {
+          finish(() => reject(new Error('Location permission was denied. Allow location access for this site and try again.')));
+        }
+      },
+      { enableHighAccuracy: true, timeout: 35_000, maximumAge: 0 },
+    );
+
+    timeoutId = window.setTimeout(() => {
+      const error = bestAccuracy < Number.POSITIVE_INFINITY
+        ? `Chrome allowed this site to read location, but Windows returned only a rough network estimate (±${Math.round(bestAccuracy)} m). In Windows, open Settings > Privacy & security > Location and turn on Location services. Then reload and retry. If this PC has no GPS hardware, use a phone with GPS. No route was drawn.`
+        : 'Chrome did not provide a GPS fix. Turn on Windows Location services, reload, and retry. If this PC has no GPS hardware, use a phone with GPS. No route was drawn.';
+      finish(() => reject(new Error(error)));
+    }, 35_000);
+  });
+}
 
 export const CreateTransportPoolPage: React.FC = () => {
   const navigate = useNavigate();
@@ -26,6 +78,13 @@ export const CreateTransportPoolPage: React.FC = () => {
         }
       : null
   );
+  const [routePreviewOpen, setRoutePreviewOpen] = useState(false);
+  const [routePickup, setRoutePickup] = useState<RoutePoint | null>(null);
+  const [routePickupLoading, setRoutePickupLoading] = useState(false);
+  const [routePickupError, setRoutePickupError] = useState('');
+  const [routeDestination, setRouteDestination] = useState<RoutePoint | null>(null);
+  const [routeDestinationLoading, setRouteDestinationLoading] = useState(false);
+  const [routeDestinationError, setRouteDestinationError] = useState('');
   const [listings, setListings] = useState<CropListingDto[]>([]);
   const [listingIds, setListingIds] = useState<string[]>([]);
   const [vehicleCapacity, setVehicleCapacity] = useState('5000');
@@ -43,6 +102,44 @@ export const CreateTransportPoolPage: React.FC = () => {
   const [error, setError] = useState('');
   const [createdPoolId, setCreatedPoolId] = useState('');
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+
+  const showRoutePreview = async () => {
+    if (!selectedMandi) return;
+    const requestedMandi = selectedMandi;
+    setRoutePreviewOpen(true);
+    setRoutePickup(null);
+    setRoutePickupError('');
+    setRoutePickupLoading(true);
+    setRouteDestination(null);
+    setRouteDestinationError('');
+    setRouteDestinationLoading(true);
+
+    const pickupTask = (async () => {
+      try {
+        const gps = await getFreshPreciseLocation();
+        setRoutePickup(gps);
+      } catch (gpsError: any) {
+        setRoutePickupError(gpsError?.message || 'Precise GPS was unavailable.');
+        setRoutePickup(DEFAULT_ROUTE_PICKUP);
+      } finally {
+        setRoutePickupLoading(false);
+      }
+    })();
+
+    const destinationTask = resolveMandiCoordinates(requestedMandi.market, requestedMandi.district, requestedMandi.state)
+      .then((coordinates) => {
+        const destination = {
+          label: [requestedMandi.market, requestedMandi.district, requestedMandi.state].filter(Boolean).join(', '),
+          ...coordinates,
+        };
+        setRouteDestination(destination);
+        setSelectedMandi((current) => current?.id === requestedMandi.id ? { ...current, ...coordinates } : current);
+      })
+      .catch(() => setRouteDestinationError('Location of this mandi is not available.'))
+      .finally(() => setRouteDestinationLoading(false));
+
+    await Promise.all([pickupTask, destinationTask]);
+  };
 
   useEffect(() => {
     if (step !== 1 || listings.length) return;
@@ -195,8 +292,16 @@ export const CreateTransportPoolPage: React.FC = () => {
         <MandiAutocomplete
           initialMandiName={initialMandi}
           selectedMandi={selectedMandi}
-          onSelect={setSelectedMandi}
+          onSelect={(mandi) => {
+            setSelectedMandi(mandi);
+            if (!mandi) {
+              setRoutePreviewOpen(false);
+              setRoutePickup(null);
+              setRouteDestination(null);
+            }
+          }}
         />
+        {selectedMandi && <button type="button" className="bf-mobile-btn-secondary" onClick={() => void showRoutePreview()} style={{ minHeight: 44, color: '#246B48', borderColor: '#A8C7B1' }}><MapIcon size={17} /> Open in map</button>}
         <label style={{ display: 'grid', gap: 6, fontWeight: 700, color: '#153C2B' }}>Departure date (optional)
           <input type="date" min={new Date().toLocaleDateString('en-CA')} value={departureDate} onChange={(event) => setDepartureDate(event.target.value)} style={{ height: 46, padding: '0 12px', borderRadius: 10, border: '1px solid #DCE3D9' }} />
         </label>
@@ -311,5 +416,16 @@ export const CreateTransportPoolPage: React.FC = () => {
       </section>}
     </main>
     <MobileBottomNav />
+    {routePreviewOpen && selectedMandi && <RoutePreviewMap
+      pickup={routePickup}
+      destination={routeDestination}
+      destinationLabel={[selectedMandi.market, selectedMandi.district, selectedMandi.state].filter(Boolean).join(', ')}
+      pickupLoading={routePickupLoading}
+      pickupError={routePickupError}
+      destinationLoading={routeDestinationLoading}
+      destinationError={routeDestinationError}
+      onRetryPickup={() => void showRoutePreview()}
+      onClose={() => { setRoutePreviewOpen(false); setRoutePickup(null); }}
+    />}
   </div></DesktopPageFrame>;
 };

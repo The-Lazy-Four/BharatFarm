@@ -7,9 +7,9 @@ import { useDataSaver } from '../../context/DataSaverContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
 import { useAccessibility } from '../../context/AccessibilityContext.js';
 
-const links = ['/home', '/sih/smart-mandi', '/marketplace', '/farmer-pooling/pools'];
+const links = ['/home', '/sih/smart-mandi', '/farmer-pooling/pools'];
 const labels = {
-  en: { nav: ['Overview', 'Live Mandi', 'Marketplace', 'Transport'], brand: 'Farm tools, in one place', skip: 'Skip to content', text: 'Text size', data: 'Data saver', dark: 'Switch to dark theme', light: 'Switch to light theme', profile: 'Your profile', settings: 'Account settings' },
+  en: { nav: ['Overview', 'Live Mandi', 'Transport'], brand: 'Farm tools, in one place', skip: 'Skip to content', text: 'Text size', data: 'Data saver', dark: 'Switch to dark theme', light: 'Switch to light theme', profile: 'Your profile', settings: 'Account settings' },
   hi: { nav: ['मुख्य पृष्ठ', 'मंडी भाव', 'बाज़ार', 'ढुलाई'], brand: 'खेती के सभी औज़ार, एक जगह', skip: 'मुख्य सामग्री पर जाएँ', text: 'अक्षर का आकार', data: 'डेटा सेवर', dark: 'डार्क थीम चालू करें', light: 'लाइट थीम चालू करें', profile: 'आपकी प्रोफ़ाइल', settings: 'खाता सेटिंग' },
   bn: { nav: ['মূল পাতা', 'মাণ্ডি দর', 'বাজার', 'পরিবহন'], brand: 'চাষের সব সরঞ্জাম, এক জায়গায়', skip: 'মূল বিষয়বস্তুতে যান', text: 'লেখার আকার', data: 'ডেটা সেভার', dark: 'ডার্ক থিম চালু করুন', light: 'লাইট থিম চালু করুন', profile: 'আপনার প্রোফাইল', settings: 'অ্যাকাউন্ট সেটিংস' },
 } as const;

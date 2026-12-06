@@ -7,6 +7,8 @@ export interface MandiOption {
   market: string;
   district: string;
   state: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 interface MandiAutocompleteProps {

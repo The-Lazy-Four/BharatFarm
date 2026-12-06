@@ -33,8 +33,8 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   },
   {
     id: 'n3',
-    title: 'Group Buying Pool Active',
-    message: 'Bio-Pesticide pool reached 80% quota in Khanna block.',
+    title: 'Shared Transport Pool Active',
+    message: 'Your shared harvest transport pool is ready for the next step.',
     time: '3h ago',
     type: 'success',
     read: true

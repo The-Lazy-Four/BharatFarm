@@ -8,7 +8,6 @@ import { useLanguage } from '../../../../context/LanguageContext.js';
 import { useIsMobile } from '../../../../hooks/useIsMobile.js';
 import { MobileSmartMandiView } from '../components/MobileSmartMandiView.js';
 import { LiveMandiPriceDashboard } from '../components/LiveMandiPriceDashboard.js';
-import { NetProfitComparisonPanel } from '../components/NetProfitComparisonPanel.js';
 import type {
  BuyerRequirement,
  FarmerSupply,
@@ -33,14 +32,12 @@ export const SmartMandiPage: React.FC = () => {
  const { user } = useAuth();
  const { t } = useLanguage();
  const [searchParams] = useSearchParams();
- const initialTab = searchParams.get('tab') === 'sell' ? 'sell' : 'buy';
+ const initialTab: ActiveTab = searchParams.get('tab') === 'notifications' ? 'notifications' : 'mandi-rates';
  const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
 
  useEffect(() => {
  const tabParam = searchParams.get('tab');
- if (tabParam === 'sell' || tabParam === 'buy' || tabParam === 'mandi-rates' || tabParam === 'notifications') {
- setActiveTab(tabParam as ActiveTab);
- }
+ setActiveTab(tabParam === 'notifications' ? 'notifications' : 'mandi-rates');
  }, [searchParams]);
 
  // ── BUYER STATE ──────────────────────────────────────────
@@ -429,108 +426,32 @@ export const SmartMandiPage: React.FC = () => {
  </div>
 
  {/* Top-level Tabs */}
- <div style={{
- display: 'flex',
+ <div role="tablist" aria-label="Smart Mandi sections" style={{
+ display: 'grid',
+ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+ width: '100%',
+ maxWidth: '520px',
  background: '#F1F5F9',
  padding: '0.3rem',
  borderRadius: '12px',
  border: '1px solid #E2E8F0',
- gap: '0.25rem'
+ gap: '0.35rem',
+ boxSizing: 'border-box'
  }}>
- <button
- onClick={() => setActiveTab('buy')}
- style={{
- padding: '0.55rem 1.1rem',
- borderRadius: '8px',
- border: 'none',
- background: activeTab === 'buy' ? '#16A34A' : 'transparent',
- color: activeTab === 'buy' ? '#FFFFFF' : '#475569',
- fontWeight: 800,
- fontSize: '0.86rem',
- cursor: 'pointer',
- display: 'flex',
- alignItems: 'center',
- gap: '0.35rem',
- transition: 'all 0.2s ease'
- }}
- >
- <span></span>
- <span>{t('aggregationPage.buyingPools')}</span>
- </button>
-
- <button
- onClick={() => setActiveTab('sell')}
- style={{
- padding: '0.55rem 1.1rem',
- borderRadius: '8px',
- border: 'none',
- background: activeTab === 'sell' ? '#16A34A' : 'transparent',
- color: activeTab === 'sell' ? '#FFFFFF' : '#475569',
- fontWeight: 800,
- fontSize: '0.86rem',
- cursor: 'pointer',
- display: 'flex',
- alignItems: 'center',
- gap: '0.35rem',
- transition: 'all 0.2s ease'
- }}
- >
- <span></span>
- <span>{t('aggregationPage.sellingPools')}</span>
- </button>
-
- <button
- onClick={() => setActiveTab('mandi-rates')}
- style={{
- padding: '0.55rem 1rem',
- borderRadius: '8px',
- border: 'none',
+ <button type="button" role="tab" aria-selected={activeTab === 'mandi-rates'} onClick={() => setActiveTab('mandi-rates')} style={{
+ minHeight: '44px', padding: '0.55rem 0.75rem', borderRadius: '9px', border: 'none',
  background: activeTab === 'mandi-rates' ? '#0F172A' : 'transparent',
- color: activeTab === 'mandi-rates' ? '#FFFFFF' : '#475569',
- fontWeight: 700,
- fontSize: '0.84rem',
- cursor: 'pointer',
- display: 'flex',
- alignItems: 'center',
- gap: '0.3rem'
- }}
- >
- <span></span>
- <span>{t('mobileHome.marketPrices')}</span>
- </button>
-
- <button
- onClick={() => setActiveTab('notifications')}
- style={{
- padding: '0.55rem 0.9rem',
- borderRadius: '8px',
- border: 'none',
+ color: activeTab === 'mandi-rates' ? '#FFFFFF' : '#475569', fontWeight: 800,
+ fontSize: '0.9rem', cursor: 'pointer'
+ }}>Live Mandi</button>
+ <button type="button" role="tab" aria-selected={activeTab === 'notifications'} onClick={() => setActiveTab('notifications')} style={{
+ minHeight: '44px', padding: '0.55rem 0.75rem', borderRadius: '9px', border: 'none',
  background: activeTab === 'notifications' ? '#0F172A' : 'transparent',
- color: activeTab === 'notifications' ? '#FFFFFF' : '#475569',
- fontWeight: 700,
- fontSize: '0.84rem',
- cursor: 'pointer',
- display: 'flex',
- alignItems: 'center',
- gap: '0.3rem',
- position: 'relative'
- }}
- >
- <span></span>
- <span>{t('common.notifications')}</span>
- {unreadNotifCount > 0 && (
- <span style={{
- background: '#EF4444',
- color: '#FFF',
- fontSize: '0.7rem',
- fontWeight: 900,
- borderRadius: '10px',
- padding: '0.1rem 0.4rem',
- lineHeight: 1
+ color: activeTab === 'notifications' ? '#FFFFFF' : '#475569', fontWeight: 800,
+ fontSize: '0.9rem', cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.4rem'
  }}>
- {unreadNotifCount}
- </span>
- )}
+ Notifications
+ {unreadNotifCount > 0 && <span style={{ background: '#EF4444', color: '#FFF', fontSize: '0.7rem', fontWeight: 900, borderRadius: '10px', padding: '0.1rem 0.4rem', lineHeight: 1 }}>{unreadNotifCount}</span>}
  </button>
  </div>
  </div>
@@ -1657,10 +1578,7 @@ export const SmartMandiPage: React.FC = () => {
  {/* TAB 3: MANDI RATES (Preserved APMC Route Comparison) */}
  {/* ═══════════════════════════════════════════════════════════ */}
  {activeTab === 'mandi-rates' && (
-   <>
-     <NetProfitComparisonPanel />
-     <LiveMandiPriceDashboard />
-   </>
+   <LiveMandiPriceDashboard />
  )}
  {activeTab === ('legacy-mandi-rates' as ActiveTab) && (
  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -1854,8 +1772,7 @@ export const SmartMandiPage: React.FC = () => {
  onClick={() => {
  SmartMandiService.markNotificationRead(n.id);
  setNotifications(prev => prev.map(item => item.id === n.id ? { ...item, read: true } : item));
- if (n.recipientRole === 'BUYER') setActiveTab('buy');
- else setActiveTab('sell');
+ setActiveTab('mandi-rates');
  }}
  style={{
  background: '#0F172A',

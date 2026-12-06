@@ -43,6 +43,36 @@
 }
 
 @media (max-width: 640px) {
+  .bf-mandi-summary,
+  .bf-mandi-insights,
+  .bf-mandi-smart-finder {
+    display: none !important;
+  }
+
+  .bf-mandi-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .bf-mandi-filter-grid > label:nth-child(n + 3) {
+    display: none;
+  }
+
+  .bf-mandi-filter-actions button:first-child {
+    display: none;
+  }
+
+  .bf-mandi-filters {
+    padding: 12px !important;
+  }
+
+  .bf-mandi-filters > div:first-child {
+    margin-bottom: 8px !important;
+  }
+
+  .bf-mandi-filters > div:first-child > div > div {
+    display: none;
+  }
+
   .bf-mandi-records-header {
     align-items: flex-start;
     padding: 12px;

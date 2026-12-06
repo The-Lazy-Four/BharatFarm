@@ -24,7 +24,7 @@ declare global {
 }
 
 let leafletLoading: Promise<any> | null = null;
-function loadLeaflet(): Promise<any> {
+export function loadLeaflet(): Promise<any> {
   if (window.L) return Promise.resolve(window.L);
   if (!leafletLoading) {
     const pending = new Promise((resolve, reject) => {
@@ -44,6 +44,18 @@ function loadLeaflet(): Promise<any> {
     leafletLoading = pending.catch((error) => { leafletLoading = null; throw error; });
   }
   return leafletLoading;
+}
+
+export function addSatelliteLayer(L: any, map: any) {
+  const imagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Tiles © Esri',
+  }).addTo(map);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Place labels: Esri, Garmin, HERE, OpenStreetMap contributors, and GIS user community',
+  }).addTo(map);
+  return imagery;
 }
 
 export const TransportRouteMap: React.FC<{ poolId: string; onConfirmRoute?: (route: RouteOption) => void }> = ({ poolId, onConfirmRoute }) => {
@@ -81,10 +93,7 @@ export const TransportRouteMap: React.FC<{ poolId: string; onConfirmRoute?: (rou
       const map = L.map(mapElement.current, { scrollWheelZoom: false, zoomControl: true });
       mapInstance.current = map;
       if (layerMode === 'satellite') {
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 19,
-          attribution: 'Tiles © Esri',
-        }).addTo(map);
+        addSatelliteLayer(L, map);
       } else {
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
       }

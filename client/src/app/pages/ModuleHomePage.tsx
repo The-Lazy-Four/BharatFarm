@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight, ArrowUpRight, MapPin, Sprout } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
@@ -8,6 +8,7 @@ import { Header } from '../../components/layout/Header.js';
 import { Sidebar } from '../../components/layout/Sidebar.js';
 import { InstitutionalFooter } from '../../components/layout/InstitutionalFooter.js';
 import { useLanguage } from '../../context/LanguageContext.js';
+import { PriceRiskService } from '../../modules/sih/price-risk/priceRisk.service.js';
 
 const shortcuts = [
   { number: '01', title: 'Read the market', text: 'Compare today’s reported mandi prices.', path: '/sih/smart-mandi', icon: 'monitoring', tone: 'market' },
@@ -19,8 +20,6 @@ const tools = [
   { label: 'Live Mandi', category: 'MARKETS', title: 'Know what the market reported.', path: '/sih/smart-mandi', icon: 'monitoring', image: '/assets/images/unsplash/mandi-produce.jpg' },
   { label: 'Group Selling', category: 'SELL TOGETHER', title: 'Bring nearby harvests to market.', path: '/sih/smart-mandi?tab=sell', icon: 'groups', image: '/assets/images/unsplash/farmer-essentials-seeds.jpg' },
   { label: 'Group Transport', category: 'LOGISTICS', title: 'Share a trip for your crop.', path: '/farmer-pooling/pools', icon: 'local_shipping', image: '/assets/images/unsplash/transport-truck.jpg' },
-  { label: 'Marketplace', category: 'TRADE', title: 'Browse current farm listings.', path: '/marketplace', icon: 'storefront', image: '/assets/images/unsplash/mandi-produce.jpg' },
-  { label: 'Group Buying', category: 'INPUTS', title: 'Explore shared input orders.', path: '/groupbuying', icon: 'shopping_basket', image: '/assets/images/unsplash/farmer-essentials-seeds.jpg' },
   { label: 'Climate & Weather', category: 'FIELD DECISIONS', title: 'Open a forecast for your area.', path: '/sih/climate-risk', icon: 'partly_cloudy_day', image: '/assets/images/unsplash/climate-weather-field.jpg' },
   { label: 'Before You Sow', category: 'CROP PLANNING', title: 'Review crop price risk guidance.', path: '/sih/price-risk', icon: 'event_available', image: '/assets/images/unsplash/before-you-sow.jpg' },
   { label: 'Map My Fields', category: 'LAND', title: 'View and manage field boundaries.', path: '/sih/field-mapping', icon: 'map', image: '/assets/images/unsplash/field-mapping-aerial.jpg' },
@@ -37,6 +36,13 @@ export const ModuleHomePage: React.FC = () => {
   const isMobile = useIsMobile();
   const { user } = useAuth();
   const { language } = useLanguage();
+  const [registeredFarms, setRegisteredFarms] = useState<Awaited<ReturnType<typeof PriceRiskService.getFarmsAsync>>>([]);
+  const [farmsLoading, setFarmsLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    PriceRiskService.getFarmsAsync().then((farms) => { if (active) setRegisteredFarms(farms); }).catch(() => { if (active) setRegisteredFarms([]); }).finally(() => { if (active) setFarmsLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   if (isMobile) return <MobileModuleHomePage />;
 
@@ -80,6 +86,16 @@ export const ModuleHomePage: React.FC = () => {
               <div className="bf-home-context-place"><span className="bf-context-icon"><MapPin size={17} /></span><div><small>{homeText.location}</small><strong>{location || homeText.addLocation}</strong></div></div>
               <p>{homeText.day}</p>
               <Link to="/profile" aria-label={homeText.profile}>{homeText.profile} <ArrowUpRight size={15} /></Link>
+            </section>
+
+            <section aria-labelledby="desktop-farm-registration" style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: '1.5rem', alignItems: 'stretch', margin: '1.5rem 0', borderRadius: 22, overflow: 'hidden', border: '1px solid #D6E2D6', background: '#fff', boxShadow: '0 12px 30px rgba(21,55,47,.07)' }}>
+              <div style={{ padding: '1.5rem 1.7rem' }}>
+                <span style={{ color: '#36714D', fontSize: 11, fontWeight: 800, letterSpacing: '.09em' }}>FARM REGISTRATION</span>
+                <h2 id="desktop-farm-registration" style={{ margin: '.35rem 0 .45rem', color: '#173B2B', fontSize: '1.55rem' }}>{farmsLoading ? 'Checking your farm profile…' : registeredFarms.length ? `${registeredFarms.length} farm${registeredFarms.length === 1 ? '' : 's'} registered` : 'Register your farm'}</h2>
+                <p style={{ margin: '0 0 1.1rem', maxWidth: 560, color: '#52665B', lineHeight: 1.55 }}>{registeredFarms.length ? `${registeredFarms[0].farm_name} · ${[registeredFarms[0].district, registeredFarms[0].state].filter(Boolean).join(', ') || 'Location not added'} · ${registeredFarms[0].area_acres || 'Area not added'} acres` : 'Add your farm details once to unlock relevant crop risk insights, field recommendations and agricultural services.'}</p>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}><Link to="/sih/farmer-registration" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 16px', borderRadius: 11, background: '#17613B', color: '#fff', textDecoration: 'none', fontWeight: 750 }}>{registeredFarms.length ? 'Add another farm' : 'Register your farm'}</Link>{registeredFarms.length > 0 && <Link to="/sih/field-mapping" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 16px', borderRadius: 11, border: '1px solid #D6E2D6', color: '#244A34', textDecoration: 'none', fontWeight: 700 }}>View registered farms</Link>}</div>
+              </div>
+              <div style={{ minHeight: 190, background: 'linear-gradient(90deg,rgba(13,52,35,.12),rgba(13,52,35,.03)), url(/assets/images/unsplash/field-mapping-aerial.jpg) center/cover' }} role="img" aria-label="Farm fields seen from above" />
             </section>
 
             <section className="bf-home-shortcuts">

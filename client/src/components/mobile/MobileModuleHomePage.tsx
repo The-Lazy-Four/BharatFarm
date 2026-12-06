@@ -53,26 +53,35 @@ export const MobileModuleHomePage: React.FC = () => {
   const [weatherCondition, setWeatherCondition] = useState<string>('');
   const [rainProbability, setRainProbability] = useState<number | null>(null);
 
-  const reg = PriceRiskService.getFieldRegistration(user?.id || 'farmer') || {
-    fieldName: '',
-    crop: 'Paddy',
-    landSizeAcres: 0,
-    district: 'Purulia',
-    state: 'West Bengal',
-    latitude: 23.3322,
-    longitude: 86.3616,
-  };
+  const [registeredFarms, setRegisteredFarms] = useState<Awaited<ReturnType<typeof PriceRiskService.getFarmsAsync>>>([]);
+  const [farmsLoading, setFarmsLoading] = useState(true);
+  const [farmsUnavailable, setFarmsUnavailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    PriceRiskService.getFarmsAsync()
+      .then((farms) => { if (active) setRegisteredFarms(farms); })
+      .catch(() => { if (active) setFarmsUnavailable(true); })
+      .finally(() => { if (active) setFarmsLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const reg = registeredFarms[0];
 
   const farmerName = user?.fullName?.trim();
-  const locationLabel = [reg.district, reg.state].filter(Boolean).join(', ') || 'Select location';
+  const locationLabel = [reg?.district, reg?.state].filter(Boolean).join(', ') || 'Farm location unavailable';
 
   useEffect(() => {
     let isMounted = true;
     const loadWeather = async () => {
+      if (!reg || reg.latitude == null || reg.longitude == null) {
+        if (isMounted) setWeatherLoading(false);
+        return;
+      }
       try {
         const full = await ClimateRiskService.fetchFullAssessment(
           locationLabel,
-          reg.crop || 'Paddy',
+          reg.primary_crops?.[0] || '',
           'Flowering',
           reg.latitude,
           reg.longitude
@@ -92,7 +101,7 @@ export const MobileModuleHomePage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [locationLabel, reg.crop, reg.latitude, reg.longitude]);
+  }, [locationLabel, reg?.primary_crops, reg?.latitude, reg?.longitude]);
 
   const handleEnableNotifications = async () => {
     try {
@@ -388,6 +397,22 @@ export const MobileModuleHomePage: React.FC = () => {
           </div>
         </section>
 
+        {/* Farm registration is the first action after the welcome area. */}
+        <section aria-labelledby="farm-registration-title" style={{ overflow: 'hidden', borderRadius: 20, border: '1px solid #D6E2D6', background: '#fff', boxShadow: '0 8px 24px rgba(21,55,47,.07)' }}>
+          <div style={{ minHeight: 94, padding: '16px', background: 'linear-gradient(90deg,rgba(16,55,37,.85),rgba(16,55,37,.28)), url(/assets/images/unsplash/field-mapping-aerial.jpg) center/cover', color: '#fff' }}>
+            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.09em', textTransform: 'uppercase', color: '#D8E9C5' }}>Your farm profile</div>
+            <h2 id="farm-registration-title" style={{ margin: '4px 0 0', fontSize: 20, lineHeight: 1.2, fontWeight: 800 }}>{registeredFarms.length ? `${registeredFarms.length} registered farm${registeredFarms.length === 1 ? '' : 's'}` : 'Register your farm'}</h2>
+          </div>
+          <div style={{ padding: '14px 16px 16px' }}>
+            {farmsLoading ? <p aria-live="polite" style={{ margin: '0 0 12px', color: '#5C6B63', fontSize: 13 }}>Checking your farm records…</p> : farmsUnavailable ? <p role="alert" style={{ margin: '0 0 12px', color: '#8A3B2F', fontSize: 13 }}>Farm records could not be loaded. Try again when your connection is available.</p> : registeredFarms.length ? <p style={{ margin: '0 0 12px', color: '#52665B', fontSize: 13 }}>{registeredFarms[0].farm_name} · {[registeredFarms[0].district, registeredFarms[0].state].filter(Boolean).join(', ') || 'Location not added'} · {registeredFarms[0].area_acres || 'Area not added'} acres</p> : <p style={{ margin: '0 0 12px', color: '#52665B', fontSize: 13 }}>Add your farm details once to get location-based crop risk insights and field services.</p>}
+            <div style={{ display: 'flex', gap: 9 }}>
+              <button type="button" onClick={() => navigate('/sih/farmer-registration')} style={{ flex: 1, minHeight: 46, border: 0, borderRadius: 12, background: '#17613B', color: '#fff', fontWeight: 750, fontSize: 14 }}>{registeredFarms.length ? 'Add another farm' : 'Register your farm'}</button>
+              {!!registeredFarms.length && <button type="button" onClick={() => navigate('/sih/field-mapping')} style={{ minHeight: 46, padding: '0 14px', border: '1px solid #D6E2D6', borderRadius: 12, background: '#fff', color: '#244A34', fontWeight: 700, fontSize: 13 }}>View farms</button>}
+              {farmsUnavailable && <button type="button" onClick={() => window.location.reload()} style={{ minHeight: 46, padding: '0 14px', border: '1px solid #D6E2D6', borderRadius: 12, background: '#fff', color: '#244A34', fontWeight: 700 }}>Retry</button>}
+            </div>
+          </div>
+        </section>
+
         {/* Primary Markets, Transport & Planning */}
         <section aria-label="Markets and Planning">
           <h2 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 800, color: 'var(--bf-forest-950, #15372F)' }}>
@@ -531,7 +556,7 @@ export const MobileModuleHomePage: React.FC = () => {
         {/* Farmer Essentials Hub Entry */}
         <button
           type="button"
-          onClick={() => navigate('/dashboard')}
+          onClick={() => navigate('/farmer-essentials')}
           className="bf-mobile-card"
           style={{
             display: 'flex',

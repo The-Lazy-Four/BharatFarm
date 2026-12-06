@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, CheckCircle2, CreditCard } from 'lucide-react';
+import { X, CheckCircle2 } from 'lucide-react';
 import { CropListingDto, FarmerPoolingService } from '../farmerPooling.service.js';
 import { ApiClient } from '../../../services/apiClient.js';
+import './JoinPoolSheet.css';
 
 /** Match harmless casing/spacing and common singular/plural crop-name differences. */
 const cropKey = (value: unknown): string => {
@@ -87,37 +88,36 @@ export const JoinPoolSheet: React.FC<JoinPoolSheetProps> = ({
 
   const qtyNum = Number(quantityKg) || 0;
   const estTotalInr = Math.round(qtyNum * estPerKg);
-  const estAdvanceInr = Math.round(estTotalInr * 0.25);
 
-  const handleTestPayment = async () => {
+  const handleDemoJoin = async () => {
     if (!selectedListing || qtyNum <= 0 || qtyNum > maxAllowedKg || !acceptedTerms) return;
     setSubmitting(true);
     setError('');
     try {
-      const res = await ApiClient.post<any>(`/pools/${encodeURIComponent(poolId)}/join-test-payment`, {
+      const res = await ApiClient.post<any>(`/pools/${encodeURIComponent(poolId)}/join-demo`, {
         listingId: selectedListing.listing_id || selectedListing.id,
         quantityKg: qtyNum,
         pickupLabel: pickupLabel || selectedListing.pickup_location || 'Farm pickup',
         note,
         idempotencyKey,
-        testPaymentConfirmed: true,
+        demoJoinConfirmed: true,
       });
       if (!res.success || !res.data) {
-        throw new Error(res.error?.message || 'Test payment or pool join failed.');
+        throw new Error(res.error?.message || 'Could not join this pool.');
       }
       setBooking(res.data);
       setStep(6);
       onConfirmed();
     } catch (err: any) {
-      setError(err?.message || 'Test payment or pool join failed.');
+      setError(err?.message || 'Could not join this pool.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(13,43,29,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ width: '100%', maxWidth: 560, background: '#FFFDF8', borderRadius: 20, padding: 20, maxHeight: '85vh', overflowY: 'auto', display: 'grid', gap: 14, boxShadow: '0 20px 50px rgba(0,0,0,0.25)' }}>
+    <div className="bf-join-pool-overlay" style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(13,43,29,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="bf-join-pool-dialog" role="dialog" aria-modal="true" aria-label="Join transport pool" style={{ width: '100%', maxWidth: 560, background: '#FFFDF8', borderRadius: 20, padding: 20, maxHeight: '85vh', overflowY: 'auto', display: 'grid', gap: 14, boxShadow: '0 20px 50px rgba(0,0,0,0.25)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <strong style={{ fontSize: 18, color: '#153C2B' }}>Join Pool · Step {step} of 6</strong>
           <button type="button" onClick={onClose} aria-label="Close join sheet" style={{ border: 0, background: 'transparent', cursor: 'pointer' }}><X size={20} /></button>
@@ -154,7 +154,7 @@ export const JoinPoolSheet: React.FC<JoinPoolSheetProps> = ({
               <input type="number" min={1} max={maxAllowedKg} value={quantityKg} onChange={(e) => setQuantityKg(e.target.value)} style={{ display: 'block', width: '100%', height: 46, marginTop: 6, padding: '0 12px', borderRadius: 10, border: '1px solid #DCE3D9' }} />
             </label>
             <div style={{ fontSize: 13, color: '#59685F' }}>
-              Estimated total: <strong>₹{estTotalInr.toLocaleString()}</strong> · Estimated 25% advance: <strong>₹{estAdvanceInr.toLocaleString()}</strong> (balance payable later)
+              Estimated transport cost: <strong>₹{estTotalInr.toLocaleString()}</strong>. No payment is collected in this demo.
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="bf-mobile-btn-secondary" onClick={() => setStep(1)}>Back</button>
@@ -184,7 +184,7 @@ export const JoinPoolSheet: React.FC<JoinPoolSheetProps> = ({
           <div style={{ display: 'grid', gap: 10 }}>
             <div style={{ fontSize: 14 }}>
               <div>Quantity: <strong>{qtyNum} kg</strong></div>
-              <div>Estimated Advance (25%): <strong>₹{estAdvanceInr.toLocaleString()}</strong></div>
+              <div>Estimated transport cost: <strong>₹{estTotalInr.toLocaleString()}</strong></div>
               <div>Pickup: <strong>{pickupLabel}</strong></div>
             </div>
             <label style={{ display: 'flex', gap: 8, fontSize: 13, alignItems: 'center' }}>
@@ -195,7 +195,7 @@ export const JoinPoolSheet: React.FC<JoinPoolSheetProps> = ({
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="bf-mobile-btn-secondary" onClick={() => setStep(3)}>Back</button>
               <button type="button" className="bf-mobile-btn-primary" disabled={!acceptedTerms} onClick={() => setStep(5)}>
-                Continue to test payment
+                Continue to join
               </button>
             </div>
           </div>
@@ -203,12 +203,11 @@ export const JoinPoolSheet: React.FC<JoinPoolSheetProps> = ({
 
         {step === 5 && (
           <div style={{ display: 'grid', gap: 12, textAlign: 'center' }}>
-            <CreditCard size={36} color="#246B48" style={{ margin: '0 auto' }} />
-            <strong>Simulated payment gateway</strong>
-            <div style={{ fontSize: 14, color: '#59685F' }}>Test only. No money will be charged. The pool is joined only after this step succeeds.</div>
-            <div style={{ fontSize: 16, color: '#153C2B' }}>Pay advance: <strong>₹{estAdvanceInr.toLocaleString()}</strong></div>
-            <button type="button" className="bf-mobile-btn-primary" disabled={submitting} onClick={() => void handleTestPayment()}>
-              {submitting ? 'Processing test payment…' : 'Pay & join pool (Test)'}
+            <strong>Confirm pool join</strong>
+            <div style={{ fontSize: 14, color: '#59685F' }}>No payment is needed to join this pool.</div>
+            <div style={{ fontSize: 16, color: '#153C2B' }}>Your quantity: <strong>{qtyNum.toLocaleString()} kg</strong></div>
+            <button type="button" className="bf-mobile-btn-primary" disabled={submitting} onClick={() => void handleDemoJoin()}>
+              {submitting ? 'Joining pool…' : 'Join pool'}
             </button>
             <button type="button" className="bf-mobile-btn-secondary" disabled={submitting} onClick={() => setStep(4)}>Back</button>
           </div>
@@ -217,7 +216,7 @@ export const JoinPoolSheet: React.FC<JoinPoolSheetProps> = ({
         {step === 6 && (
           <div style={{ display: 'grid', gap: 12, textAlign: 'center' }}>
             <CheckCircle2 size={40} color="#246B48" style={{ margin: '0 auto' }} />
-            <strong>Test payment successful · Pool joined</strong>
+            <strong>You’ve joined the pool</strong>
             {booking?.booking_id && <div style={{ fontSize: 13, color: '#59685F' }}>Booking ID: {booking.booking_id}</div>}
             <button type="button" className="bf-mobile-btn-primary" onClick={onClose}>Done</button>
           </div>

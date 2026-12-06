@@ -16,7 +16,6 @@ export const Sidebar: React.FC = () => {
     { path: '/dashboard', label: t('sidebar.basicDashboard'), icon: 'dashboard' },
     { path: '/scanner', label: t('sidebar.leafScanner'), icon: 'biotech' },
     { path: '/crop-roadmap', label: t('sidebar.cropRoadmap'), icon: 'route' },
-    { path: '/marketplace', label: t('sidebar.marketplace'), icon: 'storefront' },
     { path: '/records', label: t('sidebar.farmLogRecords'), icon: 'description' },
     { path: '/schemes', label: t('sidebar.govtSchemes'), icon: 'account_balance' },
     { path: '/calculator', label: t('sidebar.farmCalculator'), icon: 'calculate' },

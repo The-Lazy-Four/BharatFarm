@@ -6,8 +6,6 @@ import {
   TrendingUp,
   Users,
   Calculator,
-  Store,
-  ShoppingBasket,
   Truck,
   PackageCheck,
   Sprout,
@@ -76,16 +74,6 @@ const NAV_GROUPS: NavGroup[] = [
         path: '/calculator',
         icon: Calculator,
         labels: { en: 'Net Profit Calculator', hi: 'शुद्ध लाभ कैलकुलेटर', bn: 'নিট লাভ ক্যালকুলেটর' },
-      },
-      {
-        path: '/marketplace',
-        icon: Store,
-        labels: { en: 'Crop Listings', hi: 'फसल बाज़ार', bn: 'ফসলের তালিকা' },
-      },
-      {
-        path: '/groupbuying',
-        icon: ShoppingBasket,
-        labels: { en: 'Group Buying', hi: 'सामूहिक खरीद', bn: 'সমবায়ে কেনা' },
       },
       {
         path: '/farmer-pooling/pools',

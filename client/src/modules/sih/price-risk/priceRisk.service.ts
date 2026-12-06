@@ -39,8 +39,11 @@ export class PriceRiskService {
       longitude: data.longitude ?? null,
       primaryCrops: data.crop ? [data.crop] : [],
     };
-    const res = await ApiClient.post<{ farm: any }>('/farmer/farms', payload);
-    const farm = res?.data?.farm;
+    const res = await ApiClient.post<any>('/farmer/farms', payload);
+    if (!res.success || !res.data?.farm_id) {
+      throw new Error(res.error?.message || 'Farm registration could not be saved. Please try again.');
+    }
+    const farm = res.data;
     return {
       ...data,
       userId,
@@ -50,15 +53,15 @@ export class PriceRiskService {
 
   static async getFieldRegistrationAsync(userId: string): Promise<FarmerFieldRegistration | null> {
     try {
-      const res = await ApiClient.get<{ farms: any[] }>('/farmer/farms');
-      const farms = res?.data?.farms || [];
+      const res = await ApiClient.get<any[]>('/farmer/farms');
+      const farms = Array.isArray(res?.data) ? res.data : (res?.data as any)?.farms || [];
       if (farms.length === 0) return null;
       const f = farms[0];
       return {
         userId,
         fieldName: f.farm_name || 'Registered Farm',
         crop: Array.isArray(f.primary_crops) && f.primary_crops.length > 0 ? f.primary_crops[0] : '',
-        landSizeAcres: Number(f.area_acres || 0),
+        landSizeAcres: Number(f.area_acres ?? f.total_area_acres ?? 0),
         district: f.district || '',
         state: f.state || '',
         latitude: f.latitude ?? undefined,
@@ -125,9 +128,7 @@ export class PriceRiskService {
     } catch {}
   }
 
-  static hasRegistered(userId: string): boolean {
-    return this.getFieldRegistration(userId) !== null;
-  }
+  static hasRegistered(_userId: string): boolean { return false; }
 
   // ─────────────────────────────────────────────────────────
   // GPS GEOLOCATION
@@ -178,12 +179,14 @@ export class PriceRiskService {
   // ─────────────────────────────────────────────────────────
 
   static async getFarmsAsync(): Promise<RegisteredFarm[]> {
-    try {
-      const res = await ApiClient.get<{ farms: RegisteredFarm[] }>('/farmer/farms');
-      return res?.data?.farms || [];
-    } catch {
-      return [];
-    }
+    const res = await ApiClient.get<RegisteredFarm[]>('/farmer/farms');
+    if (!res.success) throw new Error(res.error?.message || 'Could not load your registered farms.');
+    const farms = Array.isArray(res.data) ? res.data : (res.data as any)?.farms || [];
+    return farms.map((farm: any) => ({
+      ...farm,
+      id: farm.id || farm.farm_id,
+      area_acres: Number(farm.area_acres ?? farm.total_area_acres ?? 0),
+    }));
   }
 
   static async analyzeMarketRisk(

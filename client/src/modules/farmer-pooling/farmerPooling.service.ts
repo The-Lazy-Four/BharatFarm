@@ -114,6 +114,23 @@ export const FarmerPoolingService = {
     return res.data ?? [];
   },
 
+  async getSavedPickup(): Promise<{ label: string; latitude: number; longitude: number } | null> {
+    const listings = await this.getMyListings();
+    const listing = listings.find((item) => {
+      const latitude = Number(item.latitude);
+      const longitude = Number(item.longitude);
+      return item.latitude != null && item.longitude != null
+        && Number.isFinite(latitude) && Math.abs(latitude) <= 90
+        && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
+    });
+    if (!listing) return null;
+    return {
+      label: listing.pickup_location || 'Saved crop listing pickup',
+      latitude: Number(listing.latitude),
+      longitude: Number(listing.longitude),
+    };
+  },
+
   async registerFarm(payload: {
     farmName: string;
     village: string;

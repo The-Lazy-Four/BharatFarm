@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../../context/AuthContext.js';
 import { PriceRiskService, AVAILABLE_CROPS } from '../priceRisk.service.js';
@@ -38,13 +38,9 @@ export const FarmerRegistrationPage: React.FC = () => {
  const [gpsLoading, setGpsLoading] = useState(false);
  const [gpsError, setGpsError] = useState('');
  const [gpsResolved, setGpsResolved] = useState(false);
-
- // Redirect if already registered
- useEffect(() => {
- if (user && PriceRiskService.hasRegistered(user.id)) {
- navigate('/sih/price-risk', { replace: true });
- }
- }, [user]);
+ const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+ const [saving, setSaving] = useState(false);
+ const [saveError, setSaveError] = useState('');
 
  const handleGpsLocation = async () => {
  setGpsLoading(true);
@@ -52,6 +48,7 @@ export const FarmerRegistrationPage: React.FC = () => {
  try {
  const coords = await PriceRiskService.getCurrentLocation();
  const geo = await PriceRiskService.reverseGeocode(coords.latitude, coords.longitude);
+  setCoordinates(coords);
  setDistrict(geo.district);
  setState(geo.state);
  setGpsResolved(true);
@@ -71,32 +68,38 @@ export const FarmerRegistrationPage: React.FC = () => {
  const handleStep2Continue = () => {
  if (!landSizeAcres || parseFloat(landSizeAcres) <= 0) return;
  if (!district.trim() || !state.trim()) return;
+ if (!coordinates) {
+  setGpsError('Use Current GPS Location before continuing so this farm can be securely saved.');
+  return;
+ }
  setStep(3);
  };
 
  const handleSkipWalk = () => {
- // Demo mode — skip GPS walk, use entered data
- if (landSizeAcres && district && state) {
+ // GPS is optional; location can be entered manually.
  handleStep2Continue();
- } else {
- // Set minimal defaults for skip
- setLandSizeAcres(prev => prev || '2');
- setDistrict(prev => prev || 'Purba Medinipur');
- setState(prev => prev || 'West Bengal');
- setStep(3);
- }
  };
 
- const handleFinish = () => {
- if (!user) return;
- PriceRiskService.saveFieldRegistration(user.id, {
- fieldName: fieldName || `My ${selectedCrop} Field`,
+ const handleFinish = async () => {
+ if (!user || saving) return;
+ setSaving(true);
+ setSaveError('');
+ try {
+ await PriceRiskService.saveFieldRegistrationAsync(user.id, {
+ fieldName: fieldName.trim() || `My ${selectedCrop} Field`,
  crop: selectedCrop,
- landSizeAcres: parseFloat(landSizeAcres) || 2,
- district: district || 'Purba Medinipur',
- state: state || 'West Bengal'
+ landSizeAcres: Number(landSizeAcres),
+ district: district.trim(),
+ state: state.trim(),
+ latitude: coordinates?.latitude,
+ longitude: coordinates?.longitude,
  });
- navigate('/sih/price-risk');
+ navigate('/sih/price-risk', { replace: true });
+ } catch (err) {
+ setSaveError(err instanceof Error ? err.message : 'Farm registration could not be saved. Please try again.');
+ } finally {
+ setSaving(false);
+ }
  };
 
  const stepLabels = [t('beforeYouSow.cropSelection'), t('fieldMapping.headerBadge'), t('cropInsurance.verified')];
@@ -349,18 +352,18 @@ export const FarmerRegistrationPage: React.FC = () => {
  {/* Actions */}
  <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
  <button
- onClick={handleSkipWalk}
+ onClick={() => setGpsError('Use Current GPS Location before continuing so this farm can be securely saved.')}
  style={{
  flex: 1, padding: '0.85rem', borderRadius: '12px',
  border: '1.5px solid #e2e8f0', background: '#f8fafc',
- color: '#64748b', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer'
+ color: '#64748b', fontWeight: 700, fontSize: '0.88rem', cursor: 'not-allowed'
  }}
  >
- Skip (Demo)
+ GPS location required
  </button>
  <button
  onClick={handleStep2Continue}
- disabled={!landSizeAcres || !district || !state}
+ disabled={!landSizeAcres || !district || !state || !coordinates}
  style={{
  flex: 2, padding: '0.85rem', borderRadius: '12px', border: 'none',
  background: (landSizeAcres && district && state) ? 'linear-gradient(135deg, #16a34a, #15803d)' : '#e2e8f0',
@@ -409,6 +412,7 @@ export const FarmerRegistrationPage: React.FC = () => {
 
  <button
  onClick={handleFinish}
+ disabled={saving}
  style={{
  width: '100%', padding: '1rem', borderRadius: '14px', border: 'none',
  background: 'linear-gradient(135deg, #16a34a, #15803d)',
@@ -425,7 +429,7 @@ export const FarmerRegistrationPage: React.FC = () => {
 
  {/* Footer note */}
  <p style={{ marginTop: '1.25rem', fontSize: '0.78rem', color: '#94a3b8', textAlign: 'center', maxWidth: '400px' }}>
- Registration stores your field data locally. Only aggregated regional statistics are used for risk analysis — your personal information is never shared.
+ Farm details are saved to your authenticated account. GPS coordinates are included only when you choose to share your location.
  </p>
  </div>
  );

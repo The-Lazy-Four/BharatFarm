@@ -14,6 +14,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { getSupabaseAdminClient } from '../config/supabase.js';
 import { RoadRoutingService } from '../services/logistics/roadRouting.service.js';
+import { geocodeMandi, getShortestRoute, reverseGeocodePoint } from '../services/logistics/routePreview.service.js';
 import { FarmerGroupingService } from '../services/logistics/farmerGrouping.service.js';
 import { CostAllocationService } from '../services/logistics/costAllocation.service.js';
 import { PoolCompatibilityService } from '../services/logistics/poolCompatibility.service.js';
@@ -22,6 +23,81 @@ import { logger } from '../utils/logger.js';
 
 const router = Router();
 router.use(authenticateToken);
+
+const validCoordinates = (latitude: unknown, longitude: unknown) => {
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  return latitude !== null && latitude !== undefined && longitude !== null && longitude !== undefined
+    && Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180;
+};
+
+/** Resolve a selected mandi from stored coordinates or the ORS geocoder. */
+router.post('/mandi-coordinates', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const name = String(req.body?.name || '').trim();
+  const district = String(req.body?.district || '').trim();
+  const state = String(req.body?.state || '').trim();
+  if (!name) {
+    return ApiResponse.error(res, 'Mandi name is required.', 'BAD_REQUEST', 400);
+  }
+
+  const db = getSupabaseAdminClient();
+  if (db) {
+    const { data: mandi } = await db.from('mandis')
+      .select('lat, lng, mandi_location_id')
+      .ilike('name', name).ilike('district', district).ilike('state', state)
+      .limit(1).maybeSingle();
+
+    if (mandi?.mandi_location_id) {
+      const { data: verifiedLocation } = await db.from('mandi_locations')
+        .select('latitude, longitude')
+        .eq('mandi_id', mandi.mandi_location_id)
+        .eq('verification_status', 'VERIFIED')
+        .maybeSingle();
+      if (verifiedLocation && validCoordinates(verifiedLocation.latitude, verifiedLocation.longitude)) {
+        return ApiResponse.success(res, {
+          latitude: Number(verifiedLocation.latitude), longitude: Number(verifiedLocation.longitude), source: 'verified_mandi_location',
+        });
+      }
+    }
+
+    if (mandi && validCoordinates(mandi.lat, mandi.lng)) {
+      return ApiResponse.success(res, { latitude: Number(mandi.lat), longitude: Number(mandi.lng), source: 'mandi_directory' });
+    }
+
+    const { data: location } = await db.from('mandi_locations')
+      .select('latitude, longitude')
+      .ilike('market_name', name).ilike('district', district).ilike('state', state)
+      .eq('verification_status', 'VERIFIED')
+      .limit(1).maybeSingle();
+    if (location && validCoordinates(location.latitude, location.longitude)) {
+      return ApiResponse.success(res, { latitude: Number(location.latitude), longitude: Number(location.longitude), source: 'verified_mandi_location' });
+    }
+  }
+
+  try {
+    const coordinates = await geocodeMandi(name, district, state);
+    return ApiResponse.success(res, { ...coordinates, source: 'openrouteservice_geocoder' });
+  } catch {
+    return ApiResponse.error(res, 'Location of this mandi is not available.', 'MANDI_LOCATION_UNAVAILABLE', 404);
+  }
+}));
+
+/** Secure ORS road preview; the API key stays on the server. */
+router.post('/route-preview', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const pickup = req.body?.pickup;
+  const destination = req.body?.destination;
+  if (!pickup || !destination || !validCoordinates(pickup.latitude, pickup.longitude) || !validCoordinates(destination.latitude, destination.longitude)) {
+    return ApiResponse.error(res, 'Valid pickup and mandi coordinates are required.', 'BAD_REQUEST', 400);
+  }
+
+  const pickupPoint = { label: 'Current GPS location', latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) };
+  const destinationPoint = { label: String(destination.label || 'Destination'), latitude: Number(destination.latitude), longitude: Number(destination.longitude) };
+  const [route, pickupPlaceName] = await Promise.all([
+    getShortestRoute(pickupPoint, destinationPoint),
+    reverseGeocodePoint(pickupPoint),
+  ]);
+  return ApiResponse.success(res, { ...route, pickupPlaceName }, 'Route preview ready');
+}));
 
 /** Discover online, recently active, verified drivers able to carry this entire load. */
 router.get('/discover-drivers', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
