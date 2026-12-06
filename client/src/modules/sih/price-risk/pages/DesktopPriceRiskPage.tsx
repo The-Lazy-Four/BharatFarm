@@ -7,6 +7,7 @@ import type { Season } from '../types/priceRisk.types.js';
 const SEASONS: Season[] = ['Kharif', 'Rabi', 'Zaid', 'Perennial'];
 const CROP_OPTIONS = ['Rice', 'Potato', 'Mustard', 'Maize', 'Tomato', 'Onion', 'Wheat', 'Jute'];
 const COMPARE_CANDIDATES = ['Rice', 'Potato', 'Mustard', 'Maize', 'Tomato'];
+const friendlyStatus = (value: string) => ({ DOWNLOADED: 'Available', AVAILABLE: 'Available', API_KEY_NOT_CONFIGURED: 'Updating', UNAVAILABLE: 'Not available' } as Record<string, string>)[value] || 'Updating';
 
 export const DesktopPriceRiskPage: React.FC = () => {
   const navigate = useNavigate();
@@ -225,15 +226,15 @@ export const DesktopPriceRiskPage: React.FC = () => {
                 <div style={{ fontWeight: 700, color: '#15372F' }}>Dataset Availability</div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>Weather (ERA5)</span>
-                  <span style={{ fontWeight: 600 }}>{dataStatus.weather.status}</span>
+                  <span style={{ fontWeight: 600 }}>{friendlyStatus(dataStatus.weather.status)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>Mandi (AGMARKNET)</span>
-                  <span style={{ fontWeight: 600 }}>{dataStatus.mandi_prices.status}</span>
+                  <span style={{ fontWeight: 600 }}>{friendlyStatus(dataStatus.mandi_prices.status)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>Crop APY (DES)</span>
-                  <span style={{ fontWeight: 600 }}>{dataStatus.crop_statistics.status}</span>
+                  <span style={{ fontWeight: 600 }}>{friendlyStatus(dataStatus.crop_statistics.status)}</span>
                 </div>
               </div>
             )}

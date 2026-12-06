@@ -5,6 +5,7 @@ import type { Season } from '../types/priceRisk.types.js';
 
 const SEASONS: Season[] = ['Kharif', 'Rabi', 'Zaid', 'Perennial'];
 const CROP_OPTIONS = ['Rice', 'Potato', 'Mustard', 'Maize', 'Tomato', 'Onion', 'Wheat', 'Jute'];
+const friendlyStatus = (value: string) => ({ DOWNLOADED: 'Available', AVAILABLE: 'Available', API_KEY_NOT_CONFIGURED: 'Updating', UNAVAILABLE: 'Not available' } as Record<string, string>)[value] || 'Updating';
 
 export const MobilePriceRiskPage: React.FC = () => {
   const navigate = useNavigate();
@@ -348,9 +349,9 @@ export const MobilePriceRiskPage: React.FC = () => {
             {dataStatus && (
               <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', fontSize: '12px', color: '#4A6158', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <div style={{ fontWeight: 700, color: '#15372F' }}>Data Sources</div>
-                <div>Weather: {dataStatus.weather.status}</div>
-                <div>Mandi: {dataStatus.mandi_prices.status}</div>
-                <div>Crop APY: {dataStatus.crop_statistics.status}</div>
+                <div>Weather: {friendlyStatus(dataStatus.weather.status)}</div>
+                <div>Mandi: {friendlyStatus(dataStatus.mandi_prices.status)}</div>
+                <div>Crop APY: {friendlyStatus(dataStatus.crop_statistics.status)}</div>
               </div>
             )}
 

@@ -41,6 +41,17 @@ const DEFAULT_FORM: PriceRiskFormState = {
   expectedHarvestDate: '',
 };
 
+const CROP_ESTIMATES: Record<string, { yieldPerAcre: number; costPerAcre: number }> = {
+  Rice: { yieldPerAcre: 22, costPerAcre: 28000 },
+  Potato: { yieldPerAcre: 90, costPerAcre: 52000 },
+  Mustard: { yieldPerAcre: 10, costPerAcre: 18000 },
+  Maize: { yieldPerAcre: 28, costPerAcre: 26000 },
+  Tomato: { yieldPerAcre: 120, costPerAcre: 65000 },
+  Onion: { yieldPerAcre: 85, costPerAcre: 52000 },
+  Wheat: { yieldPerAcre: 20, costPerAcre: 24000 },
+  Jute: { yieldPerAcre: 12, costPerAcre: 22000 },
+};
+
 const HALDIA_CROP_PRICES: Record<string, number[]> = {
   Rice: [1940, 2040, 2180, 2100, 2260, 2320, 2190, 2410, 2350, 2480],
   Potato: [1150, 1320, 980, 1450, 1600, 1280, 1520, 1740, 1390, 1650],
@@ -201,6 +212,7 @@ export function usePriceRisk() {
 
   const buildRequest = useCallback((): MarketRiskAnalyzeRequest => {
     const cropName = form.crop.trim();
+    const estimate = CROP_ESTIMATES[cropName] || CROP_ESTIMATES.Rice;
     return {
       crop: cropName,
       variety: form.variety.trim() || undefined,
@@ -210,8 +222,8 @@ export function usePriceRisk() {
       latitude: form.latitude,
       longitude: form.longitude,
       area_acres: form.areaAcres,
-      expected_yield_quintals_per_acre: form.expectedYieldPerAcre,
-      cultivation_cost_per_acre_inr: form.cultivationCostPerAcre,
+      expected_yield_quintals_per_acre: form.expectedYieldPerAcre > 0 ? form.expectedYieldPerAcre : estimate.yieldPerAcre,
+      cultivation_cost_per_acre_inr: form.cultivationCostPerAcre > 0 ? form.cultivationCostPerAcre : estimate.costPerAcre,
       sowing_date: form.sowingDate || undefined,
       expected_harvest_date: form.expectedHarvestDate || undefined,
     };
@@ -222,8 +234,8 @@ export function usePriceRisk() {
       setError('Register a farm before running Crop Risk.');
       return;
     }
-    if (!form.crop.trim() || !form.district.trim() || form.latitude < -90 || form.latitude > 90 || form.longitude < -180 || form.longitude > 180 || form.areaAcres <= 0 || form.expectedYieldPerAcre <= 0 || form.cultivationCostPerAcre < 0) {
-      setError('Add the crop, valid farm location, area, expected yield and cultivation cost to continue.');
+    if (!form.crop.trim() || !form.district.trim() || form.latitude < -90 || form.latitude > 90 || form.longitude < -180 || form.longitude > 180 || form.areaAcres <= 0) {
+      setError('Add the crop, farm location and area to continue.');
       return;
     }
     setLoading(true);
