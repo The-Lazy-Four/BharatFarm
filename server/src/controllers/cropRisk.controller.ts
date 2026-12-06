@@ -6,7 +6,7 @@ import { logger } from '../utils/logger.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { getLocalCropSupplyContext } from '../services/cropRiskLocalData.service.js';
 
-const OPTIMIZER_URL = process.env.OPTIMIZER_URL || 'http://127.0.0.1:8001';
+const OPTIMIZER_URL = (process.env.OPTIMIZER_URL || 'http://127.0.0.1:8001').replace(/\/+$/, '');
 const OPTIMIZER_TIMEOUT_MS = Number(process.env.OPTIMIZER_TIMEOUT_MS || 60000);
 
 function getInternalHeaders(): Record<string, string> {
