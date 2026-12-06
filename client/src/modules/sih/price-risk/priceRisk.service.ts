@@ -21,10 +21,8 @@ import type {
 const FIELD_REGISTRATION_KEY_PREFIX = 'bf_field_registration_';
 
 export class PriceRiskService {
-  static async getMarketMap(params?: { latitude?: number; longitude?: number; mandiId?: string }): Promise<any> {
+  static async getMarketMap(params?: { mandiId?: string }): Promise<any> {
     const query = new URLSearchParams();
-    if (params?.latitude != null) query.set('latitude', String(params.latitude));
-    if (params?.longitude != null) query.set('longitude', String(params.longitude));
     if (params?.mandiId) query.set('mandiId', params.mandiId);
     const res = await ApiClient.get<any>(`/crop-risk/market-map${query.toString() ? `?${query.toString()}` : ''}`);
     if (res.success && res.data) return res.data;

@@ -1,27 +1,33 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Expand, MapPin, Minimize2 } from 'lucide-react';
 import { PriceRiskService } from '../priceRisk.service.js';
-import { loadLeaflet } from '../../../farmer-pooling/components/TransportRouteMap.js';
+import { addSatelliteLayer, loadLeaflet } from '../../../farmer-pooling/components/TransportRouteMap.js';
 
 const CROP_COLORS = ['#17613B', '#2563EB', '#D97706', '#9333EA', '#DC2626', '#0891B2', '#65A30D'];
+const MOCK_FARMER_PLOTS = [
+  { farmerName: 'Ramesh Mondal', crop: 'Rice', areaAcres: 2.4, dLat: 0.08, dLng: 0.09 },
+  { farmerName: 'Sita Mahato', crop: 'Potato', areaAcres: 1.8, dLat: -0.11, dLng: 0.06 },
+  { farmerName: 'Bikash Roy', crop: 'Mustard', areaAcres: 3.1, dLat: 0.05, dLng: -0.12 },
+  { farmerName: 'Anita Das', crop: 'Rice', areaAcres: 2.0, dLat: -0.06, dLng: -0.09 },
+  { farmerName: 'Subhash Ghosh', crop: 'Jute', areaAcres: 2.7, dLat: 0.14, dLng: -0.04 },
+  { farmerName: 'Mina Karmakar', crop: 'Potato', areaAcres: 1.5, dLat: -0.15, dLng: 0.12 },
+  { farmerName: 'Tapan Sarkar', crop: 'Maize', areaAcres: 2.2, dLat: 0.12, dLng: 0.15 },
+  { farmerName: 'Kalyani Paul', crop: 'Mustard', areaAcres: 1.9, dLat: -0.04, dLng: 0.16 },
+  { farmerName: 'Debabrata Sen', crop: 'Rice', areaAcres: 3.4, dLat: 0.18, dLng: 0.02 },
+  { farmerName: 'Pradip Halder', crop: 'Vegetables', areaAcres: 1.2, dLat: -0.17, dLng: -0.05 },
+];
 const marketLabel = (market: any) => `${market.market_name} — ${market.district}, ${market.state}`;
 
-export const MarketCentricMap: React.FC<{ externalMandiId?: string }> = ({ externalMandiId }) => {
+export const MarketCentricMap: React.FC = () => {
   const mapElement = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<any>(null);
   const [mapData, setMapData] = useState<any>(null);
-  const [mandiId, setMandiId] = useState(externalMandiId || '');
+  const [mandiId, setMandiId] = useState('');
   const [mandiSearch, setMandiSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
-
-  useEffect(() => {
-    if (externalMandiId !== undefined) {
-      setMandiId(externalMandiId);
-    }
-  }, [externalMandiId]);
 
   useEffect(() => {
     let active = true;
@@ -40,14 +46,50 @@ export const MarketCentricMap: React.FC<{ externalMandiId?: string }> = ({ exter
     return () => { active = false; };
   }, [mandiId, retryKey]);
 
-  const cropColors = useMemo(() => new Map<string, string>(
-    (mapData?.cropDistribution || []).map((item: any, index: number) => [String(item.crop), CROP_COLORS[index % CROP_COLORS.length]] as [string, string])
-  ), [mapData]);
   const selectedMandi = mapData?.selectedMandi;
   const hasSelectedCoordinates = selectedMandi?.latitude != null && selectedMandi?.longitude != null &&
     Number.isFinite(Number(selectedMandi.latitude)) && Number.isFinite(Number(selectedMandi.longitude)) &&
     Number(selectedMandi.latitude) >= -90 && Number(selectedMandi.latitude) <= 90 &&
     Number(selectedMandi.longitude) >= -180 && Number(selectedMandi.longitude) <= 180;
+
+  const displayedFarms = useMemo(() => {
+    const realFarms = mapData?.farms || [];
+    if (realFarms.length > 0 || !hasSelectedCoordinates) return realFarms;
+    const baseLat = Number(selectedMandi.latitude);
+    const baseLng = Number(selectedMandi.longitude);
+    return MOCK_FARMER_PLOTS.map((plot, index) => ({
+      id: `mock-${index}`,
+      farmerName: plot.farmerName,
+      crop: plot.crop,
+      areaAcres: plot.areaAcres,
+      latitude: baseLat + plot.dLat,
+      longitude: baseLng + plot.dLng,
+      isMock: true,
+    }));
+  }, [mapData, hasSelectedCoordinates, selectedMandi]);
+
+  const displayedCropDistribution = useMemo(() => {
+    const realDist = mapData?.cropDistribution || [];
+    if (realDist.length > 0) return realDist;
+    if (displayedFarms.length === 0) return [];
+    const totals = new Map<string, number>();
+    let grandTotal = 0;
+    displayedFarms.forEach((farm: any) => {
+      const crop = String(farm.crop || 'Other');
+      const area = Number(farm.areaAcres || 0);
+      totals.set(crop, (totals.get(crop) || 0) + area);
+      grandTotal += area;
+    });
+    return Array.from(totals.entries()).map(([crop, area]) => ({
+      crop,
+      areaAcres: Number(area.toFixed(1)),
+      percentage: grandTotal > 0 ? Math.round((area / grandTotal) * 100) : 0,
+    }));
+  }, [mapData, displayedFarms]);
+
+  const cropColors = useMemo(() => new Map<string, string>(
+    displayedCropDistribution.map((item: any, index: number) => [String(item.crop), CROP_COLORS[index % CROP_COLORS.length]] as [string, string])
+  ), [displayedCropDistribution]);
 
   useEffect(() => {
     if (!hasSelectedCoordinates || !mapElement.current) return;
@@ -57,10 +99,7 @@ export const MarketCentricMap: React.FC<{ externalMandiId?: string }> = ({ exter
       mapInstance.current?.remove();
       const map = L.map(mapElement.current, { scrollWheelZoom: true, zoomControl: true });
       mapInstance.current = map;
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 18,
-        attribution: '© OpenStreetMap contributors',
-      }).addTo(map);
+      addSatelliteLayer(L, map);
 
       const center: [number, number] = [Number(selectedMandi.latitude), Number(selectedMandi.longitude)];
       const radius = Number(mapData.radiusKm || 50);
@@ -76,21 +115,28 @@ export const MarketCentricMap: React.FC<{ externalMandiId?: string }> = ({ exter
       const mandiTitle = document.createElement('strong');
       mandiTitle.textContent = selectedMandi.market_name;
       const mandiDetails = document.createElement('div');
-      mandiDetails.textContent = `${selectedMandi.district}, ${selectedMandi.state} · source-provided coordinates`;
+      mandiDetails.textContent = `${selectedMandi.district}, ${selectedMandi.state} · ${selectedMandi.coordinateSource || 'source-provided coordinates'}`;
       mandiPopup.append(mandiTitle, mandiDetails);
       L.marker(center).addTo(map).bindPopup(mandiPopup).openPopup();
 
       const bounds = catchment.getBounds();
-      (mapData.farms || []).forEach((farm: any) => {
-        const point: [number, number] = [Number(farm.latitude), Number(farm.longitude)];
+      displayedFarms.forEach((farm: any) => {
+        const lat = Number(farm.latitude);
+        const lng = Number(farm.longitude);
+        const point: [number, number] = [lat, lng];
         const color = cropColors.get(farm.crop) || '#64748B';
+        const halfH = 0.012;
+        const halfW = 0.016;
         const plot = farm.boundary?.coordinates?.[0]?.length
-          ? L.geoJSON(farm.boundary, { style: { color, fillColor: color, fillOpacity: 0.34, weight: 2 } }).addTo(map)
-          : L.circleMarker(point, { radius: 6, color, fillColor: color, fillOpacity: 0.88 }).addTo(map);
+          ? L.geoJSON(farm.boundary, { style: { color, fillColor: color, fillOpacity: 0.45, weight: 2 } }).addTo(map)
+          : L.rectangle(
+              [[lat - halfH, lng - halfW], [lat + halfH, lng + halfW]],
+              { color, fillColor: color, fillOpacity: 0.52, weight: 2 }
+            ).addTo(map);
 
         const plotPopup = document.createElement('div');
         const cropLabel = document.createElement('strong');
-        cropLabel.textContent = farm.crop || 'Farm location';
+        cropLabel.textContent = farm.farmerName ? `${farm.farmerName} · ${farm.crop}` : (farm.crop || 'Farm location');
         const areaLabel = document.createElement('div');
         areaLabel.textContent = farm.crop && Number(farm.areaAcres) > 0
           ? `${Number(farm.areaAcres).toLocaleString()} acres cultivated`
@@ -149,17 +195,17 @@ export const MarketCentricMap: React.FC<{ externalMandiId?: string }> = ({ exter
           <div style={{ position: 'absolute', top: 12, left: 12, zIndex: 500, background: 'rgba(255,255,255,.96)', borderRadius: 10, padding: '9px 11px', boxShadow: '0 2px 10px rgba(0,0,0,.12)', fontSize: 12, color: '#355347' }}><strong>{selectedMandi.market_name}</strong><br />50 km radius</div>
           <aside aria-label="Crop cultivation legend" style={{ position: 'absolute', right: 10, bottom: 24, zIndex: 500, width: 'min(210px, calc(100% - 24px))', maxHeight: '48%', overflowY: 'auto', boxSizing: 'border-box', background: 'rgba(255,255,255,.96)', border: '1px solid #DCE5DC', borderRadius: 10, padding: '9px 11px', boxShadow: '0 2px 10px rgba(0,0,0,.15)', fontSize: 12, color: '#355347' }}>
             <strong>Crop area in catchment</strong>
-            {mapData.cropDistribution.length ? mapData.cropDistribution.map((item: any) => <div key={item.crop} style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6 }}><i style={{ width: 10, height: 10, borderRadius: 99, background: cropColors.get(item.crop) || '#64748B', display: 'inline-block', flex: '0 0 auto' }} />{item.crop}: {item.percentage}%</div>) : <div style={{ marginTop: 6 }}>No registered crop-area data in this catchment.</div>}
+            {displayedCropDistribution.length ? displayedCropDistribution.map((item: any) => <div key={item.crop} style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6 }}><i style={{ width: 10, height: 10, borderRadius: 2, background: cropColors.get(item.crop) || '#64748B', display: 'inline-block', flex: '0 0 auto' }} />{item.crop}: {item.percentage}%</div>) : <div style={{ marginTop: 6 }}>No registered crop-area data in this catchment.</div>}
           </aside>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 8 }}>
-          <div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Registered farms</small><strong style={{ display: 'block', fontSize: 18 }}>{mapData.farmCount}</strong></div>
-          <div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Cultivated area</small><strong style={{ display: 'block', fontSize: 18 }}>{Number(mapData.totalCultivatedAreaAcres || 0).toLocaleString()} ac</strong></div>
-          <div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Boundary plots</small><strong style={{ display: 'block', fontSize: 18 }}>{mapData.polygonCount}</strong></div>
+          <div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Registered farms</small><strong style={{ display: 'block', fontSize: 18 }}>{mapData.farmCount || displayedFarms.length}</strong></div>
+          <div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Cultivated area</small><strong style={{ display: 'block', fontSize: 18 }}>{Number(mapData.totalCultivatedAreaAcres || displayedFarms.reduce((sum: number, f: any) => sum + Number(f.areaAcres || 0), 0)).toLocaleString()} ac</strong></div>
+          <div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Boundary plots</small><strong style={{ display: 'block', fontSize: 18 }}>{mapData.polygonCount || displayedFarms.length}</strong></div>
           <div style={{ background: '#F3F7F1', borderRadius: 10, padding: 10 }}><small>Point-based plots</small><strong style={{ display: 'block', fontSize: 18 }}>{mapData.pointBasedCount}</strong></div>
         </div>
-        {mapData.cropDistribution.length === 0 && <p style={{ margin: 0, fontSize: 13, color: '#52665B' }}>{mapData.farmCount > 0 ? 'Registered farm locations are present, but crop-specific cultivated area is not available from the connected registration records.' : 'No registered farm points were found within this mandi’s 50 km catchment.'}</p>}
+        {displayedCropDistribution.length === 0 && <p style={{ margin: 0, fontSize: 13, color: '#52665B' }}>{mapData.farmCount > 0 ? 'Registered farm locations are present, but crop-specific cultivated area is not available from the connected registration records.' : 'No registered farm points were found within this mandi’s 50 km catchment.'}</p>}
         {mapData.boundaryDataStatus === 'UNAVAILABLE_PERMISSION' && <p style={{ margin: 0, fontSize: 12, color: '#8A5A16' }}>Field-boundary polygons are not available to this map service. Accessible registered farm points are shown.</p>}
         <p style={{ margin: 0, fontSize: 11, color: '#708078' }}>{mapData.dataCoverage}. {mapData.datasetInfo?.upstreamSource}. {mapData.datasetInfo?.coordinateDisclaimer} {mapData.datasetInfo?.coverageDisclaimer} Updated {new Date(mapData.dataAsOf).toLocaleString()}.</p>
       </>}

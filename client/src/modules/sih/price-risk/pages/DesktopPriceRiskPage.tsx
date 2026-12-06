@@ -71,6 +71,11 @@ export const DesktopPriceRiskPage: React.FC = () => {
                 {liveLocation.district}: {liveWeather.temperatureC}°C • {liveWeather.humidityPercent}% RH
               </span>
             )}
+            {activeResult && (
+              <span style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: 600, background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.28)' }}>
+                Model: {activeResult.model_metadata.status} (v{activeResult.model_metadata.version})
+              </span>
+            )}
             <button
               type="button"
               onClick={() => navigate('/home')}
@@ -253,7 +258,7 @@ export const DesktopPriceRiskPage: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {loading && (
               <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '32px', textAlign: 'center', fontSize: '14px', color: '#4A6158' }}>
-                Preparing your local market report…
+                Running deterministic profitability &amp; market risk engine...
               </div>
             )}
 
@@ -269,7 +274,6 @@ export const DesktopPriceRiskPage: React.FC = () => {
             {hasGemini && gemini && <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}><div style={{ background: '#FFFFFF', borderRadius: 16, border: '1px solid #DCE5DC', padding: 24 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}><div><div style={{ color: '#4A6158', fontSize: 12 }}>Smart Price Intelligence</div><h2 style={{ margin: '6px 0 0', fontSize: 22 }}>{gemini.crop} · {gemini.mandi}</h2></div><div style={{ textAlign: 'right' }}><div style={{ fontSize: 12, color: '#4A6158' }}>Price risk</div><strong style={{ fontSize: 30 }}>{gemini.risk_score == null ? '—' : gemini.risk_score}</strong><div style={{ color: '#246B48', fontWeight: 800 }}>{gemini.risk_level}</div></div></div><p style={{ margin: '18px 0 0', color: '#355347', lineHeight: 1.55 }}>{gemini.historical_analysis.summary}</p></div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>{[['Expected direction', gemini.price_direction], ['Recommendation', `${gemini.recommendation.decision}: ${gemini.recommendation.explanation}`], ['Recovery outlook', `${gemini.recovery_outlook.status}: ${gemini.recovery_outlook.summary}${gemini.recovery_outlook.horizon ? ` (${gemini.recovery_outlook.horizon})` : ''}`], ['Supply pressure', `${gemini.supply_pressure.status}: ${gemini.supply_pressure.summary}`]].map(([title, value]) => <div key={title} style={{ background: '#FFFFFF', borderRadius: 16, border: '1px solid #DCE5DC', padding: 18 }}><div style={{ fontSize: 12, color: '#4A6158', fontWeight: 700 }}>{title}</div><p style={{ margin: '8px 0 0', lineHeight: 1.5 }}>{value}</p></div>)}</div><div style={{ background: '#FFFFFF', borderRadius: 16, border: '1px solid #DCE5DC', padding: 20 }}><h3 style={{ margin: '0 0 10px' }}>What informed this view</h3><ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>{[...gemini.historical_analysis.measured_facts, ...gemini.risk_factors, ...gemini.positive_indicators].map((item: string, index: number) => <li key={`${item}-${index}`}>{item}</li>)}</ul><div style={{ marginTop: 14, fontSize: 12, color: '#52665B' }}>Confidence: {gemini.confidence_level} · Period: {gemini.analysis_period}</div><p style={{ margin: '10px 0 0', fontSize: 12, color: '#52665B' }}>{gemini.methodology_note}</p></div>{gemini.alternative_crop_analysis.status !== 'UNAVAILABLE' && <div style={{ background: '#F0F7EF', borderRadius: 16, padding: 18 }}><h3 style={{ margin: '0 0 8px' }}>Alternative crops</h3>{gemini.alternative_crop_analysis.crops.map((item: any) => <div key={item.crop}><strong>{item.crop}</strong> · {item.reason}</div>)}</div>}<div style={{ background: '#FFF8E1', borderRadius: 16, padding: 16, fontSize: 12, color: '#6D4C00' }}>Data limitations: {gemini.data_limitations.join(' ')}</div></div>}
             {activeResult && !hasGemini && (
               <>
-                {activeResult.field_outlook && <div style={{ background: '#F0F7EF', borderRadius: '16px', border: '1px solid #CFE3CF', padding: '18px 20px' }}><div style={{ fontSize: '12px', fontWeight: 800, color: '#246B48', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Field outlook</div><div style={{ fontSize: '18px', fontWeight: 800, color: '#15372F', marginTop: 6 }}>{activeResult.field_outlook.headline}</div><p style={{ margin: '6px 0 0', color: '#426052', lineHeight: 1.5 }}>{activeResult.field_outlook.guidance}</p></div>}
                 {/* Profitability Cards */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '16px' }}>
                   <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px' }}>
@@ -439,7 +443,7 @@ export const DesktopPriceRiskPage: React.FC = () => {
                 {/* Limitations & Provenance */}
                 {activeResult.limitations.length > 0 && (
                   <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '24px' }}>
-                    <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px 0' }}>Data notes</h3>
+                    <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px 0' }}>Model Limitations &amp; Provenance</h3>
                     <ul style={{ paddingLeft: '20px', fontSize: '12px', color: '#4A6158', margin: 0 }}>
                       {activeResult.limitations.map((lim, idx) => (
                         <li key={idx} style={{ marginBottom: '4px' }}>{lim}</li>

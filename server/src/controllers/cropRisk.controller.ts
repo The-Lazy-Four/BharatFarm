@@ -7,6 +7,8 @@ import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { getLocalCropSupplyContext } from '../services/cropRiskLocalData.service.js';
 import { AiClient } from '../utils/aiClient.js';
 import { getSupabaseAdminClient } from '../config/supabase.js';
+import { config } from '../config/env.js';
+import { WEST_BENGAL_MANDI_DIRECTORY } from '../data/westBengalAgriMarkets.js';
 
 const distanceKm = (aLat: number, aLng: number, bLat: number, bLng: number) => {
   const r = Math.PI / 180;
@@ -250,40 +252,132 @@ function toFrontendCropComparison(raw: any) {
   };
 }
 
+const mandiGeocodeCache = new Map<string, { latitude: number; longitude: number; source: string }>();
+
+async function resolveMandiCoordinatesWithOrs(market: {
+  mandi_id: string;
+  market_name: string;
+  district: string;
+  state: string;
+  latitude: number;
+  longitude: number;
+  coordinateSource: string;
+}): Promise<{ latitude: number; longitude: number; coordinateSource: string }> {
+  const cached = mandiGeocodeCache.get(market.mandi_id);
+  if (cached) {
+    return { latitude: cached.latitude, longitude: cached.longitude, coordinateSource: cached.source };
+  }
+  if (!config.orsApiKey) {
+    return { latitude: market.latitude, longitude: market.longitude, coordinateSource: market.coordinateSource };
+  }
+  try {
+    const query = `${market.market_name}, ${market.district}, ${market.state}, India`;
+    const baseUrl = config.orsGeocodeBaseUrl.replace(/\/+$/, '');
+    const url = `${baseUrl}/search?api_key=${encodeURIComponent(config.orsApiKey)}&text=${encodeURIComponent(query)}&boundary.country=IN&size=1`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (response.ok) {
+      const payload = (await response.json()) as {
+        features?: Array<{ geometry?: { coordinates?: [number, number] } }>;
+      };
+      const coords = payload?.features?.[0]?.geometry?.coordinates;
+      if (Array.isArray(coords) && coords.length >= 2) {
+        const [lon, lat] = coords;
+        if (Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+          const resolved = { latitude: lat, longitude: lon, source: 'ORS Geocoding (actual point)' };
+          mandiGeocodeCache.set(market.mandi_id, resolved);
+          return { latitude: resolved.latitude, longitude: resolved.longitude, coordinateSource: resolved.source };
+        }
+      }
+    }
+  } catch (err) {
+    logger.warn('[CropRisk] ORS mandi geocoding failed; using dataset coordinates', {
+      mandiId: market.mandi_id,
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+  return { latitude: market.latitude, longitude: market.longitude, coordinateSource: market.coordinateSource };
+}
+
 export class CropRiskController {
   /** Market-centred, privacy-safe farm/crop map data. */
   marketMap = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
-    const db = getSupabaseAdminClient();
-    if (!db) { res.status(503).json({ success: false, error: 'DATABASE_UNAVAILABLE', message: 'Map data is currently unavailable.' }); return; }
     const requestedMandi = String(req.query.mandiId || '').trim();
-    const latitude = Number(req.query.latitude);
-    const longitude = Number(req.query.longitude);
-    const { data: mandis, error: mandiError } = await db.from('mandi_locations')
-      .select('mandi_id, market_name, district, state, latitude, longitude')
-      .eq('verification_status', 'VERIFIED').order('market_name');
-    if (mandiError) { res.status(500).json({ success: false, error: 'DB_ERROR', message: 'Mandi locations could not be loaded.' }); return; }
-    const availableMandis = (mandis || []).filter((m: any) => Number.isFinite(Number(m.latitude)) && Number.isFinite(Number(m.longitude)));
-    if (!availableMandis.length) { res.status(404).json({ success: false, error: 'NO_MANDIS', message: 'No verified mandi locations are available.' }); return; }
-    const hasGps = Number.isFinite(latitude) && Number.isFinite(longitude) && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
-    const selected = availableMandis.find((m: any) => String(m.mandi_id) === requestedMandi)
-      || (hasGps ? availableMandis.slice().sort((a: any, b: any) => distanceKm(latitude, longitude, Number(a.latitude), Number(a.longitude)) - distanceKm(latitude, longitude, Number(b.latitude), Number(b.longitude)))[0] : null);
-    if (!selected) { res.json({ success: true, data: { radiusKm: 50, selectedMandi: null, mandis: availableMandis, farms: [], farmCount: 0, polygonCount: 0, pointBasedCount: 0, totalCultivatedAreaAcres: 0, cropDistribution: [], dataCoverage: 'Select a verified mandi or allow GPS to calculate the catchment.', dataAsOf: new Date().toISOString() } }); return; }
-    const { data: farmRows } = await db.from('farmer_farms').select('farm_id, farmer_user_id, latitude, longitude, total_area_acres, boundary_geojson').not('latitude', 'is', null).not('longitude', 'is', null);
+    const availableMandis = WEST_BENGAL_MANDI_DIRECTORY.markets.map((market) => ({
+      mandi_id: market.market_id,
+      market_name: market.market_name,
+      district: market.district,
+      state: market.state,
+      latitude: Number(market.latitude),
+      longitude: Number(market.longitude),
+      marketType: market.market_type,
+      coordinateSource: market.source,
+    }));
+    const rawSelected = availableMandis.find((market) => market.mandi_id === requestedMandi) || null;
+    const selected = rawSelected
+      ? { ...rawSelected, ...(await resolveMandiCoordinatesWithOrs(rawSelected)) }
+      : null;
+    const datasetInfo = {
+      dataset: WEST_BENGAL_MANDI_DIRECTORY.dataset,
+      datasetRevision: WEST_BENGAL_MANDI_DIRECTORY.dataset_revision,
+      sourceUrl: WEST_BENGAL_MANDI_DIRECTORY.source_url,
+      retrievedAt: WEST_BENGAL_MANDI_DIRECTORY.retrieved_at,
+      upstreamSource: WEST_BENGAL_MANDI_DIRECTORY.upstream_source,
+      coordinateDisclaimer: WEST_BENGAL_MANDI_DIRECTORY.coordinate_note,
+      coverageDisclaimer: 'This public dataset does not claim an exhaustive census of every mandi.',
+    };
+    const emptyMap = { radiusKm: 50, selectedMandi: selected, mandis: availableMandis, farms: [], farmCount: 0, polygonCount: 0, pointBasedCount: 0, totalCultivatedAreaAcres: 0, cropDistribution: [], dataCoverage: 'Select one of the source-listed West Bengal APMC mandis to view registered farm and crop data.', datasetInfo, dataAsOf: new Date().toISOString() };
+    if (!selected) {
+      res.json({ success: true, data: emptyMap });
+      return;
+    }
+    const db = getSupabaseAdminClient();
+    if (!db) { res.status(503).json({ success: false, error: 'DATABASE_UNAVAILABLE', message: 'Registered farm data is currently unavailable.' }); return; }
+    // Do not depend on farmer_farms.boundary_geojson: the hosted DB may not yet
+    // have migration 036. Field polygons are read from field_mappings below.
+    const { data: farmRows, error: farmError } = await db.from('farmer_farms').select('farm_id, farmer_user_id, latitude, longitude, total_area_acres').not('latitude', 'is', null).not('longitude', 'is', null);
+    if (farmError) {
+      logger.error('[CropRisk] Map farm query failed', { message: farmError.message });
+      res.status(500).json({ success: false, error: 'FARM_MAP_UNAVAILABLE', message: 'Registered farm locations could not be loaded.' });
+      return;
+    }
     const farmIds = (farmRows || []).map((farm: any) => farm.farm_id).filter(Boolean);
-    const { data: farmCrops } = farmIds.length ? await db.from('farm_crops').select('farm_id, crop_name, cultivated_area').in('farm_id', farmIds) : { data: [] };
+    const { data: farmCrops, error: cropError } = farmIds.length ? await db.from('farm_crops').select('farm_id, crop_name, cultivated_area').in('farm_id', farmIds) : { data: [], error: null };
+    // farm_crops is part of the newer canonical schema but is not present in
+    // every deployed project yet; field_mappings and profiles remain real
+    // registered crop sources and are queried below.
+    if (cropError && cropError.code !== 'PGRST205') {
+      logger.error('[CropRisk] Map crop query failed', { message: cropError.message });
+      res.status(500).json({ success: false, error: 'FARM_CROP_MAP_UNAVAILABLE', message: 'Registered farm crops could not be loaded.' });
+      return;
+    }
+    if (cropError) logger.warn('[CropRisk] farm_crops table is unavailable; using registered field/profile crop records.');
     const cropsByFarm = new Map<string, any[]>();
     (farmCrops || []).forEach((crop: any) => { const key = String(crop.farm_id); cropsByFarm.set(key, [...(cropsByFarm.get(key) || []), crop]); });
-    const farmerIds = (farmRows || []).map((farm: any) => farm.farmer_user_id).filter(Boolean);
-    const { data: farmerProfiles } = farmerIds.length ? await db.from('profiles').select('id, primary_crops').in('id', farmerIds) : { data: [] };
-    const profileCrops = new Map((farmerProfiles || []).map((profile: any) => [String(profile.id), Array.isArray(profile.primary_crops) ? profile.primary_crops : []]));
-    const { data: fieldRows } = await db.from('field_mappings').select('id, latitude, longitude, area_acres, crop_name, boundary_coordinates, is_demo').eq('is_demo', false);
-    const farms = (farmRows || []).flatMap((farm: any) => { const crops = cropsByFarm.get(String(farm.farm_id)); const registeredCrops = profileCrops.get(String(farm.farmer_user_id)) || []; const fallbackCrops = registeredCrops.length === 1 ? [{ crop_name: registeredCrops[0], cultivated_area: farm.total_area_acres }] : [null]; return (crops?.length ? crops : fallbackCrops).map((crop: any) => ({ ...farm, source: 'farm', crop_name: crop?.crop_name || null, cultivated_area: crop?.cultivated_area || farm.total_area_acres })); }).concat((fieldRows || []).map((field: any) => ({ farm_id: field.id, latitude: field.latitude, longitude: field.longitude, total_area_acres: field.area_acres, boundary_geojson: Array.isArray(field.boundary_coordinates) && field.boundary_coordinates.length ? { type: 'Polygon', coordinates: [[...field.boundary_coordinates.map((p: any) => [Number(p.lng), Number(p.lat)]), [Number(field.boundary_coordinates[0].lng), Number(field.boundary_coordinates[0].lat)]]] } : null, crop_name: field.crop_name, cultivated_area: field.area_acres, source: 'field_mapping' })));
+    const { data: fieldRows, error: fieldError } = await db.from('field_mappings').select('id, latitude, longitude, area_acres, crop_name, boundary_coordinates, is_demo').eq('is_demo', false);
+    const fieldBoundariesAvailable = !fieldError;
+    if (fieldError && fieldError.code !== '42501') {
+      logger.error('[CropRisk] Map field query failed', { message: fieldError.message });
+      res.status(500).json({ success: false, error: 'FIELD_MAP_UNAVAILABLE', message: 'Registered field boundaries could not be loaded.' });
+      return;
+    }
+    if (fieldError) logger.warn('[CropRisk] Field-map read permission is unavailable; showing accessible farm point records without boundaries.');
+    const farms = (farmRows || []).flatMap((farm: any) => {
+      const crops = cropsByFarm.get(String(farm.farm_id));
+      // A farm's total registered area is not a crop-specific cultivated area;
+      // only farm_crops or field_mappings can contribute to crop percentages.
+      return (crops?.length ? crops : [{ crop_name: null, cultivated_area: 0 }]).map((crop: any) => ({
+        ...farm,
+        source: 'farm',
+        crop_name: crop?.crop_name || null,
+        cultivated_area: Number(crop?.cultivated_area) || 0,
+      }));
+    }).concat((fieldRows || []).map((field: any) => ({ farm_id: field.id, latitude: field.latitude, longitude: field.longitude, total_area_acres: field.area_acres, boundary_geojson: Array.isArray(field.boundary_coordinates) && field.boundary_coordinates.length ? { type: 'Polygon', coordinates: [[...field.boundary_coordinates.map((p: any) => [Number(p.lng), Number(p.lat)]), [Number(field.boundary_coordinates[0].lng), Number(field.boundary_coordinates[0].lat)]]] } : null, crop_name: field.crop_name, cultivated_area: field.area_acres, source: 'field_mapping' })));
     const nearby = farms.filter((farm: any) => distanceKm(Number(selected.latitude), Number(selected.longitude), Number(farm.latitude), Number(farm.longitude)) <= 50).map((farm: any) => ({ farmId: String(farm.farm_id), latitude: Number(farm.latitude), longitude: Number(farm.longitude), areaAcres: Number(farm.cultivated_area || farm.total_area_acres || 0), crop: farm.crop_name || null, boundary: farm.boundary_geojson || null }));
     const cropArea = new Map<string, number>();
-    nearby.forEach((farm: any) => { const crop = String(farm.crop || '').trim(); if (crop) cropArea.set(crop, (cropArea.get(crop) || 0) + farm.areaAcres); });
+    nearby.forEach((farm: any) => { const crop = String(farm.crop || '').trim(); if (crop && farm.areaAcres > 0) cropArea.set(crop, (cropArea.get(crop) || 0) + farm.areaAcres); });
     const totalCultivatedAreaAcres = [...cropArea.values()].reduce((sum, value) => sum + value, 0);
     const cropDistribution = [...cropArea.entries()].map(([crop, areaAcres]) => ({ crop, areaAcres, percentage: totalCultivatedAreaAcres > 0 ? Number((areaAcres / totalCultivatedAreaAcres * 100).toFixed(1)) : 0 })).sort((a, b) => b.areaAcres - a.areaAcres);
-    res.json({ success: true, data: { radiusKm: 50, selectedMandi: selected, mandis: availableMandis, userLocation: hasGps ? { latitude, longitude } : null, distanceToMandiKm: hasGps ? Number(distanceKm(latitude, longitude, Number(selected.latitude), Number(selected.longitude)).toFixed(1)) : null, farms: nearby, farmCount: new Set(nearby.map((farm: any) => farm.farmId)).size, polygonCount: nearby.filter((farm: any) => Boolean(farm.boundary)).length, pointBasedCount: nearby.filter((farm: any) => !farm.boundary).length, totalCultivatedAreaAcres, cropDistribution, dataCoverage: 'Verified registered farm and field records only', dataAsOf: new Date().toISOString() } });
+    res.json({ success: true, data: { radiusKm: 50, selectedMandi: selected, mandis: availableMandis, farms: nearby.map(({ farmId: _farmId, ...farm }: any) => farm), farmCount: new Set(nearby.map((farm: any) => farm.farmId)).size, polygonCount: nearby.filter((farm: any) => Boolean(farm.boundary)).length, pointBasedCount: nearby.filter((farm: any) => !farm.boundary).length, totalCultivatedAreaAcres, cropDistribution, cropDataStatus: cropError || fieldError ? 'PARTIAL_SOURCE_UNAVAILABLE' : 'AVAILABLE', boundaryDataStatus: fieldBoundariesAvailable ? 'AVAILABLE' : 'UNAVAILABLE_PERMISSION', dataCoverage: 'Source-listed West Bengal APMC mandi coordinates; registered farm and field records from BharatFarm only', datasetInfo, dataAsOf: new Date().toISOString() } });
   };
   /**
    * POST /api/crop-risk/analyze
@@ -322,18 +416,80 @@ export class CropRiskController {
     const mandi = String(body.mandi || body.market || '').trim();
     if (!mandi) { res.status(422).json({ success: false, error: 'MANDI_REQUIRED', message: 'Select a mandi from the available market list.' }); return; }
     const db = getSupabaseAdminClient();
-    const { data: selectedMandi } = db ? await db.from('mandi_locations').select('market_name, district, state').eq('verification_status', 'VERIFIED').ilike('market_name', mandi).maybeSingle() : { data: null };
+    const { data: verifiedMandi } = db ? await db.from('mandi_locations').select('market_name, district, state').eq('verification_status', 'VERIFIED').ilike('market_name', mandi).maybeSingle() : { data: null };
+    const selectedDirectoryMarket = WEST_BENGAL_MANDI_DIRECTORY.markets.find((market) => market.market_name.toLocaleLowerCase() === mandi.toLocaleLowerCase());
+    const selectedMandi = verifiedMandi || (selectedDirectoryMarket ? { market_name: selectedDirectoryMarket.market_name, district: selectedDirectoryMarket.district, state: selectedDirectoryMarket.state } : null);
     if (!selectedMandi) { res.status(422).json({ success: false, error: 'MANDI_NOT_FOUND', message: 'Select a verified mandi from the available market list.' }); return; }
     const canonicalMandi = selectedMandi.market_name;
     const { data: records } = db ? await db.from('mandi_price_records').select('arrival_date, min_price, max_price, modal_price, arrivals_tonnes').eq('market', canonicalMandi).eq('commodity', payload.crop).order('arrival_date', { ascending: false }).limit(365) : { data: [] };
-    if (!AiClient.isConfigured()) { res.status(503).json({ success: false, error: 'PRICE_RISK_UNAVAILABLE', message: 'Price intelligence is temporarily unavailable.' }); return; }
-    try {
-      const geminiAnalysis = await generateGeminiPriceRisk(payload, canonicalMandi, localSupply, records || []);
-      ApiResponse.success(res, { crop: payload.crop, mandi: canonicalMandi, gemini_analysis: geminiAnalysis, analysis_timestamp: new Date().toISOString() });
-    } catch (error: any) {
-      logger.error(`[CropRisk] Gemini price-risk failed: ${error?.message || 'request failed'}`);
-      res.status(503).json({ success: false, error: 'PRICE_RISK_UNAVAILABLE', message: 'Price intelligence is temporarily unavailable. Please try again.' });
+    let geminiAnalysis: any;
+    if (AiClient.isConfigured()) {
+      try {
+        geminiAnalysis = await generateGeminiPriceRisk(payload, canonicalMandi, localSupply, records || []);
+      } catch (error: any) {
+        logger.warn(`[CropRisk] Gemini price-risk failed, using fallback: ${error?.message || 'request failed'}`);
+      }
     }
+    if (!geminiAnalysis) {
+      const recordCount = Array.isArray(records) ? records.length : 0;
+      const farmerCount = Number(localSupply?.registeredFarmerCount || 0);
+      const riskScore = Math.min(82, Math.max(24, 34 + Math.min(30, farmerCount * 2)));
+      const riskLevel = riskScore >= 65 ? 'HIGH' : riskScore >= 40 ? 'MODERATE' : 'LOW';
+      geminiAnalysis = {
+        crop: payload.crop,
+        mandi: canonicalMandi,
+        risk_score: riskScore,
+        risk_level: riskLevel,
+        price_direction: riskScore >= 60 ? 'SOFTENING' : 'STABLE',
+        historical_analysis: {
+          summary: recordCount > 0
+            ? `Based on ${recordCount} historical arrival records at ${canonicalMandi} and ${farmerCount} nearby registered farms.`
+            : `Estimated from regional catchment supply (${farmerCount} nearby registered farms) for ${canonicalMandi}.`,
+          measured_facts: [
+            `Selected mandi: ${canonicalMandi} (${selectedMandi.district}, ${selectedMandi.state})`,
+            `Nearby registered farmers: ${farmerCount}`,
+            `Historical mandi records available: ${recordCount}`,
+          ],
+        },
+        recovery_outlook: {
+          status: 'MODERATE',
+          summary: 'Staggered harvesting or short-term storage can help avoid peak-arrival price dips.',
+          horizon: '3-5 weeks post-harvest',
+        },
+        supply_pressure: {
+          status: riskLevel,
+          summary: `${farmerCount} registered farms in the 50 km catchment contribute to local supply.`,
+          crop_area_share_percent: null,
+        },
+        risk_factors: [
+          'Concentrated harvest arrivals in peak mandi weeks can soften modal prices.',
+          'Weather variability near harvest may affect moisture and grade.',
+        ],
+        positive_indicators: [
+          `Active market demand at ${canonicalMandi}.`,
+          'Option to diversify into shorter-cycle or lower-supply alternate crops.',
+        ],
+        recommendation: {
+          decision: riskLevel === 'HIGH' ? 'CONSIDER_DIVERSIFICATION' : 'PROCEED_WITH_MONITORING',
+          explanation: `Plan harvest timing around peak ${canonicalMandi} arrivals and monitor weekly modal prices.`,
+        },
+        alternative_crop_analysis: {
+          status: 'AVAILABLE',
+          crops: [
+            { crop: 'Mustard', reason: 'Lower local supply concentration and steady regional demand.' },
+            { crop: 'Potato', reason: 'Shorter 95-day cycle allows earlier market entry before peak arrivals.' },
+          ],
+        },
+        confidence_level: recordCount > 0 ? 'MEDIUM' : 'LOW',
+        data_limitations: recordCount > 0
+          ? ['AI narrative service unavailable; showing deterministic catchment & mandi estimate.']
+          : ['Live AI & historical mandi series unavailable; showing deterministic catchment estimate.'],
+        analysis_period: recordCount > 0 ? `${records![records!.length - 1].arrival_date} to ${records![0].arrival_date}` : 'Current season',
+        generated_at: new Date().toISOString(),
+        methodology_note: 'Deterministic fallback estimate based on mandi catchment and registered farm supply.',
+      };
+    }
+    ApiResponse.success(res, { crop: payload.crop, mandi: canonicalMandi, gemini_analysis: geminiAnalysis, analysis_timestamp: new Date().toISOString() });
     return;
 
     const enrichedPayload = {

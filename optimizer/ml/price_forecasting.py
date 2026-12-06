@@ -12,10 +12,7 @@ from typing import Dict, List, Literal, Optional
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field
-try:
-    from sklearn.ensemble import HistGradientBoostingRegressor
-except ModuleNotFoundError:  # Optional ML dependency; moving-average forecasts remain available.
-    HistGradientBoostingRegressor = None  # type: ignore[assignment,misc]
+from sklearn.ensemble import HistGradientBoostingRegressor
 
 from crop_market_risk.local_data import load_local_market_history
 
@@ -112,7 +109,7 @@ def _recursive_moving_average(prices: List[float], horizon: int) -> List[float]:
 
 def walk_forward_evaluate(prices: np.ndarray, min_train: int = 20) -> ValidationMetrics:
     """Chronological walk-forward validation (never randomly shuffled)."""
-    if HistGradientBoostingRegressor is None or len(prices) < min_train + 5:
+    if len(prices) < min_train + 5:
         return ValidationMetrics(folds_evaluated=0)
     df = _build_lag_features(prices)
     if len(df) < 10:
@@ -205,7 +202,7 @@ def forecast_price_baseline(req: PriceForecastRequest) -> PriceForecastResponse:
     ]
 
     ml_model = None
-    if HistGradientBoostingRegressor is not None and len(prices) >= 365:
+    if len(prices) >= 365:
         metrics = walk_forward_evaluate(np.asarray(prices, dtype=float))
         # Promote only when the lagged ML candidate beats the naive lag-1 baseline by >=5%.
         if metrics.mase is not None and metrics.mase <= 0.95 and metrics.folds_evaluated >= 5:

@@ -1,4 +1,4 @@
-﻿import { Router } from 'express';
+import { Router } from 'express';
 import { CropRiskController } from '../controllers/cropRisk.controller.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { aiRateLimiter } from '../middleware/aiRateLimit.middleware.js';
@@ -10,14 +10,15 @@ const controller = new CropRiskController();
 // Require authentication for all crop-risk endpoints
 router.use(authenticateToken);
 
+// The map is a read-only location lookup, not an AI operation; market changes
+// should not consume the analysis rate limit.
+router.get('/market-map', asyncHandler(controller.marketMap));
+
 // Apply AI Rate Limiter (15 req/min)
 router.use(aiRateLimiter(60000, 15));
 
 // POST /api/crop-risk/analyze
 router.post('/analyze', asyncHandler(controller.analyzeCropRisk));
-
-// GET /api/crop-risk/market-map
-router.get('/market-map', asyncHandler(controller.marketMap));
 
 // POST /api/crop-risk/compare
 router.post('/compare', asyncHandler(controller.compareCrops));

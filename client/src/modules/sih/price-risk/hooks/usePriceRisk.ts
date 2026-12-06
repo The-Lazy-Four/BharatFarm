@@ -185,11 +185,6 @@ export function usePriceRisk() {
             longitude: f.longitude ?? prev.longitude,
             crop: Array.isArray(f.primary_crops) && f.primary_crops.length > 0 ? f.primary_crops[0] : prev.crop,
           }));
-          if (f.latitude != null && f.longitude != null) {
-            PriceRiskService.getMarketMap({ latitude: f.latitude, longitude: f.longitude }).then((map) => {
-              if (mounted && map.selectedMandi?.market_name) setForm((prev) => ({ ...prev, mandi: map.selectedMandi.market_name }));
-            }).catch(() => undefined);
-          }
         }
       } catch (err) {
         if (mounted) setFarmsError(err instanceof Error ? err.message : 'Could not load your registered farms.');
@@ -217,11 +212,6 @@ export function usePriceRisk() {
       longitude: f.longitude ?? prev.longitude,
       crop: Array.isArray(f.primary_crops) && f.primary_crops.length > 0 ? f.primary_crops[0] : prev.crop,
     }));
-    if (f.latitude != null && f.longitude != null) {
-      void PriceRiskService.getMarketMap({ latitude: f.latitude, longitude: f.longitude }).then((map) => {
-        if (map.selectedMandi?.market_name) setForm((prev) => ({ ...prev, mandi: map.selectedMandi.market_name }));
-      }).catch(() => undefined);
-    }
   }, [farms]);
 
   const buildRequest = useCallback((): MarketRiskAnalyzeRequest => {

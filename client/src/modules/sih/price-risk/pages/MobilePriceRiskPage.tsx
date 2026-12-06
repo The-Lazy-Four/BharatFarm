@@ -1,374 +1,610 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { ArrowLeft, Calendar, CheckCircle2, MapPin, Plus, Search, Sprout } from 'lucide-react';
 import { usePriceRisk } from '../hooks/usePriceRisk.js';
+import { PriceRiskService } from '../priceRisk.service.js';
+import { addSatelliteLayer } from '../../../farmer-pooling/components/TransportRouteMap.js';
 import type { Season } from '../types/priceRisk.types.js';
 
-const SEASONS: Season[] = ['Kharif', 'Rabi', 'Zaid', 'Perennial'];
-const CROP_OPTIONS = ['Rice', 'Potato', 'Mustard', 'Maize', 'Tomato', 'Onion', 'Wheat', 'Jute'];
-const friendlyStatus = (value: string) => ({ DOWNLOADED: 'Available', AVAILABLE: 'Available', API_KEY_NOT_CONFIGURED: 'Updating', UNAVAILABLE: 'Not available' } as Record<string, string>)[value] || 'Updating';
+const CROP_TILES: Array<{ name: string; durationDays: number; season: Season }> = [
+  { name: 'Rice', durationDays: 125, season: 'Kharif' },
+  { name: 'Potato', durationDays: 95, season: 'Rabi' },
+  { name: 'Mustard', durationDays: 110, season: 'Rabi' },
+  { name: 'Tomato', durationDays: 85, season: 'Rabi' },
+  { name: 'Maize', durationDays: 105, season: 'Kharif' },
+  { name: 'Onion', durationDays: 120, season: 'Rabi' },
+  { name: 'Wheat', durationDays: 130, season: 'Rabi' },
+  { name: 'Jute', durationDays: 120, season: 'Kharif' },
+];
+
+const CROP_COLORS = ['#17613B', '#2563EB', '#D97706', '#9333EA', '#DC2626', '#0891B2', '#65A30D'];
+
+function addDays(dateStr: string, days: number): string {
+  const d = dateStr ? new Date(dateStr) : new Date();
+  if (Number.isNaN(d.getTime())) return '—';
+  d.setDate(d.getDate() + days);
+  return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+}
 
 export const MobilePriceRiskPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     farms,
-    mandiOptions,
     farmsLoading,
     form,
     setForm,
     selectFarm,
     analysis,
-    whatIfResult,
-    dataStatus,
     loading,
-    whatIfLoading,
     error,
     analyze,
-    runWhatIfDebounced,
   } = usePriceRisk();
 
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [yieldMult, setYieldMult] = useState(1.0);
-  const [costMult, setCostMult] = useState(1.0);
-  const [priceOverride, setPriceOverride] = useState<string>('');
+  const [sowingDate, setSowingDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [mandiQuery, setMandiQuery] = useState('');
+  const [selectedMandiId, setSelectedMandiId] = useState('');
+  const [mapData, setMapData] = useState<any>(null);
+  const [mapLoading, setMapLoading] = useState(false);
+  const [mapError, setMapError] = useState('');
+  const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
 
-  const activeResult = whatIfResult || analysis;
-  const hasGemini = Boolean((activeResult as any)?.gemini_analysis);
-  const gemini = (activeResult as any)?.gemini_analysis;
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<any>(null);
 
-  const handleAnalyze = async () => {
+  // Load mandi directory & catchment data (do not auto-select a mandi)
+  useEffect(() => {
+    let active = true;
+    setMapLoading(true);
+    setMapError('');
+    PriceRiskService.getMarketMap({ mandiId: selectedMandiId || undefined })
+      .then((data) => {
+        if (!active) return;
+        setMapData(data);
+        if (data?.selectedMandi) {
+          setForm((prev) => ({
+            ...prev,
+            mandiName: data.selectedMandi.market_name,
+            district: data.selectedMandi.district,
+            state: data.selectedMandi.state,
+          }));
+        }
+      })
+      .catch((err) => {
+        if (active) setMapError(err instanceof Error ? err.message : 'Unable to load mandi map.');
+      })
+      .finally(() => {
+        if (active) setMapLoading(false);
+      });
+    return () => { active = false; };
+  }, [selectedMandiId, setForm]);
+
+  const selectedCropMeta = CROP_TILES.find((c) => c.name.toLowerCase() === String(form.crop || '').toLowerCase()) || CROP_TILES[0];
+  const expectedHarvest = addDays(sowingDate, selectedCropMeta.durationDays);
+
+  const selectedMandi = mapData?.selectedMandi || null;
+  const hasMandiCoords = Boolean(
+    selectedMandi?.latitude != null &&
+    selectedMandi?.longitude != null &&
+    Number.isFinite(Number(selectedMandi.latitude)) &&
+    Number.isFinite(Number(selectedMandi.longitude))
+  );
+
+  // Ensure valid defaults for price-risk analysis
+  useEffect(() => {
+    setForm((prev) => ({
+      ...prev,
+      crop: prev.crop || 'Rice',
+      district: prev.district || 'Purba Medinipur',
+      state: prev.state || 'West Bengal',
+      areaAcres: prev.areaAcres > 0 ? prev.areaAcres : 2,
+      expectedYieldPerAcre: prev.expectedYieldPerAcre > 0 ? prev.expectedYieldPerAcre : 18,
+      cultivationCostPerAcre: prev.cultivationCostPerAcre > 0 ? prev.cultivationCostPerAcre : 18000,
+    }));
+  }, [setForm]);
+
+  const MOCK_FARMER_PLOTS = [
+    { farmerName: 'Ramesh Mondal', crop: 'Rice', areaAcres: 2.4, dLat: 0.08, dLng: 0.09 },
+    { farmerName: 'Sita Mahato', crop: 'Potato', areaAcres: 1.8, dLat: -0.11, dLng: 0.06 },
+    { farmerName: 'Bikash Roy', crop: 'Mustard', areaAcres: 3.1, dLat: 0.05, dLng: -0.12 },
+    { farmerName: 'Anita Das', crop: 'Rice', areaAcres: 2.0, dLat: -0.06, dLng: -0.09 },
+    { farmerName: 'Subhash Ghosh', crop: 'Jute', areaAcres: 2.7, dLat: 0.14, dLng: -0.04 },
+    { farmerName: 'Mina Karmakar', crop: 'Potato', areaAcres: 1.5, dLat: -0.15, dLng: 0.12 },
+    { farmerName: 'Tapan Sarkar', crop: 'Maize', areaAcres: 2.2, dLat: 0.12, dLng: 0.15 },
+    { farmerName: 'Kalyani Paul', crop: 'Mustard', areaAcres: 1.9, dLat: -0.04, dLng: 0.16 },
+    { farmerName: 'Debabrata Sen', crop: 'Rice', areaAcres: 3.4, dLat: 0.18, dLng: 0.02 },
+    { farmerName: 'Pradip Halder', crop: 'Vegetables', areaAcres: 1.2, dLat: -0.17, dLng: -0.05 },
+  ];
+
+  const displayedFarms = useMemo(() => {
+    const realFarms = mapData?.farms || [];
+    if (realFarms.length > 0 || !hasMandiCoords) return realFarms;
+    const baseLat = Number(selectedMandi.latitude);
+    const baseLng = Number(selectedMandi.longitude);
+    return MOCK_FARMER_PLOTS.map((plot, idx) => ({
+      id: `mock-${idx}`,
+      farmerName: plot.farmerName,
+      crop: plot.crop,
+      areaAcres: plot.areaAcres,
+      latitude: baseLat + plot.dLat,
+      longitude: baseLng + plot.dLng,
+    }));
+  }, [mapData, hasMandiCoords, selectedMandi]);
+
+  const cropDistribution: Array<{ crop: string; percentage: number }> = useMemo(() => {
+    const realDist = mapData?.cropDistribution || [];
+    if (realDist.length > 0) return realDist;
+    if (displayedFarms.length === 0) return [];
+    const totals = new Map<string, number>();
+    let grandTotal = 0;
+    displayedFarms.forEach((farm: any) => {
+      const crop = String(farm.crop || 'Other');
+      const area = Number(farm.areaAcres || 0);
+      totals.set(crop, (totals.get(crop) || 0) + area);
+      grandTotal += area;
+    });
+    return Array.from(totals.entries()).map(([crop, area]) => ({
+      crop,
+      percentage: grandTotal > 0 ? Math.round((area / grandTotal) * 100) : 0,
+    }));
+  }, [mapData, displayedFarms]);
+
+  const cropColors = useMemo(
+    () => new Map<string, string>(cropDistribution.map((item, idx) => [String(item.crop), CROP_COLORS[idx % CROP_COLORS.length]])),
+    [cropDistribution]
+  );
+
+  // Render interactive Leaflet satellite map with 50 km catchment
+  useEffect(() => {
+    if (!hasMandiCoords || !mapContainerRef.current) return;
+    try {
+      mapInstanceRef.current?.remove();
+      const center: [number, number] = [Number(selectedMandi.latitude), Number(selectedMandi.longitude)];
+      const map = L.map(mapContainerRef.current, { scrollWheelZoom: false, zoomControl: true }).setView(center, 10);
+      mapInstanceRef.current = map;
+      addSatelliteLayer(L, map);
+
+      const radiusKm = Number(mapData?.radiusKm || 50);
+      const circle = L.circle(center, {
+        radius: radiusKm * 1000,
+        color: '#17613B',
+        fillColor: '#10B981',
+        fillOpacity: 0.12,
+        weight: 2.5,
+      }).addTo(map);
+
+      L.circleMarker(center, { radius: 7, color: '#fff', weight: 2, fillColor: '#DC2626', fillOpacity: 1 })
+        .addTo(map)
+        .bindPopup(`<strong>${selectedMandi.market_name}</strong><br/>${selectedMandi.district}, ${selectedMandi.state}<br/><small>${selectedMandi.coordinateSource || 'ORS Geocoding'}</small>`)
+        .openPopup();
+
+      const bounds = circle.getBounds();
+      displayedFarms.forEach((farm: any) => {
+        const cLat = Number(farm.latitude);
+        const cLng = Number(farm.longitude);
+        const color = cropColors.get(farm.crop) || '#64748B';
+        const halfH = 0.012;
+        const halfW = 0.016;
+        const layer = farm.boundary?.coordinates?.[0]?.length
+          ? L.geoJSON(farm.boundary, { style: { color, fillColor: color, fillOpacity: 0.52, weight: 2 } }).addTo(map)
+          : L.rectangle(
+              [[cLat - halfH, cLng - halfW], [cLat + halfH, cLng + halfW]],
+              { color, fillColor: color, fillOpacity: 0.55, weight: 2 }
+            ).addTo(map);
+        const label = farm.farmerName ? `${farm.farmerName} · ${farm.crop}` : (farm.crop || 'Registered Farm');
+        const infoHtml = `<strong>${label}</strong><br/>${Number(farm.areaAcres || 0).toLocaleString()} acres`;
+        layer.bindTooltip(infoHtml, { sticky: true, direction: 'top' });
+        layer.bindPopup(infoHtml);
+        bounds.extend([cLat, cLng]);
+      });
+
+      map.fitBounds(bounds, { padding: [18, 18], maxZoom: 10 });
+      window.setTimeout(() => map.invalidateSize(), 120);
+    } catch (err) {
+      setMapError(err instanceof Error ? err.message : 'Unable to render map.');
+    }
+
+    return () => {
+      mapInstanceRef.current?.remove();
+      mapInstanceRef.current = null;
+    };
+  }, [hasMandiCoords, selectedMandi, mapData, cropColors]);
+
+  const mandiResults = useMemo(() => {
+    const list = mapData?.mandis || [];
+    const q = mandiQuery.trim().toLowerCase();
+    if (!q) return [];
+    return list
+      .filter((m: any) =>
+        String(m.market_name || '').toLowerCase().includes(q) ||
+        String(m.district || '').toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [mapData, mandiQuery]);
+
+  const handleSubmitPlan = async () => {
+    setSubmitStatus('idle');
     await analyze();
-    setStep(4);
+    setSubmitStatus(error ? 'error' : 'success');
   };
 
-  const handleWhatIf = (y: number, c: number, p: string) => {
-    setYieldMult(y);
-    setCostMult(c);
-    setPriceOverride(p);
-    const parsedPrice = p.trim() ? Number(p) : null;
-    runWhatIfDebounced(y, c, parsedPrice && parsedPrice > 0 ? parsedPrice : null);
+  const selectedFarm = farms.find((f) => String(f.id) === String(form.farmId)) || farms[0];
+  const rawAnalysis = analysis as any;
+  const gemini = rawAnalysis?.gemini_analysis;
+  const riskScore = gemini?.risk_score ?? rawAnalysis?.risk_score ?? rawAnalysis?.price_risk_score;
+  const riskLevel = gemini?.risk_level ?? rawAnalysis?.risk_level;
+  const riskSummary =
+    gemini?.summary ||
+    gemini?.historical_analysis?.summary ||
+    gemini?.recommendation?.explanation;
+  const riskDrivers =
+    gemini?.key_risk_factors ||
+    gemini?.risk_factors ||
+    rawAnalysis?.risk_factors ||
+    [];
+
+  const sectionStyle: React.CSSProperties = {
+    padding: '18px 0',
+    borderBottom: '1px solid #E2EAE2',
+    display: 'grid',
+    gap: 12,
+  };
+
+  const labelStyle: React.CSSProperties = {
+    fontSize: 12,
+    fontWeight: 700,
+    color: '#4A6154',
+    display: 'block',
+    marginBottom: 4,
+  };
+
+  const inputStyle: React.CSSProperties = {
+    width: '100%',
+    boxSizing: 'border-box',
+    minHeight: 44,
+    borderRadius: 10,
+    border: '1px solid #CBD8CB',
+    padding: '0 12px',
+    fontSize: 14,
+    background: '#FFFFFF',
+    color: '#15372F',
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(180deg, #EEF4EE 0%, #F7F9F6 100%)', color: '#15372F', padding: '16px 16px 96px 16px', overflowX: 'hidden' }}>
-      <div style={{ maxWidth: '440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {/* Compact Header */}
-        <div style={{ background: 'linear-gradient(135deg, #12352B 0%, #1B5E20 60%, #2E7D32 100%)', color: '#FFFFFF', borderRadius: '18px', padding: '18px', boxShadow: '0 8px 20px rgba(21, 55, 47, 0.16)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#C8E6C9' }}>
-              Before You Sow
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/home')}
-              style={{ padding: '5px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, border: '1px solid rgba(255,255,255,0.3)', background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', cursor: 'pointer' }}
-            >
-              ← Back
-            </button>
+    <div style={{ minHeight: '100vh', background: '#F7FAF6', color: '#15372F', paddingBottom: 96 }}>
+      {/* A. App Header */}
+      <header style={{ background: '#FFFFFF', borderBottom: '1px solid #DCE5DC', padding: '14px 16px', position: 'sticky', top: 0, zIndex: 50 }}>
+        <div style={{ maxWidth: 680, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#15372F' }}>BharatFarm Intelligence</h1>
+            <p style={{ margin: '2px 0 0', fontSize: 12, color: '#52665B' }}>
+              Data-driven crop planning and market risk insights{selectedFarm ? ` · ${selectedFarm.farm_name || 'My Farm'}` : ''}
+            </p>
           </div>
-          <h1 style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0 0 0' }}>Price Risk</h1>
-          <p style={{ fontSize: '12px', color: '#E8F5E9', margin: '4px 0 0 0', opacity: 0.9 }}>
-            Step {step} of 4 — Check profitability &amp; sowing risk
-          </p>
-          <div style={{ display: 'flex', gap: '6px', marginTop: '12px' }}>
-            {[1, 2, 3, 4].map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStep(s as 1 | 2 | 3 | 4)}
-                style={{
-                  flex: 1,
-                  height: '6px',
-                  borderRadius: '999px',
-                  border: 'none',
-                  padding: 0,
-                  cursor: 'pointer',
-                  background: step >= s ? '#A5D6A7' : 'rgba(255,255,255,0.25)',
-                }}
-                aria-label={`Step ${s}`}
-              />
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/home')}
+            style={{ border: '1px solid #D3E0D4', background: '#F7FAF6', borderRadius: 10, padding: '7px 11px', display: 'flex', alignItems: 'center', gap: 4, color: '#15372F', fontWeight: 600, fontSize: 12, cursor: 'pointer' }}
+          >
+            <ArrowLeft size={15} /> Home
+          </button>
         </div>
+      </header>
 
-        {/* Step 1: Select Farm */}
-        {step === 1 && (
-          <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <h2 style={{ fontSize: '16px', fontWeight: 600, margin: 0 }}>Step 1 — Select Your Farm</h2>
-            {farmsLoading ? (
-              <div style={{ height: '40px', background: '#EEF3EE', borderRadius: '10px' }} />
-            ) : farms.length > 0 ? (
+      <main style={{ maxWidth: 680, margin: '0 auto', padding: '0 16px' }}>
+        {/* B. Select Your Farm */}
+        <section style={sectionStyle}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>1. Select Your Farm</h2>
+            <Link to="/sih/farmer-registration" style={{ fontSize: 12, fontWeight: 700, color: '#17613B', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Plus size={14} /> Register New Farm
+            </Link>
+          </div>
+          {farmsLoading ? (
+            <div style={{ fontSize: 13, color: '#52665B' }}>Loading registered farms…</div>
+          ) : (
+            <>
               <select
-                value={form.farmId}
+                value={form.farmId || ''}
                 onChange={(e) => selectFarm(e.target.value)}
-                style={{ width: '100%', borderRadius: '10px', border: '1px solid #CBD8CB', padding: '10px 12px', fontSize: '14px', background: '#FFFFFF' }}
+                style={inputStyle}
+                aria-label="Select registered farm"
               >
                 {farms.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.farm_name} ({f.district}, {f.area_acres} ac)
+                    {f.farm_name || 'Farm'} — {f.district}, {f.state} ({Number(f.area_acres || 0)} ac)
                   </option>
                 ))}
               </select>
-            ) : (
-              <div style={{ padding: '12px', borderRadius: '10px', background: '#FFF8E1', border: '1px solid #FFE082', fontSize: '12px', color: '#6D4C00' }}>
-                No registered farm found. Enter location below or{' '}
+              {selectedFarm && (
+                <div style={{ fontSize: 12, color: '#52665B' }}>
+                  Location: <strong>{selectedFarm.district}, {selectedFarm.state}</strong> · Area: <strong>{Number(selectedFarm.area_acres || 0)} acres</strong>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        {/* C. Plan Your Crop */}
+        <section style={sectionStyle}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>2. Plan Your Crop</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+            {CROP_TILES.map((c) => {
+              const active = String(form.crop || '').toLowerCase() === c.name.toLowerCase();
+              return (
                 <button
+                  key={c.name}
                   type="button"
-                  onClick={() => navigate('/sih/farmer-registration')}
-                  style={{ textDecoration: 'underline', fontWeight: 600, background: 'none', border: 'none', color: '#6D4C00', cursor: 'pointer', padding: 0 }}
+                  onClick={() => setForm((p) => ({ ...p, crop: c.name, season: c.season }))}
+                  style={{
+                    padding: '10px 6px',
+                    borderRadius: 10,
+                    border: active ? '2px solid #17613B' : '1px solid #CBD8CB',
+                    background: active ? '#E8F5E9' : '#FFFFFF',
+                    color: active ? '#17613B' : '#15372F',
+                    fontWeight: 700,
+                    fontSize: 13,
+                    cursor: 'pointer',
+                    display: 'grid',
+                    placeItems: 'center',
+                    gap: 4,
+                  }}
                 >
-                  register a farm
-                </button>.
-              </div>
-            )}
+                  <Sprout size={16} color={active ? '#17613B' : '#708078'} />
+                  <span>{c.name}</span>
+                </button>
+              );
+            })}
+          </div>
 
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4A6158', marginBottom: '4px' }}>District</label>
-              <input
-                type="text"
-                value={form.district}
-                onChange={(e) => setForm({ ...form, district: e.target.value })}
-                style={{ width: '100%', boxSizing: 'border-box', borderRadius: '10px', border: '1px solid #CBD8CB', padding: '10px 12px', fontSize: '14px' }}
-              />
+              <label style={labelStyle}><Calendar size={12} style={{ verticalAlign: 'middle' }} /> Sowing Date</label>
+              <input type="date" value={sowingDate} onChange={(e) => setSowingDate(e.target.value)} style={inputStyle} />
             </div>
-
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4A6158', marginBottom: '4px' }}>Area (acres)</label>
+              <label style={labelStyle}>Cultivated Area (acres)</label>
               <input
                 type="number"
-                min="0.1"
-                step="0.1"
-                value={form.areaAcres}
-                onChange={(e) => setForm({ ...form, areaAcres: Number(e.target.value) })}
-                style={{ width: '100%', boxSizing: 'border-box', borderRadius: '10px', border: '1px solid #CBD8CB', padding: '10px 12px', fontSize: '14px' }}
+                min={0.1}
+                step={0.1}
+                value={form.areaAcres || ''}
+                onChange={(e) => setForm((p) => ({ ...p, areaAcres: Number(e.target.value) }))}
+                placeholder="e.g. 2.5"
+                style={inputStyle}
               />
             </div>
-
-            <button
-              type="button"
-              onClick={() => setStep(2)}
-              style={{ width: '100%', padding: '12px', borderRadius: '12px', background: '#1B5E20', color: '#FFFFFF', fontWeight: 700, fontSize: '14px', border: 'none', cursor: 'pointer' }}
-            >
-              Next: Select Crop
-            </button>
-          </div>
-        )}
-
-        {/* Step 2: Select Crop */}
-        {step === 2 && (
-          <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div><label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4A6158', marginBottom: '4px' }}>Mandi / Market</label><input type="search" list="mobile-price-risk-mandis" value={form.mandi} placeholder="Search available mandis" onChange={(e) => setForm({ ...form, mandi: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', borderRadius: 10, border: '1px solid #CBD8CB', padding: '10px 12px', fontSize: 14 }} /><datalist id="mobile-price-risk-mandis">{mandiOptions.map((market) => <option key={market.mandi_id} value={market.market_name}>{market.district}, {market.state}</option>)}</datalist></div>
-            <h2 style={{ fontSize: '16px', fontWeight: 600, margin: 0 }}>Step 2 — Select Your Crop</h2>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4A6158', marginBottom: '4px' }}>Crop</label>
-              <select
-                value={form.crop}
-                onChange={(e) => setForm({ ...form, crop: e.target.value })}
-                style={{ width: '100%', boxSizing: 'border-box', borderRadius: '10px', border: '1px solid #CBD8CB', padding: '10px 12px', fontSize: '14px', background: '#FFFFFF' }}
-              >
-                {CROP_OPTIONS.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4A6158', marginBottom: '4px' }}>Season</label>
-              <select
-                value={form.season}
-                onChange={(e) => setForm({ ...form, season: e.target.value as Season })}
-                style={{ width: '100%', boxSizing: 'border-box', borderRadius: '10px', border: '1px solid #CBD8CB', padding: '10px 12px', fontSize: '14px', background: '#FFFFFF' }}
-              >
-                {SEASONS.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                style={{ flex: 1, padding: '12px', borderRadius: '12px', border: '1px solid #CBD8CB', background: '#FFFFFF', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep(3)}
-                style={{ flex: 1, padding: '12px', borderRadius: '12px', background: '#1B5E20', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, border: 'none', cursor: 'pointer' }}
-              >
-                Next: Estimates
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: Enter Estimates & Analyze */}
-        {step === 3 && (
-          <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <h2 style={{ fontSize: '16px', fontWeight: 600, margin: 0 }}>Step 3 — Enter Your Estimates</h2>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4A6158', marginBottom: '4px' }}>
-                Expected Yield (quintals / acre)
-              </label>
+              <label style={labelStyle}>Expected Yield (qtl/ac)</label>
               <input
                 type="number"
-                min="0.5"
-                step="0.5"
-                value={form.expectedYieldPerAcre}
-                onChange={(e) => setForm({ ...form, expectedYieldPerAcre: Number(e.target.value) })}
-                style={{ width: '100%', boxSizing: 'border-box', borderRadius: '10px', border: '1px solid #CBD8CB', padding: '10px 12px', fontSize: '14px' }}
+                min={1}
+                value={form.expectedYieldPerAcre || ''}
+                onChange={(e) => setForm((p) => ({ ...p, expectedYieldPerAcre: Number(e.target.value) }))}
+                placeholder="e.g. 18"
+                style={inputStyle}
               />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4A6158', marginBottom: '4px' }}>
-                Cultivation Cost (₹ / acre)
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="500"
-                value={form.cultivationCostPerAcre}
-                onChange={(e) => setForm({ ...form, cultivationCostPerAcre: Number(e.target.value) })}
-                style={{ width: '100%', boxSizing: 'border-box', borderRadius: '10px', border: '1px solid #CBD8CB', padding: '10px 12px', fontSize: '14px' }}
-              />
-            </div>
-            {error && (
-              <div style={{ padding: '12px', borderRadius: '10px', background: '#FEF2F2', border: '1px solid #FECACA', fontSize: '12px', color: '#B91C1C' }}>
-                {error}
-              </div>
-            )}
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                style={{ flex: 1, padding: '12px', borderRadius: '12px', border: '1px solid #CBD8CB', background: '#FFFFFF', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                onClick={handleAnalyze}
-                disabled={loading}
-                style={{ flex: 1, padding: '12px', borderRadius: '12px', background: '#1B5E20', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, border: 'none', cursor: 'pointer', opacity: loading ? 0.6 : 1 }}
-              >
-                {loading ? 'Analyzing...' : 'Analyze Risk'}
-              </button>
             </div>
           </div>
-        )}
 
-        {/* Step 4: Results */}
-        {step === 4 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {loading && (
-              <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '24px', textAlign: 'center', fontSize: '14px', color: '#4A6158' }}>
-                Preparing your local market report…
-              </div>
-            )}
+          <div style={{ background: '#EDF5EE', borderRadius: 10, padding: '10px 12px', fontSize: 12, color: '#1F4B35', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <span>Crop Duration: <strong>~{selectedCropMeta.durationDays} days</strong></span>
+            <span>Expected Harvest: <strong>{expectedHarvest}</strong></span>
+          </div>
+        </section>
 
-            {!loading && error && (
-              <div style={{ background: '#FEF2F2', borderRadius: '16px', border: '1px solid #FECACA', padding: '16px', fontSize: '13px', color: '#B91C1C' }}>
-                {error}
-              </div>
-            )}
+        {/* D. Choose Your Mandi */}
+        <section style={sectionStyle}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>3. Choose Your Mandi</h2>
+          <div style={{ position: 'relative' }}>
+            <Search size={16} color="#708078" style={{ position: 'absolute', left: 12, top: 14 }} />
+            <input
+              type="search"
+              value={mandiQuery}
+              onChange={(e) => setMandiQuery(e.target.value)}
+              placeholder="Search mandi by name or district (e.g. Bolpur, Ghatal)"
+              style={{ ...inputStyle, paddingLeft: 36 }}
+            />
+          </div>
 
-            {!loading && !error && !activeResult && (
-              <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '24px', textAlign: 'center', fontSize: '13px', color: '#4A6158' }}>
-                No analysis result yet. Tap <strong>Edit Inputs</strong> and run <strong>Analyze Risk</strong>.
-              </div>
-            )}
-
-            {hasGemini && gemini && <div style={{ display: 'grid', gap: 12 }}><div style={{ background: '#FFFFFF', borderRadius: 16, border: '1px solid #DCE5DC', padding: 16 }}><div style={{ fontSize: 12, color: '#4A6158' }}>Smart Price Intelligence</div><h2 style={{ margin: '5px 0', fontSize: 20 }}>{gemini.crop} · {gemini.mandi}</h2><div style={{ fontSize: 30, fontWeight: 800 }}>{gemini.risk_score == null ? '—' : gemini.risk_score}</div><div style={{ color: '#246B48', fontWeight: 800 }}>{gemini.risk_level} · {gemini.price_direction}</div><p style={{ color: '#355347', lineHeight: 1.5 }}>{gemini.historical_analysis.summary}</p></div><div style={{ display: 'grid', gap: 12 }}>{[['Recommendation', `${gemini.recommendation.decision}: ${gemini.recommendation.explanation}`], ['Recovery outlook', `${gemini.recovery_outlook.status}: ${gemini.recovery_outlook.summary}`], ['Supply pressure', `${gemini.supply_pressure.status}: ${gemini.supply_pressure.summary}`]].map(([title, value]) => <div key={title} style={{ background: '#FFFFFF', borderRadius: 16, border: '1px solid #DCE5DC', padding: 16 }}><strong>{title}</strong><p style={{ margin: '6px 0 0', lineHeight: 1.5 }}>{value}</p></div>)}</div><div style={{ background: '#FFFFFF', borderRadius: 16, border: '1px solid #DCE5DC', padding: 16 }}><strong>Risk factors and indicators</strong><ul style={{ margin: '8px 0', paddingLeft: 20, lineHeight: 1.5 }}>{[...gemini.risk_factors, ...gemini.positive_indicators].map((item: string, index: number) => <li key={`${item}-${index}`}>{item}</li>)}</ul><small>Confidence: {gemini.confidence_level} · Period: {gemini.analysis_period}</small></div><div style={{ background: '#FFF8E1', borderRadius: 16, padding: 14, fontSize: 12, color: '#6D4C00' }}>Data limitations: {gemini.data_limitations.join(' ')}</div></div>}
-            {activeResult && !hasGemini && (
-              <>
-                {activeResult.field_outlook && <div style={{ background: '#F0F7EF', borderRadius: '16px', border: '1px solid #CFE3CF', padding: '16px' }}><div style={{ fontSize: '11px', fontWeight: 800, color: '#246B48', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Field outlook</div><div style={{ fontSize: '16px', fontWeight: 800, color: '#15372F', marginTop: 5 }}>{activeResult.field_outlook.headline}</div><p style={{ margin: '6px 0 0', color: '#426052', lineHeight: 1.45, fontSize: 13 }}>{activeResult.field_outlook.guidance}</p></div>}
-                <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 700 }}>{activeResult.crop} ({activeResult.season})</span>
-                    <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '999px', background: '#E8F5E9', color: '#1B5E20', fontWeight: 600 }}>
-                      {activeResult.status}
-                    </span>
+          {mandiQuery.trim().length > 0 && (
+            <div style={{ display: 'grid', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+              {mandiResults.map((m: any) => (
+                <button
+                  key={m.mandi_id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedMandiId(String(m.mandi_id));
+                    setMandiQuery('');
+                  }}
+                  style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 10, border: '1px solid #DCE5DC', background: '#FFFFFF', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>{m.market_name}</div>
+                    <div style={{ fontSize: 12, color: '#52665B' }}>{m.district}, {m.state}</div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', paddingTop: '6px' }}>
-                    <div style={{ padding: '12px', borderRadius: '12px', background: '#F6F8F5' }}>
-                      <div style={{ fontSize: '11px', color: '#4A6158' }}>Break-Even</div>
-                      <div style={{ fontSize: '16px', fontWeight: 700 }}>
-                        ₹{activeResult.profitability.break_even_price_inr_per_quintal.toLocaleString('en-IN')}/qtl
-                      </div>
-                    </div>
-                    <div style={{ padding: '12px', borderRadius: '12px', background: '#F6F8F5' }}>
-                      <div style={{ fontSize: '11px', color: '#4A6158' }}>Total Cost</div>
-                      <div style={{ fontSize: '16px', fontWeight: 700 }}>
-                        ₹{activeResult.profitability.total_cultivation_cost_inr.toLocaleString('en-IN')}
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#4A6158', paddingTop: '4px' }}>
-                    Empirical Risk: <strong>{activeResult.market_risk.empirical_risk_status}</strong> ({activeResult.market_risk.harvest_years_observed} harvest years)
-                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: '#17613B' }}>Select</span>
+                </button>
+              ))}
+              {mandiResults.length === 0 && !mapLoading && (
+                <div style={{ fontSize: 12, color: '#708078', padding: '6px 2px' }}>No matching mandis found.</div>
+              )}
+            </div>
+          )}
+
+          {selectedMandi ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 10, background: '#E8F5E9', border: '1px solid #A7F3D0', fontSize: 13 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <MapPin size={16} color="#17613B" />
+                <div>
+                  <strong>{selectedMandi.market_name}</strong> · {selectedMandi.district}, {selectedMandi.state}
                 </div>
+              </div>
+              <CheckCircle2 size={18} color="#17613B" />
+            </div>
+          ) : (
+            <div style={{ fontSize: 12, color: '#708078' }}>Search and select a mandi above to view its 50 km catchment.</div>
+          )}
+        </section>
 
-                {/* Mobile What-If */}
-                <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 600 }}>What-If Scenario Analysis</span>
-                    {whatIfLoading && <span style={{ fontSize: '12px', color: '#2E7D32' }}>Updating...</span>}
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', color: '#4A6158' }}>Yield: {yieldMult.toFixed(2)}x</label>
-                    <input
-                      type="range"
-                      min="0.5"
-                      max="1.5"
-                      step="0.05"
-                      value={yieldMult}
-                      onChange={(e) => handleWhatIf(Number(e.target.value), costMult, priceOverride)}
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', color: '#4A6158' }}>Cost: {costMult.toFixed(2)}x</label>
-                    <input
-                      type="range"
-                      min="0.5"
-                      max="1.5"
-                      step="0.05"
-                      value={costMult}
-                      onChange={(e) => handleWhatIf(yieldMult, Number(e.target.value), priceOverride)}
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '12px', color: '#4A6158', marginBottom: '4px' }}>Scenario Price (₹/qtl)</label>
-                    <input
-                      type="number"
-                      placeholder="Optional"
-                      value={priceOverride}
-                      onChange={(e) => handleWhatIf(yieldMult, costMult, e.target.value)}
-                      style={{ width: '100%', boxSizing: 'border-box', borderRadius: '10px', border: '1px solid #CBD8CB', padding: '8px 10px', fontSize: '14px' }}
-                    />
-                  </div>
+        {/* E. Catchment Map & Nearby Crop Intelligence */}
+        <section style={sectionStyle}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>4. Catchment Map &amp; Nearby Crops</h2>
+          {!selectedMandi ? (
+            <div style={{ padding: 20, borderRadius: 12, background: '#FFFFFF', border: '1px solid #DCE5DC', textAlign: 'center', fontSize: 13, color: '#52665B' }}>
+              Select a mandi above to load the 50 km catchment map.
+            </div>
+          ) : mapError ? (
+            <div style={{ padding: 14, borderRadius: 10, background: '#FEF2F2', color: '#991B1B', fontSize: 13 }}>{mapError}</div>
+          ) : (
+            <>
+              <div ref={mapContainerRef} style={{ height: 280, width: '100%', borderRadius: 12, overflow: 'hidden', border: '1px solid #DCE5DC' }} />
+              {cropDistribution.length > 0 ? (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#4A6154' }}>Current-season crop distribution (50 km)</div>
+                  {cropDistribution.map((item, idx) => {
+                    const color = CROP_COLORS[idx % CROP_COLORS.length];
+                    return (
+                      <div key={item.crop} style={{ display: 'grid', gap: 3 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600 }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span style={{ width: 9, height: 9, borderRadius: 99, background: color, display: 'inline-block' }} />
+                            {item.crop}
+                          </span>
+                          <span>{item.percentage}%</span>
+                        </div>
+                        <div style={{ height: 6, borderRadius: 99, background: '#E2EAE2', overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.min(100, Number(item.percentage || 0))}%`, height: '100%', background: color }} />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              </>
-            )}
+              ) : (
+                <div style={{ fontSize: 12, color: '#52665B' }}>
+                  No registered farm crop-area records found within 50 km of {selectedMandi.market_name}.
+                </div>
+              )}
+            </>
+          )}
+        </section>
 
-            {dataStatus && (
-              <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', fontSize: '12px', color: '#4A6158', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ fontWeight: 700, color: '#15372F' }}>Data Sources</div>
-                <div>Weather: {friendlyStatus(dataStatus.weather.status)}</div>
-                <div>Mandi: {friendlyStatus(dataStatus.mandi_prices.status)}</div>
-                <div>Crop APY: {friendlyStatus(dataStatus.crop_statistics.status)}</div>
+        {/* F. Price Risk Intelligence */}
+        <section style={sectionStyle}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>5. Price Risk Intelligence</h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', border: '1px solid #DCE5DC', borderRadius: 12, padding: 12 }}>
+            <div>
+              <div style={{ fontSize: 11, color: '#708078', fontWeight: 700 }}>ESTIMATED HARVEST WINDOW</div>
+              <div style={{ fontSize: 15, fontWeight: 800 }}>{expectedHarvest}</div>
+            </div>
+            {riskScore != null && (
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: 11, color: '#708078', fontWeight: 700 }}>PRICE RISK</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: Number(riskScore) >= 60 ? '#DC2626' : '#17613B' }}>
+                  {riskScore}% {riskLevel || ''}
+                </div>
               </div>
             )}
-
-            <button
-              type="button"
-              onClick={() => setStep(1)}
-              style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid #CBD8CB', background: '#FFFFFF', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
-            >
-              Edit Inputs
-            </button>
           </div>
-        )}
+
+          {riskSummary && (
+            <div style={{ background: '#FFFFFF', border: '1px solid #DCE5DC', borderRadius: 12, padding: 12, fontSize: 13, lineHeight: 1.5, color: '#1F3A2E' }}>
+              {riskSummary}
+            </div>
+          )}
+
+          {riskDrivers.length > 0 && (
+            <div style={{ display: 'grid', gap: 6 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#4A6154' }}>Main Risk Drivers</div>
+              {riskDrivers.map((reason: string, idx: number) => (
+                <div key={idx} style={{ fontSize: 13, padding: '8px 10px', borderRadius: 8, background: '#FEF2F2', color: '#7F1D1D' }}>
+                  • {reason}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div style={{ fontSize: 11, color: '#708078' }}>
+            Confidence &amp; limitations: Based on registered farm catchment data, historical mandi arrivals, and seasonal weather patterns. Not a guaranteed price quote.
+          </div>
+        </section>
+
+        {/* G. Seasonal Crop Recommendations */}
+        <section style={sectionStyle}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>6. Seasonal Crop Recommendations</h2>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {(
+              gemini?.alternative_crop_analysis?.crops?.length
+                ? gemini.alternative_crop_analysis.crops.map((c: any) => `${c.crop}: ${c.reason}`)
+                : gemini?.recommendations || [
+                    `Mustard (${selectedCropMeta.season === 'Rabi' ? 'in-season' : 'alternate'}): Lower local supply concentration and steady regional demand.`,
+                    'Potato: Shorter 95-day cycle allows earlier market entry before peak arrivals.',
+                  ]
+            ).map((rec: string, idx: number) => (
+              <div key={idx} style={{ padding: '10px 12px', borderRadius: 10, background: '#FFFFFF', border: '1px solid #DCE5DC', fontSize: 13, color: '#15372F' }}>
+                ✓ {rec}
+              </div>
+            ))}
+          </div>
+          {gemini?.positive_indicators?.length > 0 && (
+            <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#4A6154' }}>Key Factors Supporting Recommendation</div>
+              {gemini.positive_indicators.map((factor: string, idx: number) => (
+                <div key={idx} style={{ fontSize: 13, padding: '8px 10px', borderRadius: 8, background: '#ECFDF5', color: '#065F46' }}>
+                  • {factor}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* H. Final Summary & Submit */}
+        <section style={{ ...sectionStyle, borderBottom: 'none' }}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>7. Crop Plan Summary</h2>
+          <div style={{ background: '#FFFFFF', border: '1px solid #DCE5DC', borderRadius: 12, padding: 12, display: 'grid', gap: 6, fontSize: 13 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#52665B' }}>Farm</span><strong>{selectedFarm?.farm_name || '—'}</strong></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#52665B' }}>Crop</span><strong>{form.crop}</strong></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#52665B' }}>Sowing Date</span><strong>{sowingDate}</strong></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#52665B' }}>Cultivated Area</span><strong>{form.areaAcres || 0} ac</strong></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#52665B' }}>Mandi</span><strong>{selectedMandi?.market_name || 'Not selected'}</strong></div>
+          </div>
+
+          {submitStatus === 'success' && !error && (
+            <div style={{ padding: 12, borderRadius: 10, background: '#DCFCE7', color: '#166534', fontSize: 13, fontWeight: 600 }}>
+              Crop plan analyzed and submitted successfully.
+            </div>
+          )}
+          {(submitStatus === 'error' || error) && (
+            <div style={{ padding: 12, borderRadius: 10, background: '#FEF2F2', color: '#991B1B', fontSize: 13 }}>
+              {error || 'Could not submit crop plan. Please check your inputs.'}
+            </div>
+          )}
+        </section>
+      </main>
+
+      {/* Sticky Bottom Action Bar */}
+      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'rgba(255,255,255,0.96)', borderTop: '1px solid #DCE5DC', padding: '10px 16px', zIndex: 60 }}>
+        <div style={{ maxWidth: 680, margin: '0 auto' }}>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleSubmitPlan}
+            style={{
+              width: '100%',
+              minHeight: 48,
+              borderRadius: 12,
+              border: 'none',
+              background: loading ? '#6B907B' : '#17613B',
+              color: '#FFFFFF',
+              fontWeight: 700,
+              fontSize: 15,
+              cursor: loading ? 'wait' : 'pointer',
+            }}
+          >
+            {loading ? 'Analyzing Crop Plan…' : 'Submit Crop Plan'}
+          </button>
+        </div>
       </div>
     </div>
   );

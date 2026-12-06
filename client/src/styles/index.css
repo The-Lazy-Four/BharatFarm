@@ -833,6 +833,64 @@ a {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
+/* Shared transport tracking page */
+.transport-tracking-page > .transport-tracking-hero {
+  min-height: 150px;
+  padding: 1.65rem 1.85rem;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 88% 12%, rgba(70, 143, 112, .38), transparent 34%), linear-gradient(120deg, #102d4c 0%, #163f62 56%, #205a58 100%);
+  box-shadow: 0 14px 36px rgba(16, 45, 76, .18);
+}
+.transport-tracking-hero > div { max-width: 720px; }
+.transport-tracking-hero .badge { border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.1); color: #e6f4ef; }
+.transport-tracking-page .transport-refresh {
+  min-height: 44px;
+  padding: 0 15px;
+  border: 1px solid rgba(255,255,255,.38);
+  border-radius: 12px;
+  background: rgba(255,255,255,.08);
+  color: white;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s ease, transform .18s ease;
+}
+.transport-tracking-page .transport-refresh:hover { background: rgba(255,255,255,.17); transform: translateY(-1px); }
+.transport-tracking-page .grid-dashboard { gap: 18px; align-items: start; }
+.transport-tracking-page .grid-dashboard > div > [class*="Card_card"] {
+  height: 100%;
+  border: 1px solid #e1e8ed;
+  border-radius: 17px;
+  box-shadow: 0 8px 24px rgba(22, 45, 65, .055);
+}
+.transport-tracking-page .inset-stat { padding: 14px 15px; border-radius: 13px; border-color: #e4ebf1; background: linear-gradient(145deg, #f7f9fc, #f1f5f9); }
+.transport-tracking-page .stat-label { display: block; margin-bottom: 5px; letter-spacing: .055em; color: #687b8e; font-size: 11px; font-weight: 750; }
+.transport-tracking-page { background: radial-gradient(ellipse at 4% 20%, rgba(251,191,36,.09), transparent 28%), radial-gradient(ellipse at 95% 70%, rgba(20,184,166,.08), transparent 30%); }
+.transport-tracking-page > .transport-tracking-hero { min-height: 188px; padding: 2rem 2.1rem; background: linear-gradient(90deg,rgba(9,31,49,.94) 0%,rgba(12,55,69,.8) 55%,rgba(12,88,77,.45) 100%),url('/assets/images/unsplash/transport-truck.jpg') center 52%/cover; box-shadow: 0 18px 40px rgba(15,57,74,.24); }
+.transport-tracking-hero h1 { max-width: 640px; font-size: clamp(1.7rem,3vw,2.4rem) !important; letter-spacing: -.035em; line-height: 1.12; }
+.transport-tracking-hero .badge { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; color: #fff3bd; letter-spacing: .08em; text-transform: uppercase; font-size: 10px; }
+.transport-tracking-page .grid-dashboard > div:first-child > [class*="Card_card"] { background: linear-gradient(155deg,#fff 58%,#f0faf4); }
+.transport-tracking-page .grid-dashboard > div:nth-child(2) > [class*="Card_card"] { background: linear-gradient(155deg,#fff 55%,#f1f7ff); }
+.transport-tracking-page .grid-dashboard button:not(.button) { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.transport-tracking-page .grid-dashboard button:not(.button):hover { transform: translateY(-2px); box-shadow: 0 9px 22px rgba(23,97,59,.11); }
+.transport-tracking-page .inset-stat:nth-child(4n+1) { border-left: 3px solid #14a878; }
+.transport-tracking-page .inset-stat:nth-child(4n+2) { border-left: 3px solid #3b82f6; }
+.transport-tracking-page .inset-stat:nth-child(4n+3) { border-left: 3px solid #f59e0b; }
+.transport-tracking-page .inset-stat:nth-child(4n) { border-left: 3px solid #8b5cf6; }
+@media (max-width: 640px) {
+  .transport-tracking-page { gap: 1rem !important; }
+  .transport-tracking-page > .transport-tracking-hero { min-height: auto; padding: 1.15rem; border-radius: 17px; background: linear-gradient(90deg,rgba(9,31,49,.92),rgba(12,69,72,.68)),url('/assets/images/unsplash/transport-truck.jpg') center/cover; }
+  .transport-tracking-hero > div { min-width: 0; }
+  .transport-tracking-page .transport-refresh { width: 100%; min-height: 42px; }
+  .transport-tracking-page .grid-dashboard { gap: 14px; }
+  .transport-tracking-page .inset-stat { padding: 12px; }
+  .transport-tracking-hero h1 { font-size: 1.55rem !important; }
+}
+
 
 @media (max-width: 640px) {
   .page-header-banner {

@@ -34,12 +34,31 @@ export function loadLeaflet(): Promise<any> {
         document.head.appendChild(css);
       }
       let script = document.querySelector<HTMLScriptElement>('script[data-bf-leaflet]');
-      if (!script) {
-        script = document.createElement('script'); script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; script.dataset.bfLeaflet = 'true';
-        document.body.appendChild(script);
+      if (script?.dataset.bfLeafletFailed === 'true') {
+        script.remove();
+        script = null;
       }
-      script.addEventListener('load', () => window.L ? resolve(window.L) : reject(new Error('Map library failed to load.')), { once: true });
-      script.addEventListener('error', () => reject(new Error('Map tiles are unavailable. Check your connection and retry.')), { once: true });
+      const shouldAppend = !script;
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        script.dataset.bfLeaflet = 'true';
+      }
+      const activeScript = script;
+      activeScript.addEventListener('load', () => {
+        activeScript.dataset.bfLeafletLoaded = 'true';
+        window.L ? resolve(window.L) : reject(new Error('Map library failed to load.'));
+      }, { once: true });
+      activeScript.addEventListener('error', () => {
+        if (!activeScript.dataset.bfFallbackTried) {
+          activeScript.dataset.bfFallbackTried = 'true';
+          activeScript.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+          return;
+        }
+        activeScript.dataset.bfLeafletFailed = 'true';
+        reject(new Error('Map library is unavailable. Check your connection and retry.'));
+      }, { once: true });
+      if (shouldAppend) document.body.appendChild(activeScript);
     });
     leafletLoading = pending.catch((error) => { leafletLoading = null; throw error; });
   }

@@ -287,7 +287,10 @@ router.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) =>
       db.from('transport_pool_members').select('pool_id, quantity_quintals, membership_status').eq('farmer_user_id', userId),
       db.from('pool_bookings').select('pool_id, quantity_kg, status, created_at').eq('farmer_user_id', userId).order('created_at', { ascending: false }),
     ]);
-    if (memberError && bookingError) return ApiResponse.error(res, 'Could not load your pool memberships', 'DB_ERROR', 500);
+    // Membership tables can be unavailable during partial deployments. Keep the
+    // organizer query usable when either optional membership source fails.
+    if (memberError) logger.warn('[pools.routes] transport memberships unavailable', { message: memberError.message });
+    if (bookingError) logger.warn('[pools.routes] pool bookings unavailable', { message: bookingError.message });
     for (const booking of bookings ?? []) if (!myBookingByPool.has(String(booking.pool_id))) myBookingByPool.set(String(booking.pool_id), booking);
     const ids = [...new Set([...(memberships ?? []).map((m: any) => String(m.pool_id)), ...myBookingByPool.keys()])];
     query = ids.length
