@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Check, Copy, MapPin, Truck, Users, Clock } from 'lucide-react';
 import { MobilePageHeader } from '../../../components/mobile/ui/MobilePrimitives.js';
 import { MobileBottomNav } from '../../../components/mobile/MobileBottomNav.js';
@@ -20,6 +20,7 @@ const TIMELINE_STEPS = [
 
 export const TransportPoolDetailPage: React.FC = () => {
   const { poolId: id = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [detail, setDetail] = useState<TransportPoolDetailDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,6 +30,7 @@ export const TransportPoolDetailPage: React.FC = () => {
   const [vehicleConfirmed, setVehicleConfirmed] = useState(false);
   const [demoDriverRefresh, setDemoDriverRefresh] = useState(0);
   const [routeConfirmed, setRouteConfirmed] = useState(false);
+  const openMap = searchParams.get('map') === '1';
 
   const loadDetail = useCallback(async () => {
     if (!id) return;
@@ -255,7 +257,7 @@ export const TransportPoolDetailPage: React.FC = () => {
           </div>}
         </section>
 
-        {assignedDriver && vehicleConfirmed && p.origin_location?.latitude != null && p.origin_location?.longitude != null && <TransportRouteMap poolId={id} onConfirmRoute={() => { setRouteConfirmed(true); document.getElementById('pool-next-step')?.scrollIntoView({ behavior: 'smooth' }); }} />}
+        {(openMap || (assignedDriver && vehicleConfirmed)) && p.origin_location?.latitude != null && p.origin_location?.longitude != null && <TransportRouteMap poolId={id} onConfirmRoute={() => { setRouteConfirmed(true); document.getElementById('pool-next-step')?.scrollIntoView({ behavior: 'smooth' }); }} />}
         {routeConfirmed && <section className="bf-mobile-card" role="status" style={{ borderColor: '#246B48', color: '#153C2B' }}><strong>Route confirmed.</strong><div>Continue with the pool details and farmer joining below.</div></section>}
 
         {/* Timeline */}
