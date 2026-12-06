@@ -12,7 +12,7 @@ import { resolveMandiCoordinates, RoutePoint } from '../routePreview.service.js'
 
 const STEPS = ['Route', 'Crop & Load', 'Vehicle', 'Review'];
 const DEFAULT_ROUTE_PICKUP: RoutePoint = {
-  label: 'Gandhi Nagar, Haldia (approximate default pickup)',
+  label: 'Haldia Pickup',
   latitude: 22.0538,
   longitude: 88.0768,
   source: 'default',

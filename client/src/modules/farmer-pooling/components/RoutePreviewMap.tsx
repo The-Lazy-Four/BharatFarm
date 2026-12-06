@@ -173,13 +173,12 @@ export const RoutePreviewMap: React.FC<RoutePreviewMapProps> = ({
 
     <section style={{ display: 'grid', gap: 10, padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', background: '#FFFFFF', borderTop: '1px solid #DCE3D9' }}>
       {route && pickup && destination && <>
-        {pickup.source === 'default' && <div role="status" style={{ padding: '8px 10px', borderRadius: 8, background: '#FFF4D8', color: '#7A4C12', fontSize: 13 }}>GPS was unavailable. Using Gandhi Nagar, Haldia as the approximate default pickup; this is not your live location.</div>}
         {route.message && <div role="status" style={{ padding: '7px 10px', borderRadius: 8, background: '#FFF4D8', color: '#7A4C12', fontSize: 13 }}>{route.message}</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
           <div style={{ padding: 9, borderRadius: 9, background: '#F2F7F3' }}><small style={{ color: '#59685F' }}>DISTANCE</small><strong style={{ display: 'block', color: '#153C2B' }}>{route.distanceKm.toLocaleString()} km{route.routeType === 'road' ? ' by road' : ''}</strong></div>
           <div style={{ padding: 9, borderRadius: 9, background: '#F2F7F3' }}><small style={{ color: '#59685F' }}>ESTIMATED TIME</small><strong style={{ display: 'block', color: '#153C2B' }}>{formatDuration(route.durationSeconds)}</strong></div>
         </div>
-        <div style={{ color: '#59685F', fontSize: 12, lineHeight: 1.45 }}>Pickup: {pickup.source === 'default' ? 'Approximate default · Gandhi Nagar, Haldia' : `Device GPS${route.pickupPlaceName ? `, near ${route.pickupPlaceName}` : ''}`} ({pickup.latitude.toFixed(5)}, {pickup.longitude.toFixed(5)}){pickup.accuracyMeters ? ` · reported accuracy ±${Math.round(pickup.accuracyMeters)} m` : ''}<br />Destination: {destination.label}</div>
+        <div style={{ color: '#59685F', fontSize: 12, lineHeight: 1.45 }}>Pickup: {pickup.source === 'default' ? pickup.label : `Device GPS${route.pickupPlaceName ? `, near ${route.pickupPlaceName}` : ''}`} ({pickup.latitude.toFixed(5)}, {pickup.longitude.toFixed(5)}){pickup.accuracyMeters ? ` · reported accuracy ±${Math.round(pickup.accuracyMeters)} m` : ''}<br />Destination: {destination.label}</div>
       </>}
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" className="bf-mobile-btn-secondary" disabled={!pickup || !mapReady || loading} onClick={() => mapInstance.current?.fitBounds(boundsRef.current, { padding: [28, 28], maxZoom: 13 })} style={{ flex: 1, minHeight: 44 }}><LocateFixed size={17} /> Recenter</button>
