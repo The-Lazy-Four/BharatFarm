@@ -1283,11 +1283,89 @@ img, svg, canvas, video {
   height: 4px;
   border-radius: 5px;
 }
+.bf-route-preview-legend { top: 14px; bottom: auto; }
+.bf-route-review-map-wrap > .bf-route-map-legend { top: auto; bottom: 12px; }
 
 @media (max-width: 680px) {
   .bf-route-preview-footer { max-height: 42vh; }
-  .bf-route-map-legend { top: 10px; right: 10px; gap: 5px; padding: 7px 9px; font-size: 10px; }
+  .bf-route-preview-legend { top: 10px; right: 10px; gap: 5px; padding: 7px 9px; font-size: 10px; }
   .bf-route-map-legend i { width: 17px; }
+}
+
+/* Transport route screens: small-screen layout and touch targets */
+@media (max-width: 760px) {
+  .bf-pool-stepper {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 10px;
+    gap: 12px;
+    scrollbar-width: thin;
+  }
+  .bf-pool-stepper > div { flex: 0 0 auto; font-size: 11px; }
+  .bf-pool-stepper > div > span { width: 27px; height: 27px; }
+
+  .bf-route-review {
+    padding: 14px !important;
+    gap: 10px !important;
+    border-radius: 16px !important;
+  }
+  .bf-route-review-heading { gap: 10px; }
+  .bf-route-review-heading > div { min-width: 0; gap: 8px; }
+  .bf-route-review-heading h2 { font-size: 19px; }
+  .bf-route-review-heading p { font-size: 12px; line-height: 1.4; }
+  .bf-route-review-heading > button { min-height: 42px; padding: 8px 12px; }
+
+  .bf-route-choice {
+    align-items: flex-start;
+    gap: 9px;
+    padding: 12px;
+    border-radius: 13px;
+  }
+  .bf-route-choice-radio { width: 23px; height: 23px; margin-top: 1px; }
+  .bf-route-choice-content { min-width: 0; gap: 7px; }
+  .bf-route-choice-content > strong { font-size: 15px; line-height: 1.3; }
+  .bf-route-metrics { gap: 8px 14px; font-size: 12px; }
+  .bf-route-metrics > span { gap: 5px; }
+  .bf-route-via { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+
+  .bf-route-review-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .bf-route-review-map-wrap { height: clamp(280px, 42vh, 410px); min-height: 280px; border-radius: 14px; }
+  .bf-route-review-map-wrap > .bf-route-map-legend { top: auto; bottom: 8px; right: 8px; gap: 4px; padding: 6px 8px; font-size: 10px; }
+  .bf-route-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    padding: 11px;
+  }
+  .bf-route-summary h3,
+  .bf-route-summary > .bf-capacity-row { grid-column: 1 / -1; }
+  .bf-route-summary h3 { font-size: 16px; }
+  .bf-route-summary > div {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid #edf1ec;
+    border-radius: 9px;
+    font-size: 11px;
+  }
+  .bf-route-summary > div strong { text-align: left; overflow-wrap: anywhere; font-size: 12px; }
+  .bf-route-summary > .bf-capacity-row { display: grid; grid-template-columns: 1fr auto; }
+
+  .bf-route-preview-footer { max-height: min(40vh, 360px); gap: 6px !important; padding: 7px 10px calc(7px + env(safe-area-inset-bottom)) !important; }
+  .bf-route-preview-footer button { min-height: 42px !important; }
+}
+
+@media (max-width: 420px) {
+  .bf-route-review { padding: 11px !important; }
+  .bf-route-review-heading h2 { font-size: 17px; }
+  .bf-route-choice-content > strong { font-size: 14px; }
+  .bf-route-preview-legend { max-width: calc(100vw - 92px); }
+  .bf-route-map-legend span { white-space: normal; }
+  .bf-route-summary { grid-template-columns: minmax(0, 1fr); }
+  .bf-route-summary h3,
+  .bf-route-summary > .bf-capacity-row { grid-column: 1; }
+  .bf-route-preview-footer { max-height: 43vh; }
 }
 
 @media (prefers-reduced-motion: reduce) {
