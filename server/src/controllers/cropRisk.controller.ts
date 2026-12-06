@@ -241,8 +241,10 @@ export class CropRiskController {
     if (mandiError) { res.status(500).json({ success: false, error: 'DB_ERROR', message: 'Mandi locations could not be loaded.' }); return; }
     const availableMandis = (mandis || []).filter((m: any) => Number.isFinite(Number(m.latitude)) && Number.isFinite(Number(m.longitude)));
     if (!availableMandis.length) { res.status(404).json({ success: false, error: 'NO_MANDIS', message: 'No verified mandi locations are available.' }); return; }
+    const hasGps = Number.isFinite(latitude) && Number.isFinite(longitude) && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
     const selected = availableMandis.find((m: any) => String(m.mandi_id) === requestedMandi)
-      || (Number.isFinite(latitude) && Number.isFinite(longitude) ? availableMandis.slice().sort((a: any, b: any) => distanceKm(latitude, longitude, Number(a.latitude), Number(a.longitude)) - distanceKm(latitude, longitude, Number(b.latitude), Number(b.longitude)))[0] : availableMandis[0]);
+      || (hasGps ? availableMandis.slice().sort((a: any, b: any) => distanceKm(latitude, longitude, Number(a.latitude), Number(a.longitude)) - distanceKm(latitude, longitude, Number(b.latitude), Number(b.longitude)))[0] : null);
+    if (!selected) { res.json({ success: true, data: { radiusKm: 50, selectedMandi: null, mandis: availableMandis, farms: [], farmCount: 0, polygonCount: 0, pointBasedCount: 0, totalCultivatedAreaAcres: 0, cropDistribution: [], dataCoverage: 'Select a verified mandi or allow GPS to calculate the catchment.', dataAsOf: new Date().toISOString() } }); return; }
     const { data: farmRows } = await db.from('farmer_farms').select('farm_id, farmer_user_id, latitude, longitude, total_area_acres, boundary_geojson').not('latitude', 'is', null).not('longitude', 'is', null);
     const farmIds = (farmRows || []).map((farm: any) => farm.farm_id).filter(Boolean);
     const { data: farmCrops } = farmIds.length ? await db.from('farm_crops').select('farm_id, crop_name, cultivated_area').in('farm_id', farmIds) : { data: [] };
