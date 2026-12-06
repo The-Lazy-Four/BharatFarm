@@ -203,6 +203,29 @@ async function buildFieldOutlook(payload: any, result: any): Promise<{ headline:
   return null;
 }
 
+function validateGeminiPriceRisk(raw: any, payload: any, mandi: string): any {
+  const isText = (value: unknown) => typeof value === 'string';
+  const list = (value: unknown) => Array.isArray(value) && value.every(isText);
+  if (!raw || raw.crop !== payload.crop || !isText(raw.mandi) || !isText(raw.risk_level) || !isText(raw.price_direction) || !isText(raw.analysis_period) || !isText(raw.confidence_level) || !isText(raw.generated_at) || !isText(raw.methodology_note) || !raw.historical_analysis || !isText(raw.historical_analysis.summary) || !list(raw.historical_analysis.measured_facts) || !raw.recovery_outlook || !isText(raw.recovery_outlook.status) || !isText(raw.recovery_outlook.summary) || !raw.supply_pressure || !isText(raw.supply_pressure.status) || !isText(raw.supply_pressure.summary) || !list(raw.risk_factors) || !list(raw.positive_indicators) || !raw.recommendation || !isText(raw.recommendation.decision) || !isText(raw.recommendation.explanation) || !raw.alternative_crop_analysis || !isText(raw.alternative_crop_analysis.status) || !Array.isArray(raw.alternative_crop_analysis.crops) || !list(raw.data_limitations)) return null;
+  const score = raw.risk_score == null ? null : Number(raw.risk_score);
+  if (score != null && (!Number.isFinite(score) || score < 0 || score > 100)) return null;
+  return { ...raw, mandi, risk_score: score, recovery_outlook: { ...raw.recovery_outlook, horizon: raw.recovery_outlook.horizon == null ? null : String(raw.recovery_outlook.horizon) }, supply_pressure: { ...raw.supply_pressure, crop_area_share_percent: raw.supply_pressure.crop_area_share_percent == null ? null : Number(raw.supply_pressure.crop_area_share_percent) } };
+}
+
+async function generateGeminiPriceRisk(payload: any, mandi: string, localSupply: any, records: any[]): Promise<any> {
+  const period = records.length ? `${records[records.length - 1].arrival_date} to ${records[0].arrival_date}` : 'Unavailable';
+  const historical = records.map((row: any) => ({ date: row.arrival_date, min: row.min_price, max: row.max_price, modal: row.modal_price, arrivals_tonnes: row.arrivals_tonnes })).filter((row: any) => row.modal != null || row.arrivals_tonnes != null);
+  const prompt = { crop: payload.crop, mandi, season: payload.season, district: payload.district, sowing_date: payload.sowing_date || null, expected_harvest_date: payload.expected_harvest_date || null, historical_period: period, historical_records: historical, registered_supply_context: localSupply, instruction: 'Use only supplied evidence. If evidence is insufficient, set risk_score to null, use risk_level UNAVAILABLE, recovery_outlook status UNAVAILABLE, and explain data limitations. Never invent prices, percentages, recovery timing or recommendations. Distinguish measured facts from interpretation.' };
+  const response = await AiClient.chat([
+    { role: 'system', content: 'You are BharatFarm Smart Price Intelligence. Return JSON only matching this contract: {crop:string, mandi:string, risk_score:number|null, risk_level:string, price_direction:string, historical_analysis:{summary:string, measured_facts:string[]}, recovery_outlook:{status:string,summary:string,horizon:string|null}, supply_pressure:{status:string,summary:string,crop_area_share_percent:number|null}, risk_factors:string[], positive_indicators:string[], recommendation:{decision:string,explanation:string}, alternative_crop_analysis:{status:string,crops:{crop:string,reason:string}[]}, confidence_level:string, data_limitations:string[], analysis_period:string, generated_at:string, methodology_note:string}. risk_score is an evidence-based 0-100 estimate only when records support it; it is not a statistically verified probability.' },
+    { role: 'user', content: JSON.stringify(prompt) },
+  ], { responseFormat: 'json_object', maxTokens: 1000, timeoutMs: 30000 });
+  const parsed = JSON.parse(response.replace(/^```json\s*|\s*```$/g, '').trim());
+  const validated = validateGeminiPriceRisk(parsed, payload, mandi);
+  if (!validated) throw new Error('Gemini returned an invalid price-risk response');
+  return validated;
+}
+
 function toFrontendCropComparison(raw: any) {
   const comparisons = Array.isArray(raw?.comparisons) ? raw.comparisons : [];
   const ranked_crops: any[] = [];
@@ -295,6 +318,19 @@ export class CropRiskController {
       longitude: payload.longitude,
       radiusKm: payload.radius_km,
     });
+
+    const mandi = String(body.mandi || body.market || payload.district).trim();
+    const db = getSupabaseAdminClient();
+    const { data: records } = db ? await db.from('mandi_price_records').select('arrival_date, min_price, max_price, modal_price, arrivals_tonnes').eq('market', mandi).eq('commodity', payload.crop).order('arrival_date', { ascending: false }).limit(365) : { data: [] };
+    if (!AiClient.isConfigured()) { res.status(503).json({ success: false, error: 'PRICE_RISK_UNAVAILABLE', message: 'Price intelligence is temporarily unavailable.' }); return; }
+    try {
+      const geminiAnalysis = await generateGeminiPriceRisk(payload, mandi, localSupply, records || []);
+      ApiResponse.success(res, { crop: payload.crop, mandi, gemini_analysis: geminiAnalysis, analysis_timestamp: new Date().toISOString() });
+    } catch (error: any) {
+      logger.error(`[CropRisk] Gemini price-risk failed: ${error?.message || 'request failed'}`);
+      res.status(503).json({ success: false, error: 'PRICE_RISK_UNAVAILABLE', message: 'Price intelligence is temporarily unavailable. Please try again.' });
+    }
+    return;
 
     const enrichedPayload = {
       ...payload,

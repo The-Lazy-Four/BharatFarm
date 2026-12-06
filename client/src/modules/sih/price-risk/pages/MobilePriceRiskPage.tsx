@@ -31,6 +31,8 @@ export const MobilePriceRiskPage: React.FC = () => {
   const [priceOverride, setPriceOverride] = useState<string>('');
 
   const activeResult = whatIfResult || analysis;
+  const hasGemini = Boolean((activeResult as any)?.gemini_analysis);
+  const gemini = (activeResult as any)?.gemini_analysis;
 
   const handleAnalyze = async () => {
     await analyze();
@@ -273,7 +275,8 @@ export const MobilePriceRiskPage: React.FC = () => {
               </div>
             )}
 
-            {activeResult && (
+            {hasGemini && gemini && <div style={{ display: 'grid', gap: 12 }}><div style={{ background: '#FFFFFF', borderRadius: 16, border: '1px solid #DCE5DC', padding: 16 }}><div style={{ fontSize: 12, color: '#4A6158' }}>Smart Price Intelligence</div><h2 style={{ margin: '5px 0', fontSize: 20 }}>{gemini.crop} · {gemini.mandi}</h2><div style={{ fontSize: 30, fontWeight: 800 }}>{gemini.risk_score == null ? '—' : gemini.risk_score}</div><div style={{ color: '#246B48', fontWeight: 800 }}>{gemini.risk_level} · {gemini.price_direction}</div><p style={{ color: '#355347', lineHeight: 1.5 }}>{gemini.historical_analysis.summary}</p></div><div style={{ display: 'grid', gap: 12 }}>{[['Recommendation', `${gemini.recommendation.decision}: ${gemini.recommendation.explanation}`], ['Recovery outlook', `${gemini.recovery_outlook.status}: ${gemini.recovery_outlook.summary}`], ['Supply pressure', `${gemini.supply_pressure.status}: ${gemini.supply_pressure.summary}`]].map(([title, value]) => <div key={title} style={{ background: '#FFFFFF', borderRadius: 16, border: '1px solid #DCE5DC', padding: 16 }}><strong>{title}</strong><p style={{ margin: '6px 0 0', lineHeight: 1.5 }}>{value}</p></div>)}</div><div style={{ background: '#FFFFFF', borderRadius: 16, border: '1px solid #DCE5DC', padding: 16 }}><strong>Risk factors and indicators</strong><ul style={{ margin: '8px 0', paddingLeft: 20, lineHeight: 1.5 }}>{[...gemini.risk_factors, ...gemini.positive_indicators].map((item: string, index: number) => <li key={`${item}-${index}`}>{item}</li>)}</ul><small>Confidence: {gemini.confidence_level} · Period: {gemini.analysis_period}</small></div><div style={{ background: '#FFF8E1', borderRadius: 16, padding: 14, fontSize: 12, color: '#6D4C00' }}>Data limitations: {gemini.data_limitations.join(' ')}</div></div>}
+            {activeResult && !hasGemini && (
               <>
                 {activeResult.field_outlook && <div style={{ background: '#F0F7EF', borderRadius: '16px', border: '1px solid #CFE3CF', padding: '16px' }}><div style={{ fontSize: '11px', fontWeight: 800, color: '#246B48', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Field outlook</div><div style={{ fontSize: '16px', fontWeight: 800, color: '#15372F', marginTop: 5 }}>{activeResult.field_outlook.headline}</div><p style={{ margin: '6px 0 0', color: '#426052', lineHeight: 1.45, fontSize: 13 }}>{activeResult.field_outlook.guidance}</p></div>}
                 <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #DCE5DC', padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>

@@ -28,6 +28,27 @@ export interface MarketRiskAnalyzeRequest {
   historical_modal_prices?: number[];
   sowing_date?: string;
   expected_harvest_date?: string;
+  mandi?: string;
+}
+
+export interface GeminiPriceRiskAnalysis {
+  crop: string;
+  mandi: string;
+  risk_score: number | null;
+  risk_level: string;
+  price_direction: string;
+  historical_analysis: { summary: string; measured_facts: string[] };
+  recovery_outlook: { status: string; summary: string; horizon: string | null };
+  supply_pressure: { status: string; summary: string; crop_area_share_percent: number | null };
+  risk_factors: string[];
+  positive_indicators: string[];
+  recommendation: { decision: string; explanation: string };
+  alternative_crop_analysis: { status: string; crops: Array<{ crop: string; reason: string }> };
+  confidence_level: string;
+  data_limitations: string[];
+  analysis_period: string;
+  generated_at: string;
+  methodology_note: string;
 }
 
 export interface ProfitabilityResult {
@@ -92,6 +113,7 @@ export interface MarketRiskAnalysisResponse {
   limitations: string[];
   analysis_timestamp: string;
   field_outlook?: { headline: string; guidance: string };
+  gemini_analysis?: GeminiPriceRiskAnalysis;
 }
 
 export interface CropCompareItem {

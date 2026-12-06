@@ -16,6 +16,7 @@ export interface PriceRiskFormState {
   season: Season;
   district: string;
   state: string;
+  mandi: string;
   latitude: number;
   longitude: number;
   areaAcres: number;
@@ -32,6 +33,7 @@ const DEFAULT_FORM: PriceRiskFormState = {
   season: 'Kharif',
   district: '',
   state: '',
+  mandi: '',
   latitude: 0,
   longitude: 0,
   areaAcres: 0,
@@ -219,6 +221,7 @@ export function usePriceRisk() {
       season: form.season,
       district: form.district.trim(),
       state: form.state.trim() || undefined,
+      mandi: form.mandi.trim() || form.district.trim(),
       latitude: form.latitude,
       longitude: form.longitude,
       area_acres: form.areaAcres,
