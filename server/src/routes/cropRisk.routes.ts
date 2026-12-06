@@ -16,6 +16,9 @@ router.use(aiRateLimiter(60000, 15));
 // POST /api/crop-risk/analyze
 router.post('/analyze', asyncHandler(controller.analyzeCropRisk));
 
+// GET /api/crop-risk/market-map
+router.get('/market-map', asyncHandler(controller.marketMap));
+
 // POST /api/crop-risk/compare
 router.post('/compare', asyncHandler(controller.compareCrops));
 

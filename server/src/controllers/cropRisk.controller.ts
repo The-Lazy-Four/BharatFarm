@@ -6,6 +6,15 @@ import { logger } from '../utils/logger.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { getLocalCropSupplyContext } from '../services/cropRiskLocalData.service.js';
 import { AiClient } from '../utils/aiClient.js';
+import { getSupabaseAdminClient } from '../config/supabase.js';
+
+const distanceKm = (aLat: number, aLng: number, bLat: number, bLng: number) => {
+  const r = Math.PI / 180;
+  const dLat = (bLat - aLat) * r;
+  const dLng = (bLng - aLng) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+};
 
 const OPTIMIZER_URL = (process.env.OPTIMIZER_URL || 'http://127.0.0.1:8001').replace(/\/+$/, '');
 const OPTIMIZER_TIMEOUT_MS = Number(process.env.OPTIMIZER_TIMEOUT_MS || 60000);
@@ -219,6 +228,35 @@ function toFrontendCropComparison(raw: any) {
 }
 
 export class CropRiskController {
+  /** Market-centred, privacy-safe farm/crop map data. */
+  marketMap = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    const db = getSupabaseAdminClient();
+    if (!db) { res.status(503).json({ success: false, error: 'DATABASE_UNAVAILABLE', message: 'Map data is currently unavailable.' }); return; }
+    const requestedMandi = String(req.query.mandiId || '').trim();
+    const latitude = Number(req.query.latitude);
+    const longitude = Number(req.query.longitude);
+    const { data: mandis, error: mandiError } = await db.from('mandi_locations')
+      .select('mandi_id, market_name, district, state, latitude, longitude')
+      .eq('verification_status', 'VERIFIED').order('market_name');
+    if (mandiError) { res.status(500).json({ success: false, error: 'DB_ERROR', message: 'Mandi locations could not be loaded.' }); return; }
+    const availableMandis = (mandis || []).filter((m: any) => Number.isFinite(Number(m.latitude)) && Number.isFinite(Number(m.longitude)));
+    if (!availableMandis.length) { res.status(404).json({ success: false, error: 'NO_MANDIS', message: 'No verified mandi locations are available.' }); return; }
+    const selected = availableMandis.find((m: any) => String(m.mandi_id) === requestedMandi)
+      || (Number.isFinite(latitude) && Number.isFinite(longitude) ? availableMandis.slice().sort((a: any, b: any) => distanceKm(latitude, longitude, Number(a.latitude), Number(a.longitude)) - distanceKm(latitude, longitude, Number(b.latitude), Number(b.longitude)))[0] : availableMandis[0]);
+    const { data: farmRows } = await db.from('farmer_farms').select('farm_id, latitude, longitude, total_area_acres, boundary_geojson').not('latitude', 'is', null).not('longitude', 'is', null);
+    const farmIds = (farmRows || []).map((farm: any) => farm.farm_id).filter(Boolean);
+    const { data: farmCrops } = farmIds.length ? await db.from('farm_crops').select('farm_id, crop_name, cultivated_area').in('farm_id', farmIds) : { data: [] };
+    const cropsByFarm = new Map<string, any[]>();
+    (farmCrops || []).forEach((crop: any) => { const key = String(crop.farm_id); cropsByFarm.set(key, [...(cropsByFarm.get(key) || []), crop]); });
+    const { data: fieldRows } = await db.from('field_mappings').select('id, latitude, longitude, area_acres, crop_name, boundary_coordinates, is_demo').eq('is_demo', false);
+    const farms = (farmRows || []).flatMap((farm: any) => { const crops = cropsByFarm.get(String(farm.farm_id)) || [null]; return crops.map((crop: any) => ({ ...farm, source: 'farm', crop_name: crop?.crop_name || null, cultivated_area: crop?.cultivated_area || farm.total_area_acres })); }).concat((fieldRows || []).map((field: any) => ({ farm_id: field.id, latitude: field.latitude, longitude: field.longitude, total_area_acres: field.area_acres, boundary_geojson: Array.isArray(field.boundary_coordinates) && field.boundary_coordinates.length ? { type: 'Polygon', coordinates: [[...field.boundary_coordinates.map((p: any) => [Number(p.lng), Number(p.lat)]), [Number(field.boundary_coordinates[0].lng), Number(field.boundary_coordinates[0].lat)]]] } : null, crop_name: field.crop_name, cultivated_area: field.area_acres, source: 'field_mapping' })));
+    const nearby = farms.filter((farm: any) => distanceKm(Number(selected.latitude), Number(selected.longitude), Number(farm.latitude), Number(farm.longitude)) <= 50).map((farm: any) => ({ farmId: String(farm.farm_id), latitude: Number(farm.latitude), longitude: Number(farm.longitude), areaAcres: Number(farm.cultivated_area || farm.total_area_acres || 0), crop: farm.crop_name || null, boundary: farm.boundary_geojson || null }));
+    const cropArea = new Map<string, number>();
+    nearby.forEach((farm: any) => { const crop = String(farm.crop || '').trim(); if (crop) cropArea.set(crop, (cropArea.get(crop) || 0) + farm.areaAcres); });
+    const totalCultivatedAreaAcres = [...cropArea.values()].reduce((sum, value) => sum + value, 0);
+    const cropDistribution = [...cropArea.entries()].map(([crop, areaAcres]) => ({ crop, areaAcres, percentage: totalCultivatedAreaAcres > 0 ? Number((areaAcres / totalCultivatedAreaAcres * 100).toFixed(1)) : 0 })).sort((a, b) => b.areaAcres - a.areaAcres);
+    res.json({ success: true, data: { radiusKm: 50, selectedMandi: selected, mandis: availableMandis, farms: nearby, totalCultivatedAreaAcres, cropDistribution } });
+  };
   /**
    * POST /api/crop-risk/analyze
    */
